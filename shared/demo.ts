@@ -26,14 +26,14 @@ const D = {
     combatFlee: (e: string) => `${e}から辛くも逃れ、物陰で鼓動が静まるのを待った。`,
     combatLose: (e: string) => `${e}に膝をつかされた。悔しさが胸に残る。`,
     revived: "一度は倒れたが、まだ終わってはいない。",
-    npcLine: (n: string) => `${n}がこちらをじっと見ている。その目には、言葉にしない思いがにじんでいた。`,
+    npcLine: (n: string) => `${n}がこちらを見ている。`,
     suspicious: (n: string) => `${n}は時おり、出口のほうへちらりと目をやる。`,
     goal: (g: string) => `目的は一つ――${g}。`,
     middle: [
-      "風が冷たく頬を打つ。足元の小石が転がり、どこかで鳥が飛び立った。",
-      "焦る気持ちを抑え、あなたは周りを見回した。わずかな手がかりも見逃したくない。",
-      "遠くで鐘の音が聞こえた気がした。即位式までの日数が、頭の隅から離れない。",
-      "相棒が小さく頷く。言葉はなくとも、考えていることは同じだった。",
+      "あなたは足を止め、周りを確かめた。",
+      "手がかりは、まだどこかにある。",
+      "即位式までの日数が頭をよぎる。",
+      "相棒が小さく頷いた。",
     ],
     combatNext: (e: string) => `そのとき、${e}が行く手を塞いだ。もう、戦うしかない。`,
     conclusion: (o: string) => `――${o}。`,
@@ -52,7 +52,7 @@ const D = {
       ch("一気に駆け抜ける", "bold", "move"),
     ],
     fight: (e: string) => `${e}に挑みかかる`,
-    endingNote: "【デモモード】本番では Claude が、ここまでの選択をもとに600〜1000文字の結末を書きます。",
+    endingNote: "【デモモード】本番では Claude が、ここまでの選択をもとに400〜600文字の結末を書きます。",
     journey: (maps: string, clues: string) => `旅で訪れたのは${maps}。手にした手がかりは${clues}。`,
     none: "なし",
     stats: (s: GameState) => `体力${s.hp}、精神力${s.mind}、金貨${s.gold}で旅を終えた。`,
@@ -66,14 +66,14 @@ const D = {
     combatFlee: (e: string) => `${e}에게서 간신히 벗어나, 그늘에서 심장이 가라앉기를 기다렸다.`,
     combatLose: (e: string) => `${e}에게 무릎을 꿇었다. 분함이 가슴에 남는다.`,
     revived: "한 번은 쓰러졌지만, 아직 끝나지 않았다.",
-    npcLine: (n: string) => `${n}이(가) 이쪽을 가만히 보고 있다. 그 눈에는 말로 하지 않는 마음이 배어 있었다.`,
+    npcLine: (n: string) => `${n}이(가) 이쪽을 보고 있다.`,
     suspicious: (n: string) => `${n}은(는) 이따금 출구 쪽을 힐끔거린다.`,
     goal: (g: string) => `목적은 하나――${g}.`,
     middle: [
-      "바람이 차갑게 뺨을 때린다. 발밑의 돌멩이가 구르고, 어디선가 새가 날아올랐다.",
-      "조급한 마음을 누르고 당신은 주위를 둘러보았다. 작은 단서 하나도 놓치고 싶지 않다.",
-      "멀리서 종소리가 들린 것 같았다. 즉위식까지 남은 날이 머릿속을 떠나지 않는다.",
-      "동료가 작게 고개를 끄덕인다. 말은 없어도 생각하는 것은 같았다.",
+      "당신은 걸음을 멈추고 주위를 살폈다.",
+      "단서는 아직 어딘가에 있다.",
+      "즉위식까지 남은 날이 머리를 스친다.",
+      "동료가 작게 고개를 끄덕였다.",
     ],
     combatNext: (e: string) => `그때, ${e}이(가) 앞을 가로막았다. 이제 싸울 수밖에 없다.`,
     conclusion: (o: string) => `――${o}.`,
@@ -92,7 +92,7 @@ const D = {
       ch("단숨에 달려 나간다", "bold", "move"),
     ],
     fight: (e: string) => `${e}에게 덤벼든다`,
-    endingNote: "【데모 모드】 실제로는 Claude가 지금까지의 선택을 바탕으로 600~1000자의 결말을 씁니다.",
+    endingNote: "【데모 모드】 실제로는 Claude가 지금까지의 선택을 바탕으로 350~500자의 결말을 씁니다.",
     journey: (maps: string, clues: string) => `여정에서 들른 곳은 ${maps}. 손에 넣은 단서는 ${clues}.`,
     none: "없음",
     stats: (s: GameState) => `체력 ${s.hp}, 정신력 ${s.mind}, 금화 ${s.gold}로 여정을 마쳤다.`,
@@ -137,7 +137,7 @@ export function demoTurn(s: GameState, b: SceneBrief): TurnProposal {
   if (b.fixedChoices) lines.push(T.fixed);
   const sep = s.lang === "ko" ? " " : "";
   let scene = lines.join(sep);
-  while ([...scene].length < 90) scene += sep + T.pad;
+  while ([...scene].length < 60) scene += sep + T.pad;
 
   let choices: ProposedChoice[] = [];
   if (!b.isConclusion && !b.fixedChoices && !b.combatNext) {

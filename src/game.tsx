@@ -10,27 +10,30 @@ import type { Action, ChangeView, GameState, ServerResponse } from "../shared/ty
 import type { UIText } from "./i18n";
 import { sound } from "./sound";
 import type { LogEntry } from "./storage";
+import { usePages } from "./dialog";
 
 export function useTypewriter(text: string, speed: number) {
-  const [n, setN] = useState(0);
+  // 何文字目まで出したかは「どの文のぶんか」と一緒に持つ。
+  // 文が変わった最初の描画で、前の文字数のまま新しい文が全部見えてしまうのを防ぐ
+  const [st, setSt] = useState({ text, n: 0 });
+  const instant = !text || speed <= 0;
+  const n = instant ? text.length : st.text === text ? st.n : 0;
   useEffect(() => {
-    setN(0);
-    if (!text || speed <= 0) {
-      setN(text.length);
-      return;
-    }
+    if (instant) return;
+    setSt({ text, n: 0 });
     const id = setInterval(() => {
-      setN((v) => {
-        if (v >= text.length) {
+      setSt((v) => {
+        if (v.text !== text) return { text, n: 1 };
+        if (v.n >= text.length) {
           clearInterval(id);
           return v;
         }
-        return v + 1;
+        return { text, n: v.n + 1 };
       });
     }, speed);
     return () => clearInterval(id);
-  }, [text, speed]);
-  return { shown: text.slice(0, n), done: n >= text.length, skip: () => setN(text.length) };
+  }, [text, speed, instant]);
+  return { shown: text.slice(0, n), done: n >= text.length, skip: () => setSt({ text, n: text.length }) };
 }
 
 type GameProps = {
@@ -161,41 +164,77 @@ function StoryView(props: GameProps) {
   const { save, t } = props;
   const s = save.state;
   const scene = s.recent.at(-1)?.scene ?? "";
-  const tw = useTypewriter(scene, props.textSpeed);
+  const measureRef = useRef<HTMLParagraphElement>(null);
+  const pages = usePages(scene, s.lang, measureRef);
+  // 何ページ目かも場面と一緒に持つ (場面が変わった最初の描画から1ページ目を出す)
+  const [pg, setPg] = useState({ scene, page: 0 });
+  const page = pg.scene === scene ? pg.page : 0;
+  const setPage = (p: number) => setPg({ scene, page: p });
+  const cur = Math.min(page, pages.length - 1);
+  const tw = useTypewriter(pages[cur] ?? "", props.textSpeed);
+  const last = cur >= pages.length - 1;
+  const finished = last && tw.done;
+  const tap = () => {
+    if (!tw.done) tw.skip();
+    else if (!last) {
+      sound.playSe("page");
+      setPage(cur + 1);
+    }
+  };
+  // 大きなボタン・選択肢・持ち物の窓以外なら、画面のどこをタップしても次へ進む
+  const tapRef = useRef(tap);
+  tapRef.current = tap;
+  useEffect(() => {
+    if (finished) return;
+    const onClick = (e: MouseEvent) => {
+      const el = e.target as Element | null;
+      if (el?.closest?.("button, a, input, select, label, .overlay")) return;
+      tapRef.current();
+    };
+    window.addEventListener("click", onClick);
+    return () => window.removeEventListener("click", onClick);
+  }, [finished]);
   const label = s.pending === "combat" ? t.fight : s.pending === "ending" ? t.toEnding : t.next;
   return (
     <>
-      <section className="scene" onClick={tw.skip}>
-        <p>{tw.shown}</p>
+      <section className="story-stage">
+        {finished && <Changes changes={save.view.changes} />}
+        {finished && s.ended && (
+          <button className="btn primary" onClick={props.onEnding}>{t.toEnding}</button>
+        )}
+        {finished && !s.ended && s.choices.length > 0 && (
+          <div className="choices">
+            {s.choices.map((c) => (
+              <button
+                key={c.id}
+                data-se="choice"
+                disabled={props.busy}
+                className={`choice tag-${c.tag}${c.startsCombat ? " combat" : ""}${c.fixed ? " fixed" : ""}`}
+                onClick={() => props.onAction({ type: "choose", choiceId: c.id })}
+              >
+                {c.startsCombat && <span className="sword">⚔ </span>}
+                {c.text}
+              </button>
+            ))}
+          </div>
+        )}
+        {finished && !s.ended && s.choices.length === 0 && s.pending && (
+          <button className={`btn primary${s.pending === "combat" ? " danger" : ""}`} disabled={props.busy} onClick={() => props.onAction({ type: "continue" })}>
+            {label}
+          </button>
+        )}
       </section>
-      {tw.done && save.view.model && save.view.scene && (
-        <p className="written-by">{t.writtenBy(SCENE_MODELS.find((m) => m.id === save.view.model)?.label ?? save.view.model)}</p>
-      )}
-      {tw.done && <Changes changes={save.view.changes} />}
-      {tw.done && s.ended && (
-        <button className="btn primary" onClick={props.onEnding}>{t.toEnding}</button>
-      )}
-      {tw.done && !s.ended && s.choices.length > 0 && (
-        <div className="choices">
-          {s.choices.map((c) => (
-            <button
-              key={c.id}
-              data-se="choice"
-              disabled={props.busy}
-              className={`choice tag-${c.tag}${c.startsCombat ? " combat" : ""}${c.fixed ? " fixed" : ""}`}
-              onClick={() => props.onAction({ type: "choose", choiceId: c.id })}
-            >
-              {c.startsCombat && <span className="sword">⚔ </span>}
-              {c.text}
-            </button>
-          ))}
-        </div>
-      )}
-      {tw.done && !s.ended && s.choices.length === 0 && s.pending && (
-        <button className={`btn primary${s.pending === "combat" ? " danger" : ""}`} disabled={props.busy} onClick={() => props.onAction({ type: "continue" })}>
-          {label}
-        </button>
-      )}
+      <section className={`dialog${finished ? " done" : ""}`} aria-live="polite">
+        <p className="dialog-text">{tw.shown}</p>
+        <p className="dialog-text dialog-measure" ref={measureRef} aria-hidden="true" />
+        <span className="dialog-foot">
+          {finished && save.view.model && save.view.scene && (
+            <span className="written-by">{t.writtenBy(SCENE_MODELS.find((m) => m.id === save.view.model)?.label ?? save.view.model)}</span>
+          )}
+          {pages.length > 1 && <span className="dialog-page">{cur + 1}/{pages.length}</span>}
+          {tw.done && !last && <span className="dialog-next">▼</span>}
+        </span>
+      </section>
     </>
   );
 }

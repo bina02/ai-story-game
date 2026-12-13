@@ -36,6 +36,12 @@ const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームのゲーム�
 - hidden_words がある間は、魔の正体はまだ誰も知らない。その語を一切使わず、灰・囁き・冷え・影・黒い石などの「兆し」だけで匂わせる。
 - 相棒（companion）はプレイヤーと一緒に旅をしている。会話してよいが、戦闘では後ろから支えるだけ。
 
+# 読みやすさ（最重要）
+- 場面は画面下の小さな会話ウィンドウに3行ずつ表示される。短く、すっきり書く。
+- 1文は短く（目安40文字以内）。一つの場面で書くのは「起きたこと」「人物のひとこと」「次に関わる情報」だけ。
+- 筋に関わらない風景・天気・心情の飾りは書かない。同じことを言い換えて繰り返さない。
+- ただし beats、兆し（灰・囁き・影など魔の伏線）、extra にある予兆（商人の気配など）は必ず入れる。削るのは飾りだけ。
+
 # 選択肢
 - ちょうど3つ（条件で空にする場合を除く）。tag（bold/careful/social/wild）は2種類以上を混ぜる。
 - action は attack/move/talk/observe/use、target は対象の id（なければ "none"）。
@@ -73,7 +79,7 @@ const OUTPUT_RULES: Record<Lang, string> = {
   ja: `# 出力
 - 出力（scene・choices の text・reason・summary_update・register の name/desc・reveal_fact）はすべて日本語。
   JSON のキーと id だけは英小文字（例: elna, old_mine）。
-- scene: 250〜350文字。二人称「あなた」でプレイヤーの人物を描く。直前の選択（または戦闘）の結果から書き始める。
+- scene: 150〜220文字。二人称「あなた」でプレイヤーの人物を描く。直前の選択（または戦闘）の結果から書き始める。
 - choices の text: 各25文字以内。
 - 文体の例（この雰囲気で）:
   「雨が石畳を叩いている。松明の明かりが揺れ、城門の影が長く伸びた。」
@@ -83,7 +89,7 @@ const OUTPUT_RULES: Record<Lang, string> = {
 - 出力（scene・choices の text・reason・summary_update・register の name/desc・reveal_fact）はすべて韓国語（한국어）で書く。
   日本語を混ぜないこと。この規則の本文が日本語でも、出力は必ず韓国語。正史も韓国語版を使う。
   JSON のキーと id だけは英小文字（例: elna, old_mine）。
-- scene: 200〜300字（韓国語）。二人称「당신」でプレイヤーの人物を描く。直前の選択（または戦闘）の結果から書き始める。
+- scene: 120〜180字（韓国語）。二人称「당신」でプレイヤーの人物を描く。直前の選択（または戦闘）の結果から書き始める。
 - choices の text: 各25字以内。
 - 文体の例（この雰囲気で）:
   「빗줄기가 돌바닥을 때리고 있다. 횃불이 흔들리며 성문의 그림자가 길게 늘어졌다.」
@@ -188,8 +194,8 @@ export function retryNote(problems: string[]): string {
 }
 
 const ENDING_LANG: Record<Lang, string> = {
-  ja: "- 出力はすべて日本語。\n- text: 600〜1000文字。二人称「あなた」。",
-  ko: "- 出力はすべて韓国語（한국어）。日本語を混ぜないこと。\n- text: 600〜1000字（韓国語）。二人称「당신」。",
+  ja: "- 出力はすべて日本語。\n- text: 400〜600文字。二人称「あなた」。",
+  ko: "- 出力はすべて韓国語（한국어）。日本語を混ぜないこと。\n- text: 350〜500字（韓国語）。二人称「당신」。",
 };
 
 export function endingRules(lang: Lang): string {
