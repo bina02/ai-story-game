@@ -1,6 +1,9 @@
 // 世界観「没落した王国」の正史 (canon)。
 // AI はこのファイルを読むだけで、書き換えることはできない。
 // キー順はプロンプトキャッシュのために固定 (実行中に変更しないこと)。
+// id は言語に関係なく共通。表示される文だけが言語ごとに違う。
+
+import type { Lang } from "./i18n";
 
 export type CanonCharacter = {
   id: string;
@@ -40,7 +43,7 @@ export type World = {
   keyFlags: string[];
 };
 
-export const FALLEN_KINGDOM: World = {
+export const FALLEN_KINGDOM_JA: World = {
   id: "fallen_kingdom",
   title: "没落の王国",
   premise:
@@ -140,4 +143,108 @@ export const FALLEN_KINGDOM: World = {
   keyFlags: ["king_rescued", "treaty_exposed", "rian_is_heir", "mira_tells_truth", "baren_daughter_hostage", "baren_daughter_saved", "baren_ally", "left_kingdom"],
 };
 
-export const WORLDS: Record<string, World> = { [FALLEN_KINGDOM.id]: FALLEN_KINGDOM };
+
+// 韓国語版の正史。id・フラグ・構造は日本語版と同じ。
+export const FALLEN_KINGDOM_KO: World = {
+  id: "fallen_kingdom",
+  title: "몰락한 왕국",
+  premise:
+    "아르델리아 왕국. 사흘 전 국왕 에드릭 3세의 붕어가 발표되었고, 볼그 재상이 섭정을 선포하며 성문을 닫았다. 왕실 기사단은 한 달 전에 해산되었다. 셋째 날 정오, 옥좌의 방에서 볼그의 즉위식이 열린다.",
+  opening:
+    "첫째 날 밤. 비 내리는 성문 앞. 리안은 성문 밖에, 미라는 성벽 틈으로 막 빠져나온 참이다. 두 사람은 여기서 처음 만나고, 멀리서 바렌의 경비병들이 다가온다.",
+  playable: ["rian", "mira"],
+  characters: [
+    {
+      id: "rian",
+      name: "리안",
+      age: "22세",
+      role: "해산된 기사단의 마지막 기사",
+      speech: "1인칭은 「나」. 무뚝뚝한 반말 「~다」「~겠지」.",
+      personality: "정직하고 성급하다. 약한 사람을 두고 보지 못한다.",
+      goal: "왕을 구하고 기사단의 명예를 되찾는다.",
+      secret: "본인도 모르지만, 국왕의 숨겨진 아들이다.",
+      secretFlag: "rian_is_heir",
+      startLocation: "castle_gate",
+    },
+    {
+      id: "mira",
+      name: "미라",
+      age: "17세",
+      role: "왕의 시녀. 현재 수배 중인 몸",
+      speech: "1인칭은 「저」. 정중한 존댓말 「~요」「~습니다」.",
+      personality: "영리하고 신중하다. 겁이 많지만 고집이 있다.",
+      goal: "왕이 맡긴 인장 반지를 지키고, 왕을 구한다.",
+      secret: "리안이 왕의 아들이라는 것을 왕에게서 직접 들어 알고 있다.",
+      secretFlag: "mira_tells_truth",
+      startLocation: "castle_gate",
+    },
+    {
+      id: "baren",
+      name: "바렌",
+      age: "40대",
+      role: "성문 경비대장",
+      speech: "1인칭은 「나」. 짧고 거친 명령조 「~해라」「~다」.",
+      personality: "무뚝뚝하고 현실적이다. 충성과 생존 사이에서 흔들린다.",
+      goal: "가족을 지킨다.",
+      secret: "재상이 딸을 인질로 잡고 있다. 딸을 구하면 아군이 된다. 북탑의 열쇠를 가지고 있다.",
+      secretFlag: "baren_daughter_hostage",
+      startLocation: "castle_gate",
+    },
+    {
+      id: "volg",
+      name: "볼그 재상",
+      age: "50대",
+      role: "섭정. 흑막",
+      speech: "1인칭은 「소인」. 지나치게 정중함 「~이옵니다」「~하시지요」.",
+      personality: "침착하고 계산적이다. 절대 직접 손을 더럽히지 않는다.",
+      goal: "셋째 날 정오에 즉위한다.",
+      secret: "이웃 제국에 왕국을 넘기는 밀약서를 가지고 있다.",
+      secretFlag: "treaty_exposed",
+      startLocation: "regent_manor",
+    },
+    {
+      id: "edric",
+      name: "국왕 에드릭 3세",
+      age: "60대",
+      role: "북탑 지하에 갇힌 왕",
+      speech: "1인칭은 「짐」. 예스러운 말투 「~하노라」「~이로다」.",
+      personality: "자상하지만 쇠약하다.",
+      goal: "왕국을 올바른 사람에게 맡긴다.",
+      secret: "리안은 자신의 아들이다.",
+      secretFlag: "rian_is_heir",
+      startLocation: "north_tower",
+    },
+  ],
+  places: [
+    { id: "castle_gate", name: "성문", desc: "이야기가 시작되는 곳. 바렌이 지킨다." },
+    { id: "town", name: "성하 마을", desc: "주민, 여관, 소문이 모이는 곳." },
+    { id: "drain", name: "지하 수로", desc: "성 안팎을 몰래 드나들 수 있는 길." },
+    { id: "north_tower", name: "북탑", desc: "지하에 왕이 갇혀 있다. 열쇠는 바렌이 가지고 있다." },
+    { id: "regent_manor", name: "재상 저택", desc: "밀약서와 바렌의 딸이 있다." },
+    { id: "throne_hall", name: "옥좌의 방", desc: "즉위식이 열리는 곳. 클라이맥스의 무대." },
+  ],
+  items: [
+    { id: "royal_ring", name: "왕의 인장 반지", desc: "왕의 명령을 증명하는 유일한 물건.", owner: "mira" },
+    { id: "rian_sword", name: "기사의 검", desc: "리안이 기사단에서 물려받은 검.", owner: "rian" },
+    { id: "tower_key", name: "북탑 열쇠", desc: "북탑 지하 감옥을 여는 열쇠.", owner: "baren" },
+  ],
+  fixedFacts: [
+    "왕은 살아 있고, 북탑 지하에 있다(처음에는 미라만 알고 있다).",
+    "즉위식은 셋째 날 정오다. 그때까지 왕을 구하지 못하면 볼그가 왕이 된다.",
+    "왕의 인장 반지는 미라가 가지고 시작한다. 왕의 명령을 증명하는 유일한 물건이다.",
+    "마법은 존재하지 않는다. 신앙(새벽의 여신)은 있다.",
+    "바렌은 처음에는 재상의 편이다.",
+  ],
+  forbidden: ["마법", "마술", "권총", "소총", "총알", "화약", "드래곤", "스마트폰", "휴대폰", "폭탄", "로봇", "전기"],
+  endingHooks: [
+    { id: "kings_return", title: "왕의 귀환", condition: "왕을 구출하고, 밀약서를 폭로한다(treaty_exposed)", category: "happy", keyFlags: ["king_rescued", "treaty_exposed"] },
+    { id: "regent_crowned", title: "재상의 즉위", condition: "셋째 날 정오까지 왕을 구하지 못한다", category: "tragic", keyFlags: [] },
+    { id: "hidden_prince", title: "숨겨진 왕자", condition: "rian_is_heir가 밝혀지고, 왕이 죽거나 양위한다", category: "twist", keyFlags: ["rian_is_heir"] },
+    { id: "exile", title: "두 사람의 망명", condition: "두 사람이 왕국을 버리고 떠난다", category: "open", keyFlags: ["left_kingdom"] },
+  ],
+  keyFlags: FALLEN_KINGDOM_JA.keyFlags,
+};
+
+export const WORLDS: Record<string, Record<Lang, World>> = {
+  fallen_kingdom: { ja: FALLEN_KINGDOM_JA, ko: FALLEN_KINGDOM_KO },
+};

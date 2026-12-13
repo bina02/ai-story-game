@@ -1,23 +1,27 @@
 import { useEffect, useRef, useState } from "react";
-import { STAT_LABELS, TIME_SLOTS, type ServerResponse, type StatKey } from "../shared/types";
-import { FALLEN_KINGDOM } from "../shared/world";
+import { LANG_NAMES, LANGS, STAT_NAMES, TIME_SLOT_NAMES, type Lang } from "../shared/i18n";
+import type { ServerResponse, StatKey } from "../shared/types";
+import { WORLDS } from "../shared/world";
 import { ApiError, chooseAction, startGame } from "./api";
+import { initialLang, UI, type UIText } from "./i18n";
 import { addToDex, loadDex, loadLog, loadSave, writeLog, writeSave, type DexEntry, type LogEntry } from "./storage";
 
 type Screen = "title" | "select" | "story" | "ending" | "dex" | "settings";
 
-const CATEGORY_LABEL: Record<string, string> = {
-  happy: "ハッピーエンド",
-  tragic: "悲劇",
-  twist: "どんでん返し",
-  open: "余韻",
-  bad: "バッドエンド",
-};
+const world = (lang: Lang) => WORLDS.fallen_kingdom[lang];
+const saveLang = (s: ServerResponse | null | undefined): Lang => s?.state.lang ?? "ja";
 
-const CHARACTER_BLURB: Record<string, string> = {
-  rian: "解散させられた騎士団の最後の騎士。正直で短気、弱い者を見捨てられない。",
-  mira: "王の侍女。手配中の身。賢く慎重で、王から託された指輪を隠し持つ。",
-};
+function LangToggle({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
+  return (
+    <div className="lang-toggle" role="group" aria-label="言語 / 언어">
+      {LANGS.map((l) => (
+        <button key={l} className={l === lang ? "on" : ""} aria-pressed={l === lang} onClick={() => setLang(l)}>
+          {LANG_NAMES[l]}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("title");
@@ -28,6 +32,14 @@ export default function App() {
   const [newDex, setNewDex] = useState(false);
   const [textSpeed, setTextSpeed] = useState<number>(() => Number(localStorage.getItem("asg.speed") ?? "25"));
   const [fontSize, setFontSize] = useState<number>(() => Number(localStorage.getItem("asg.font") ?? "17"));
+  const [lang, setLang] = useState<Lang>(() => initialLang());
+  const t = UI[lang];
+
+  useEffect(() => {
+    localStorage.setItem("asg.lang", lang);
+    document.documentElement.lang = lang;
+    document.title = lang === "ko" ? "몰락한 왕국 — AI 노벨" : "没落の王国 — AIノベル";
+  }, [lang]);
 
   useEffect(() => {
     document.documentElement.style.setProperty("--story-font", `${fontSize}px`);
@@ -46,7 +58,7 @@ export default function App() {
       writeLog(nl);
     }
     if (next.view.ending) {
-      setNewDex(addToDex(next, next.view.ending, FALLEN_KINGDOM.keyFlags));
+      setNewDex(addToDex(next, next.view.ending, world(saveLang(next)).keyFlags));
     }
   }
 
@@ -55,13 +67,15 @@ export default function App() {
     setErr(null);
     setLog([]);
     writeLog([]);
+    setSave(null);
     setScreen("story");
     try {
-      const res = await startGame(characterId);
+      const res = await startGame(characterId, lang);
       persist(res, null);
       if (res.view.ending) setScreen("ending");
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "エラーが起きました。");
+      setErr(errorText(e, t));
+      setSave(loadSave());
       setScreen("select");
     } finally {
       setBusy(false);
@@ -76,7 +90,7 @@ export default function App() {
       const res = await chooseAction(save, choiceId);
       persist(res, text);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "エラーが起きました。");
+      setErr(errorText(e, t));
     } finally {
       setBusy(false);
     }
@@ -86,6 +100,9 @@ export default function App() {
     <div className="app">
       {screen === "title" && (
         <TitleScreen
+          t={t}
+          lang={lang}
+          setLang={setLang}
           canContinue={canContinue}
           onNew={() => setScreen("select")}
           onContinue={() => setScreen(save?.view.ending ? "ending" : "story")}
@@ -94,10 +111,11 @@ export default function App() {
         />
       )}
       {screen === "select" && (
-        <SelectScreen error={err} onPick={begin} onBack={() => setScreen("title")} hasSave={canContinue} />
+        <SelectScreen t={t} lang={lang} error={err} onPick={begin} onBack={() => setScreen("title")} hasSave={canContinue} />
       )}
       {screen === "story" && (
         <StoryScreen
+          t={UI[save ? saveLang(save) : lang]}
           save={save}
           log={log}
           busy={busy}
@@ -109,11 +127,14 @@ export default function App() {
         />
       )}
       {screen === "ending" && save?.view.ending && (
-        <EndingScreen save={save} isNew={newDex} onTitle={() => setScreen("title")} onDex={() => setScreen("dex")} />
+        <EndingScreen t={UI[saveLang(save)]} save={save} isNew={newDex} onTitle={() => setScreen("title")} onDex={() => setScreen("dex")} />
       )}
-      {screen === "dex" && <DexScreen onBack={() => setScreen("title")} />}
+      {screen === "dex" && <DexScreen t={t} lang={lang} onBack={() => setScreen("title")} />}
       {screen === "settings" && (
         <SettingsScreen
+          t={t}
+          lang={lang}
+          setLang={setLang}
           fontSize={fontSize}
           setFontSize={setFontSize}
           textSpeed={textSpeed}
@@ -126,49 +147,56 @@ export default function App() {
 }
 
 function TitleScreen(props: {
+  t: UIText;
+  lang: Lang;
+  setLang: (l: Lang) => void;
   canContinue: boolean;
   onNew: () => void;
   onContinue: () => void;
   onDex: () => void;
   onSettings: () => void;
 }) {
+  const { t } = props;
   return (
     <main className="screen title-screen">
+      <LangToggle lang={props.lang} setLang={props.setLang} />
       <div className="title-block">
-        <p className="eyebrow">AIが紡ぐ選択式ノベル</p>
-        <h1>没落の王国</h1>
-        <p className="tagline">死んだはずの王を、三日のうちに救い出せ。</p>
+        <p className="eyebrow">{t.appTagline}</p>
+        <h1 className={props.lang === "ko" ? "ko" : ""}>{t.title}</h1>
+        <p className="tagline">{t.hook}</p>
       </div>
       <nav className="menu">
-        <button className="btn primary" onClick={props.onNew}>新しく始める</button>
-        <button className="btn" onClick={props.onContinue} disabled={!props.canContinue}>続きから</button>
-        <button className="btn" onClick={props.onDex}>エンディング図鑑</button>
-        <button className="btn ghost" onClick={props.onSettings}>設定</button>
+        <button className="btn primary" onClick={props.onNew}>{t.newGame}</button>
+        <button className="btn" onClick={props.onContinue} disabled={!props.canContinue}>{t.continue}</button>
+        <button className="btn" onClick={props.onDex}>{t.dex}</button>
+        <button className="btn ghost" onClick={props.onSettings}>{t.settings}</button>
       </nav>
     </main>
   );
 }
 
-function SelectScreen(props: { error: string | null; onPick: (id: string) => void; onBack: () => void; hasSave: boolean }) {
+function SelectScreen(props: { t: UIText; lang: Lang; error: string | null; onPick: (id: string) => void; onBack: () => void; hasSave: boolean }) {
+  const { t } = props;
+  const w = world(props.lang);
   return (
     <main className="screen">
       <header className="bar">
-        <button className="link" onClick={props.onBack}>← 戻る</button>
-        <span>人物を選ぶ</span>
+        <button className="link" onClick={props.onBack}>{t.back}</button>
+        <span>{t.pickCharacter}</span>
         <span />
       </header>
-      <p className="lead">{FALLEN_KINGDOM.premise}</p>
-      {props.hasSave && <p className="note">※ 新しく始めると、今の続きは消えます。</p>}
+      <p className="lead">{w.premise}</p>
+      {props.hasSave && <p className="note">{t.overwriteNote}</p>}
       {props.error && <p className="error">{props.error}</p>}
       <div className="cards">
-        {FALLEN_KINGDOM.playable.map((id) => {
-          const c = FALLEN_KINGDOM.characters.find((x) => x.id === id)!;
+        {w.playable.map((id) => {
+          const c = w.characters.find((x) => x.id === id)!;
           return (
             <button key={id} className="card" onClick={() => props.onPick(id)}>
               <div className="portrait" aria-hidden>{c.name.slice(0, 1)}</div>
               <div>
                 <h2>{c.name}<small>{c.age}</small></h2>
-                <p>{CHARACTER_BLURB[id]}</p>
+                <p>{t.blurbs[id]}</p>
               </div>
             </button>
           );
@@ -201,6 +229,7 @@ function useTypewriter(text: string, speed: number) {
 }
 
 function StoryScreen(props: {
+  t: UIText;
   save: ServerResponse | null;
   log: LogEntry[];
   busy: boolean;
@@ -210,7 +239,8 @@ function StoryScreen(props: {
   onEnding: () => void;
   onTitle: () => void;
 }) {
-  const { save, busy } = props;
+  const { save, busy, t } = props;
+  const gl = saveLang(save);
   const scene = save?.view.scene ?? "";
   const tw = useTypewriter(busy ? "" : scene, props.textSpeed);
   const [showLog, setShowLog] = useState(false);
@@ -228,12 +258,12 @@ function StoryScreen(props: {
     <main className="screen story">
       <div ref={topRef} />
       <header className="status">
-        <button className="link" onClick={props.onTitle} aria-label="タイトルへ">≡</button>
+        <button className="link" onClick={props.onTitle} aria-label={t.toTitleAria}>≡</button>
         {s ? (
           <>
-            <Stat k="hp" v={s.stats.hp} />
-            <Stat k="mental" v={s.stats.mental} />
-            <Stat k="money" v={s.stats.money} />
+            <Stat lang={gl} k="hp" v={s.stats.hp} />
+            <Stat lang={gl} k="mental" v={s.stats.mental} />
+            <Stat lang={gl} k="money" v={s.stats.money} />
           </>
         ) : (
           <span />
@@ -241,14 +271,14 @@ function StoryScreen(props: {
       </header>
       {s && (
         <div className="where">
-          <span>{TIME_SLOTS[s.time]}</span>
+          <span>{TIME_SLOT_NAMES[gl][s.time]}</span>
           <span>・{s.places[s.location]?.name ?? ""}</span>
           <button className="link small" onClick={() => setShowLog((v) => !v)}>
-            {showLog ? "閉じる" : "これまで"}
+            {showLog ? t.close : t.log}
           </button>
         </div>
       )}
-      {save?.view.demo && <p className="demo">デモモード: AIの代わりに固定の文章で動いています</p>}
+      {save?.view.demo && <p className="demo">{t.demo}</p>}
 
       {showLog ? (
         <section className="log">
@@ -261,7 +291,7 @@ function StoryScreen(props: {
         </section>
       ) : busy ? (
         <section className="scene loading" aria-live="polite">
-          <span className="dots">物語を紡いでいます</span>
+          <span className="dots">{t.loading}</span>
         </section>
       ) : (
         <>
@@ -280,11 +310,11 @@ function StoryScreen(props: {
           )}
           {props.error && <p className="error">{props.error}</p>}
           {tw.done && ending && (
-            <button className="btn primary" onClick={props.onEnding}>結末へ</button>
+            <button className="btn primary" onClick={props.onEnding}>{t.toEnding}</button>
           )}
           {tw.done && !ending && s && s.choices.length > 0 && (
             <div className="choices">
-              {finalChoice && <p className="final">― 最後の決断 ―</p>}
+              {finalChoice && <p className="final">{t.finalChoice}</p>}
               {s.choices.map((c) => (
                 <button key={c.id} className={`choice tag-${c.tag}`} onClick={() => props.onChoose(c.id, c.text)}>
                   {c.text}
@@ -298,11 +328,11 @@ function StoryScreen(props: {
   );
 }
 
-function Stat({ k, v }: { k: StatKey; v: number }) {
+function Stat({ lang, k, v }: { lang: Lang; k: StatKey; v: number }) {
   const pct = k === "money" ? null : Math.max(0, Math.min(100, v));
   return (
     <div className={`stat stat-${k}`}>
-      <span className="stat-label">{STAT_LABELS[k]}</span>
+      <span className="stat-label">{STAT_NAMES[lang][k]}</span>
       <span className="stat-value">{v}</span>
       {pct !== null && (
         <span className="meter">
@@ -313,13 +343,14 @@ function Stat({ k, v }: { k: StatKey; v: number }) {
   );
 }
 
-function EndingScreen(props: { save: ServerResponse; isNew: boolean; onTitle: () => void; onDex: () => void }) {
+function EndingScreen(props: { t: UIText; save: ServerResponse; isNew: boolean; onTitle: () => void; onDex: () => void }) {
   const e = props.save.view.ending!;
+  const { t } = props;
   return (
     <main className="screen ending">
-      <p className="eyebrow">{CATEGORY_LABEL[e.category] ?? e.category}</p>
+      <p className="eyebrow">{t.categories[e.category] ?? e.category}</p>
       <h1>{e.title}</h1>
-      {props.isNew && <p className="badge">図鑑に新しく登録されました</p>}
+      {props.isNew && <p className="badge">{t.newInDex}</p>}
       <section className="scene">
         {e.text.split("\n").map((line, i) => (
           <p key={i}>{line}</p>
@@ -327,45 +358,45 @@ function EndingScreen(props: { save: ServerResponse; isNew: boolean; onTitle: ()
       </section>
       {e.keyChoice && (
         <p className="key-choice">
-          決定的な選択: <strong>{e.keyChoice}</strong>
+          {t.keyChoice}: <strong>{e.keyChoice}</strong>
         </p>
       )}
       <nav className="menu">
-        <button className="btn primary" onClick={props.onTitle}>タイトルへ</button>
-        <button className="btn" onClick={props.onDex}>エンディング図鑑</button>
+        <button className="btn primary" onClick={props.onTitle}>{t.toTitle}</button>
+        <button className="btn" onClick={props.onDex}>{t.dex}</button>
       </nav>
     </main>
   );
 }
 
-function DexScreen({ onBack }: { onBack: () => void }) {
+function DexScreen({ t, lang, onBack }: { t: UIText; lang: Lang; onBack: () => void }) {
   const [dex] = useState<DexEntry[]>(() => loadDex());
   const [open, setOpen] = useState<DexEntry | null>(null);
   return (
     <main className="screen">
       <header className="bar">
-        <button className="link" onClick={open ? () => setOpen(null) : onBack}>← 戻る</button>
-        <span>エンディング図鑑</span>
+        <button className="link" onClick={open ? () => setOpen(null) : onBack}>{t.back}</button>
+        <span>{t.dex}</span>
         <span>{dex.length}</span>
       </header>
       {open ? (
         <article className="dex-detail">
-          <p className="eyebrow">{CATEGORY_LABEL[open.category]}</p>
+          <p className="eyebrow">{t.categories[open.category]}</p>
           <h2>{open.title}</h2>
           <p className="note">
-            {FALLEN_KINGDOM.characters.find((c) => c.id === open.characterId)?.name}で到達・{open.count}回
+            {t.reached(world(open.lang ?? lang).characters.find((c) => c.id === open.characterId)?.name ?? "", open.count)}
           </p>
           {open.text.split("\n").map((l, i) => (
             <p key={i}>{l}</p>
           ))}
         </article>
       ) : dex.length === 0 ? (
-        <p className="lead">まだエンディングを見ていません。</p>
+        <p className="lead">{t.noEndings}</p>
       ) : (
         <div className="dex">
           {dex.map((d) => (
             <button key={d.key} className={`dex-card cat-${d.category}`} onClick={() => setOpen(d)}>
-              <small>{CATEGORY_LABEL[d.category]}</small>
+              <small>{t.categories[d.category]}</small>
               <strong>{d.title}</strong>
               {d.count > 1 && <span>×{d.count}</span>}
             </button>
@@ -377,33 +408,50 @@ function DexScreen({ onBack }: { onBack: () => void }) {
 }
 
 function SettingsScreen(props: {
+  t: UIText;
+  lang: Lang;
+  setLang: (l: Lang) => void;
   fontSize: number;
   setFontSize: (n: number) => void;
   textSpeed: number;
   setTextSpeed: (n: number) => void;
   onBack: () => void;
 }) {
+  const { t } = props;
   return (
     <main className="screen">
       <header className="bar">
-        <button className="link" onClick={props.onBack}>← 戻る</button>
-        <span>設定</span>
+        <button className="link" onClick={props.onBack}>{t.back}</button>
+        <span>{t.settings}</span>
         <span />
       </header>
+      <div className="setting">
+        {t.language}
+        <LangToggle lang={props.lang} setLang={props.setLang} />
+        <span className="note">{t.languageNote}</span>
+      </div>
       <label className="setting">
-        文字の大きさ: {props.fontSize}px
+        {t.fontSize(props.fontSize)}
         <input type="range" min={14} max={24} value={props.fontSize} onChange={(e) => props.setFontSize(Number(e.target.value))} />
       </label>
       <label className="setting">
-        文字の速さ
+        {t.textSpeed}
         <select value={props.textSpeed} onChange={(e) => props.setTextSpeed(Number(e.target.value))}>
-          <option value={45}>ゆっくり</option>
-          <option value={25}>ふつう</option>
-          <option value={10}>はやい</option>
-          <option value={0}>一瞬で表示</option>
+          <option value={45}>{t.speeds[0]}</option>
+          <option value={25}>{t.speeds[1]}</option>
+          <option value={10}>{t.speeds[2]}</option>
+          <option value={0}>{t.speeds[3]}</option>
         </select>
       </label>
-      <p className="note">アカウント連携は今後追加予定です。現在、セーブはこの端末にだけ保存されます。</p>
+      <p className="note">{t.accountNote}</p>
     </main>
   );
+}
+
+function errorText(e: unknown, t: UIText): string {
+  if (e instanceof ApiError) {
+    if (e.code === "network") return t.network;
+    return e.message || t.server;
+  }
+  return t.error;
 }

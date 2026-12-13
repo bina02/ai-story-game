@@ -2,9 +2,9 @@
 // AI の提案 (TurnProposal) を検査し、通ったものだけを状態に反映する。
 
 import type { StateChange, TurnProposal } from "./proposal";
+import { CHANGE_TEXT, ENDING_REASON, STAT_NAMES, TIME_SLOT_NAMES, type Lang } from "./i18n";
 import {
-  STAT_LABELS,
-  TIME_SLOTS,
+  TIME_SLOT_COUNT,
   type ChangeView,
   type Choice,
   type GameState,
@@ -23,14 +23,19 @@ export const SUMMARY_MAX = 400;
 export const RECENT_SCENES = 4;
 export const STAT_KEYS: StatKey[] = ["hp", "mental", "money"];
 
-export function getWorld(id: string): World {
-  const w = WORLDS[id];
+export function getWorld(id: string, lang: Lang = "ja"): World {
+  const w = WORLDS[id]?.[lang];
   if (!w) throw new Error(`unknown world: ${id}`);
   return w;
 }
 
-export function createInitialState(worldId: string, characterId: string): GameState {
-  const world = getWorld(worldId);
+const STARTING_KNOWLEDGE: Record<Lang, Record<string, string[]>> = {
+  ja: { mira: ["王は生きていて、北の塔の地下に幽閉されている。", "リアンは王の隠し子である（王本人から聞いた）。"] },
+  ko: { mira: ["왕은 살아 있고, 북탑 지하에 갇혀 있다.", "리안은 왕의 숨겨진 아들이다(왕에게서 직접 들었다)."] },
+};
+
+export function createInitialState(worldId: string, characterId: string, lang: Lang = "ja"): GameState {
+  const world = getWorld(worldId, lang);
   if (!world.playable.includes(characterId)) throw new Error(`not playable: ${characterId}`);
   const me = world.characters.find((c) => c.id === characterId)!;
 
@@ -55,14 +60,11 @@ export function createInitialState(worldId: string, characterId: string): GameSt
   }
 
   // ミラは王の生存とリアンの秘密を知って始まる
-  const knows: string[] = [];
-  if (characterId === "mira") {
-    knows.push("王は生きていて、北の塔の地下に幽閉されている。");
-    knows.push("リアンは王の隠し子である（王本人から聞いた）。");
-  }
+  const knows: string[] = [...(STARTING_KNOWLEDGE[lang][characterId] ?? [])];
 
   return {
     v: 1,
+    lang,
     worldId,
     characterId,
     turn: 1,
@@ -116,7 +118,7 @@ export function findForbidden(world: World, texts: string[]): string[] {
 }
 
 export function validateProposal(state: GameState, p: TurnProposal): Validation {
-  const world = getWorld(state.worldId);
+  const world = getWorld(state.worldId, state.lang);
   const fatal: string[] = [];
   const dropped: string[] = [];
   const accepted: StateChange[] = [];
@@ -249,8 +251,9 @@ export function applyChanges(prev: GameState, changes: StateChange[]): ApplyResu
   const s: GameState = structuredClone(prev);
   const views: ChangeView[] = [];
   const newFlags: string[] = [];
+  const T = CHANGE_TEXT[s.lang];
   const nameOf = (id: string) =>
-    id === "player" || id === s.characterId ? "あなた" : s.npcs[id]?.name ?? s.places[id]?.name ?? s.items[id]?.name ?? id;
+    id === "player" || id === s.characterId ? T.you : s.npcs[id]?.name ?? s.places[id]?.name ?? s.items[id]?.name ?? id;
 
   for (const ch of changes) {
     switch (ch.op) {
@@ -265,11 +268,11 @@ export function applyChanges(prev: GameState, changes: StateChange[]): ApplyResu
           origin: "registered",
         };
         s.registeredNpcCount++;
-        views.push({ label: `新たな人物: ${ch.name}`, reason: ch.reason, tone: "info" });
+        views.push({ label: T.newNpc(ch.name!), reason: ch.reason, tone: "info" });
         break;
       case "register_place":
         s.places[ch.target] = { id: ch.target, name: ch.name!, desc: ch.desc ?? "", origin: "registered" };
-        views.push({ label: `新たな場所: ${ch.name}`, reason: ch.reason, tone: "info" });
+        views.push({ label: T.newPlace(ch.name!), reason: ch.reason, tone: "info" });
         break;
       case "register_item":
         s.items[ch.target] = { id: ch.target, name: ch.name!, owner: ch.value ?? s.location, origin: "registered" };
@@ -282,14 +285,14 @@ export function applyChanges(prev: GameState, changes: StateChange[]): ApplyResu
         s.stats[k] = clamp(before + ch.amount!, 0, max);
         const d = s.stats[k] - before;
         if (d !== 0)
-          views.push({ label: `${STAT_LABELS[k]} ${d > 0 ? "+" : ""}${d}`, reason: ch.reason, tone: d > 0 ? "up" : "down" });
+          views.push({ label: `${STAT_NAMES[s.lang][k]} ${d > 0 ? "+" : ""}${d}`, reason: ch.reason, tone: d > 0 ? "up" : "down" });
         break;
       }
       case "affinity": {
         const npc = s.npcs[ch.target];
         npc.affinity = clamp(npc.affinity + ch.amount!, -100, 100);
         views.push({
-          label: `${npc.name}の信頼 ${ch.amount! > 0 ? "+" : ""}${ch.amount}`,
+          label: T.trust(npc.name, `${ch.amount! > 0 ? "+" : ""}${ch.amount}`),
           reason: ch.reason,
           tone: ch.amount! > 0 ? "up" : "down",
         });
@@ -304,7 +307,7 @@ export function applyChanges(prev: GameState, changes: StateChange[]): ApplyResu
       case "move":
         if (ch.target === "player" || ch.target === s.characterId) {
           s.location = ch.value!;
-          views.push({ label: `移動: ${s.places[ch.value!].name}`, reason: ch.reason, tone: "info" });
+          views.push({ label: T.moved(s.places[ch.value!].name), reason: ch.reason, tone: "info" });
         } else if (s.npcs[ch.target]) {
           s.npcs[ch.target].location = ch.value!;
         }
@@ -312,30 +315,30 @@ export function applyChanges(prev: GameState, changes: StateChange[]): ApplyResu
       case "item_give": {
         const owner = ch.value === s.characterId ? "player" : ch.value!;
         s.items[ch.target].owner = owner;
-        if (owner === "player") views.push({ label: `入手: ${s.items[ch.target].name}`, reason: ch.reason, tone: "up" });
-        else views.push({ label: `${s.items[ch.target].name} → ${nameOf(owner)}`, reason: ch.reason, tone: "info" });
+        if (owner === "player") views.push({ label: T.got(s.items[ch.target].name), reason: ch.reason, tone: "up" });
+        else views.push({ label: T.gave(s.items[ch.target].name, nameOf(owner)), reason: ch.reason, tone: "info" });
         break;
       }
       case "item_remove": {
         const item = s.items[ch.target];
-        if (item.owner === "player") views.push({ label: `失った: ${item.name}`, reason: ch.reason, tone: "down" });
+        if (item.owner === "player") views.push({ label: T.lost(item.name), reason: ch.reason, tone: "down" });
         delete s.items[ch.target];
         break;
       }
       case "npc_dead":
         s.npcs[ch.target].alive = false;
-        views.push({ label: `${s.npcs[ch.target].name}が倒れた`, reason: ch.reason, tone: "down" });
+        views.push({ label: T.fell(s.npcs[ch.target].name), reason: ch.reason, tone: "down" });
         break;
       case "reveal_fact":
         if (!s.knows.includes(ch.value!)) {
           s.knows.push(ch.value!);
-          views.push({ label: "新たな事実を知った", reason: ch.value!, tone: "info" });
+          views.push({ label: T.fact, reason: ch.value!, tone: "info" });
         }
         break;
       case "time_advance": {
         const before = s.time;
-        s.time = Math.min(TIME_SLOTS.length - 1, s.time + (ch.amount ?? 1));
-        if (s.time !== before) views.push({ label: `時が過ぎた: ${TIME_SLOTS[s.time]}`, reason: ch.reason, tone: "info" });
+        s.time = Math.min(TIME_SLOT_COUNT - 1, s.time + (ch.amount ?? 1));
+        if (s.time !== before) views.push({ label: T.time(TIME_SLOT_NAMES[s.lang][s.time]), reason: ch.reason, tone: "info" });
         break;
       }
     }
@@ -351,10 +354,10 @@ const STAGES: Stage[] = ["intro", "rising", "crisis", "climax"];
 
 export function computeStage(s: GameState): Stage {
   let i = s.turn <= 4 ? 0 : s.turn <= 12 ? 1 : s.turn <= 18 ? 2 : 3;
-  const world = getWorld(s.worldId);
+  const world = getWorld(s.worldId, s.lang);
   const keyOn = world.keyFlags.filter((f) => s.flags[f]).length;
   i = Math.min(3, i + Math.min(2, keyOn)); // 重要フラグが立つと段階を上げる
-  if (s.approachingSince !== null || s.time >= TIME_SLOTS.length - 1) i = 3;
+  if (s.approachingSince !== null || s.time >= TIME_SLOT_COUNT - 1) i = 3;
   return STAGES[Math.max(i, STAGES.indexOf(s.stage))]; // 段階は戻らない
 }
 
@@ -364,12 +367,13 @@ export type EndingDecision =
   | { kind: "now"; reason: string }; // 選択肢なしで即エンディング
 
 export function decideEnding(s: GameState, signal: TurnProposal["ending_signal"]): EndingDecision {
-  if (s.stats.hp <= 0) return { kind: "now", reason: "体力が尽きた" };
-  if (s.stats.mental <= 0) return { kind: "now", reason: "精神力が尽きた" };
-  if (s.turn >= MAX_TURNS) return { kind: "now", reason: "物語の長さの上限" };
-  if (s.finalTurn !== null && s.turn >= s.finalTurn) return { kind: "final_choice", reason: "クライマックスの最終局面" };
-  if (s.time >= TIME_SLOTS.length - 1) return { kind: "final_choice", reason: "即位式の時刻が来た" };
-  if (s.turn >= MIN_TURNS_FOR_NATURAL_ENDING && signal === "now") return { kind: "final_choice", reason: "物語が結末に達した" };
+  const R = ENDING_REASON[s.lang];
+  if (s.stats.hp <= 0) return { kind: "now", reason: R.hp };
+  if (s.stats.mental <= 0) return { kind: "now", reason: R.mental };
+  if (s.turn >= MAX_TURNS) return { kind: "now", reason: R.maxTurns };
+  if (s.finalTurn !== null && s.turn >= s.finalTurn) return { kind: "final_choice", reason: R.final };
+  if (s.time >= TIME_SLOT_COUNT - 1) return { kind: "final_choice", reason: R.coronation };
+  if (s.turn >= MIN_TURNS_FOR_NATURAL_ENDING && signal === "now") return { kind: "final_choice", reason: R.natural };
   return { kind: "continue" };
 }
 

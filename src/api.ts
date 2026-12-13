@@ -1,3 +1,4 @@
+import type { Lang } from "../shared/i18n";
 import type { ServerResponse } from "../shared/types";
 
 export class ApiError extends Error {
@@ -15,17 +16,18 @@ async function post(path: string, body: unknown): Promise<ServerResponse> {
       body: JSON.stringify(body),
     });
   } catch {
-    throw new ApiError("network", "通信できませんでした。電波の良い場所でもう一度お試しください。");
+    throw new ApiError("network", "");
   }
   const data = await res.json().catch(() => null);
   if (!res.ok || !data) {
     const e = data?.error;
-    throw new ApiError(e?.code ?? "server", e?.message ?? "サーバーでエラーが起きました。少し待ってからお試しください。");
+    throw new ApiError(e?.code ?? "server", e?.message ?? "");
   }
   return data as ServerResponse;
 }
 
-export const startGame = (characterId: string) => post("/api/start", { worldId: "fallen_kingdom", characterId });
+export const startGame = (characterId: string, lang: Lang) =>
+  post("/api/start", { worldId: "fallen_kingdom", characterId, lang });
 
 export const chooseAction = (save: ServerResponse, choiceId: string) =>
   post("/api/turn", { state: save.state, sig: save.sig, choiceId });

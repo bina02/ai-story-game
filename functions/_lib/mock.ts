@@ -2,21 +2,14 @@
 // 画面とゲームの流れを確かめるためのもの。物語は固定の文だが、
 // 選んだ選択肢ごとに「結果の文」と数値の変化が変わる。
 
-import type { EndingProposal, ProposedChoice, StateChange, TurnProposal } from "../../shared/proposal";
+import type { Lang } from "../../shared/i18n";
+import type { EndingProposal, StateChange, TurnProposal } from "../../shared/proposal";
 import type { ChoiceTag, GameState } from "../../shared/types";
 
-type DemoChoice = ProposedChoice & { result: string };
-type DemoScene = { scene: string; choices: DemoChoice[] };
+import { c, type DemoScene } from "./mock-types";
+import { SCENES_KO } from "./mock.ko";
 
-const c = (text: string, tag: ChoiceTag, action: ProposedChoice["action"], result: string): DemoChoice => ({
-  text,
-  tag,
-  action,
-  target: "none",
-  result,
-});
-
-const SCENES: DemoScene[] = [
+const SCENES_JA: DemoScene[] = [
   {
     scene: "雨が石畳を叩いている。松明の明かりが揺れ、城門の影が長く伸びた。見知らぬ相手と目が合い、互いに息をのむ。遠くから鎧の擦れる音が近づいてくる。バレンの衛兵たちだ。",
     choices: [
@@ -115,90 +108,108 @@ const SCENES: DemoScene[] = [
   },
 ];
 
+const SCENES: Record<Lang, DemoScene[]> = { ja: SCENES_JA, ko: SCENES_KO };
+
+const TEXT = {
+  ja: {
+    bold: ["危険に正面から飛び込んだ", "勇気が自信になった"],
+    careful: ["落ち着いて状況を見極めた", "慎重さには金がかかる"],
+    social: ["情報や協力の礼を払った", "人とのつながりが支えになった"],
+    wild: ["無茶が裏目に出た", "思いがけない幸運", "危ない橋を渡った"],
+    time: "時が流れた",
+    decided: (t: string) => `「${t}」――あなたはそう決めた。`,
+    summary: (n: number) => `（デモ）ターン${n}までの物語。`,
+    endingNote: "【デモモード】本番では Claude が、ここまでの選択をもとに600〜1000文字の結末を書きます。",
+    endingStats: (s: GameState) =>
+      `あなたの旅は${s.turn - 1}ターンで幕を閉じた。体力${s.stats.hp}、精神力${s.stats.mental}、金貨${s.stats.money}。`,
+    firstStep: "最初の一歩",
+    dead: { title: "雨に消えた誓い", text: "力尽きたあなたは、冷たい石畳の上に倒れた。遠くで即位式の鐘が鳴る。王を救うという誓いは、雨音の中に消えていった。" },
+    other: { title: "語られざる結末", text: "物語はここで幕を閉じた。その先に何が待っていたのか、知る者はいない。" },
+    // 最終場面の選択肢 (順番は SCENES の最後の場面と同じ) ごとのエンディング
+    finals: [
+      { title: "暁の帰還", category: "happy", text: "あなたの言葉に続いて、王が玉座の間に姿を現した。ヴォルグは衛兵に取り押さえられ、密約書は人々の前で読み上げられた。三日間の悪夢は終わり、王都に本当の夜明けが訪れた。" },
+      { title: "指輪が照らした真実", category: "twist", text: "指輪の光を見た王は、静かに告げた。『その者こそ、余の血を継ぐ者である』。玉座の間は凍りつき、やがて歓声に包まれた。あなたは、思いもしなかった運命の前に立っていた。" },
+      { title: "雨上がりの国境", category: "open", text: "王とともに城を抜け出し、あなたは国境の丘にたどり着いた。背後の王都では、新しい王の即位を告げる鐘が鳴っている。いつか必ず戻る――その誓いだけを胸に、あなたは歩き出した。" },
+    ],
+  },
+  ko: {
+    bold: ["위험에 정면으로 뛰어들었다", "용기가 자신감이 되었다"],
+    careful: ["침착하게 상황을 살폈다", "신중함에는 돈이 든다"],
+    social: ["정보와 도움의 대가를 치렀다", "사람과의 연결이 힘이 되었다"],
+    wild: ["무모함이 역효과를 냈다", "뜻밖의 행운", "위험한 다리를 건넜다"],
+    time: "시간이 흘렀다",
+    decided: (t: string) => `「${t}」――당신은 그렇게 결심했다.`,
+    summary: (n: number) => `(데모) ${n}턴까지의 이야기.`,
+    endingNote: "【데모 모드】실제 게임에서는 Claude가 지금까지의 선택을 바탕으로 600~1000자의 결말을 씁니다.",
+    endingStats: (s: GameState) =>
+      `당신의 여정은 ${s.turn - 1}턴 만에 막을 내렸다. 체력 ${s.stats.hp}, 정신력 ${s.stats.mental}, 금화 ${s.stats.money}.`,
+    firstStep: "첫걸음",
+    dead: { title: "빗속에 사라진 맹세", text: "힘이 다한 당신은 차가운 돌바닥 위에 쓰러졌다. 멀리서 즉위식의 종이 울린다. 왕을 구하겠다는 맹세는 빗소리 속으로 사라져 갔다." },
+    other: { title: "말해지지 않은 결말", text: "이야기는 여기서 막을 내렸다. 그 너머에 무엇이 기다리고 있었는지 아는 이는 없다." },
+    finals: [
+      { title: "새벽의 귀환", category: "happy", text: "당신의 말에 이어, 왕이 옥좌의 방에 모습을 드러냈다. 볼그는 경비병들에게 붙잡혔고, 밀약서는 사람들 앞에서 낭독되었다. 사흘간의 악몽은 끝나고, 왕도에 진정한 새벽이 찾아왔다." },
+      { title: "반지가 비춘 진실", category: "twist", text: "반지의 빛을 본 왕이 조용히 말했다. \"그대야말로 짐의 피를 이은 자로다.\" 옥좌의 방은 얼어붙었고, 이윽고 환호로 가득 찼다. 당신은 생각지도 못한 운명 앞에 서 있었다." },
+      { title: "비 갠 국경", category: "open", text: "왕과 함께 성을 빠져나온 당신은 국경의 언덕에 다다랐다. 등 뒤의 왕도에서는 새 왕의 즉위를 알리는 종이 울리고 있다. 언젠가 반드시 돌아온다――그 맹세만을 가슴에 품고, 당신은 걷기 시작했다." },
+    ],
+  },
+} as const;
+
 /** 選んだタグごとの数値の変化 (デモ用の簡単な規則) */
-function changesFor(tag: ChoiceTag | undefined, turn: number): StateChange[] {
+function changesFor(lang: Lang, tag: ChoiceTag | undefined, turn: number): StateChange[] {
+  const t = TEXT[lang];
   const base = { target: "player", key: null, amount: null, value: null, name: null, desc: null };
   const stat = (key: string, amount: number, reason: string): StateChange => ({ ...base, op: "stat", key, amount, reason });
   switch (tag) {
     case "bold":
-      return [stat("hp", -12, "危険に正面から飛び込んだ"), stat("mental", 5, "勇気が自信になった")];
+      return [stat("hp", -12, t.bold[0]), stat("mental", 5, t.bold[1])];
     case "careful":
-      return [stat("mental", 4, "落ち着いて状況を見極めた"), ...(turn % 2 ? [stat("money", -3, "慎重さには金がかかる")] : [])];
+      return [stat("mental", 4, t.careful[0]), ...(turn % 2 ? [stat("money", -3, t.careful[1])] : [])];
     case "social":
-      return [stat("money", -5, "情報や協力の礼を払った"), stat("mental", 6, "人とのつながりが支えになった")];
+      return [stat("money", -5, t.social[0]), stat("mental", 6, t.social[1])];
     case "wild":
-      return turn % 2
-        ? [stat("hp", -18, "無茶が裏目に出た")]
-        : [stat("money", 12, "思いがけない幸運"), stat("mental", -6, "危ない橋を渡った")];
+      return turn % 2 ? [stat("hp", -18, t.wild[0])] : [stat("money", 12, t.wild[1]), stat("mental", -6, t.wild[2])];
     default:
       return [];
   }
 }
 
 export function mockTurn(state: GameState, choiceText: string | null): TurnProposal {
-  const idx = Math.min(SCENES.length - 1, state.turn - 1);
-  const picked = choiceText
-    ? SCENES.flatMap((s) => s.choices).find((ch) => ch.text === choiceText)
-    : undefined;
+  const lang = state.lang;
+  const scenes = SCENES[lang];
+  const idx = Math.min(scenes.length - 1, state.turn - 1);
+  const picked = choiceText ? scenes.flatMap((s) => s.choices).find((ch) => ch.text === choiceText) : undefined;
   const tag = state.choices.find((ch) => ch.text === choiceText)?.tag;
 
-  const changes = changesFor(tag, state.turn);
+  const changes = changesFor(lang, tag, state.turn);
   if (state.turn % 3 === 0) {
-    changes.push({ op: "time_advance", target: "player", key: null, amount: 1, value: null, name: null, desc: null, reason: "時が流れた" });
+    changes.push({ op: "time_advance", target: "player", key: null, amount: 1, value: null, name: null, desc: null, reason: TEXT[lang].time });
   }
-  const result = picked ? `${picked.result}\n\n` : choiceText ? `「${choiceText}」――あなたはそう決めた。\n\n` : "";
+  const result = picked ? `${picked.result}\n\n` : choiceText ? `${TEXT[lang].decided(choiceText)}\n\n` : "";
   const signal = state.turn >= 13 ? "now" : state.turn >= 11 ? "approaching" : "none";
 
   return {
-    scene: `${result}${SCENES[idx].scene}`,
+    scene: `${result}${scenes[idx].scene}`,
     mentions: [],
     state_changes: changes,
-    choices: SCENES[idx].choices.map(({ result: _r, ...ch }) => ch),
+    choices: scenes[idx].choices.map(({ result: _r, ...ch }) => ch),
     ending_signal: signal,
-    ending_reason: "（デモ）",
-    summary_update: state.turn % 5 === 0 ? `（デモ）ターン${state.turn}までの物語。` : null,
+    ending_reason: "(demo)",
+    summary_update: state.turn % 5 === 0 ? TEXT[lang].summary(state.turn) : null,
   };
 }
 
 export function mockEnding(state: GameState, finalChoice: string | null): EndingProposal {
+  const t = TEXT[state.lang];
   const dead = state.stats.hp <= 0 || state.stats.mental <= 0;
-  const last = finalChoice ?? state.recentScenes.at(-1)?.choice ?? "最初の一歩";
-  const byChoice: Record<string, EndingProposal> = {
-    宰相の前に進み出て真実を告げる: {
-      title: "暁の帰還",
-      category: "happy",
-      text: "あなたの言葉に続いて、王が玉座の間に姿を現した。ヴォルグは衛兵に取り押さえられ、密約書は人々の前で読み上げられた。三日間の悪夢は終わり、王都に本当の夜明けが訪れた。",
-      key_choice: last,
-    },
-    印章の指輪を高く掲げる: {
-      title: "指輪が照らした真実",
-      category: "twist",
-      text: "指輪の光を見た王は、静かに告げた。『その者こそ、余の血を継ぐ者である』。玉座の間は凍りつき、やがて歓声に包まれた。あなたは、思いもしなかった運命の前に立っていた。",
-      key_choice: last,
-    },
-    混乱に乗じて王を連れて逃げる: {
-      title: "雨上がりの国境",
-      category: "open",
-      text: "王とともに城を抜け出し、あなたは国境の丘にたどり着いた。背後の王都では、新しい王の即位を告げる鐘が鳴っている。いつか必ず戻る――その誓いだけを胸に、あなたは歩き出した。",
-      key_choice: last,
-    },
-  };
-  if (dead) {
-    return {
-      title: "雨に消えた誓い",
-      category: "bad",
-      text: "力尽きたあなたは、冷たい石畳の上に倒れた。遠くで即位式の鐘が鳴る。王を救うという誓いは、雨音の中に消えていった。",
-      key_choice: last,
-    };
-  }
-  const e = byChoice[last] ?? {
-    title: "語られざる結末",
-    category: "open" as const,
-    text: "物語はここで幕を閉じた。その先に何が待っていたのか、知る者はいない。",
-    key_choice: last,
-  };
+  const last = finalChoice ?? state.recentScenes.at(-1)?.choice ?? t.firstStep;
+  if (dead) return { title: t.dead.title, category: "bad", text: t.dead.text, key_choice: last };
+  const finalScene = SCENES[state.lang].at(-1)!;
+  const i = finalScene.choices.findIndex((ch) => ch.text === last);
+  const e = i >= 0 ? t.finals[i] : { ...t.other, category: "open" as const };
   return {
-    ...e,
-    text: `【デモモード】本番では Claude が、ここまでの選択をもとに600〜1000文字の結末を書きます。\n\n${e.text}\n\nあなたの旅は${state.turn - 1}ターンで幕を閉じた。体力${state.stats.hp}、精神力${state.stats.mental}、金貨${state.stats.money}。`,
+    title: e.title,
+    category: e.category,
+    text: `${t.endingNote}\n\n${e.text}\n\n${t.endingStats(state)}`,
+    key_choice: last,
   };
 }

@@ -1,4 +1,5 @@
 // クライアントとサーバーで共有する型。
+import type { Lang } from "./i18n";
 
 export type StatKey = "hp" | "mental" | "money";
 export type Stats = Record<StatKey, number>;
@@ -33,6 +34,7 @@ export type SceneRecord = { turn: number; choice: string | null; scene: string }
 
 export type GameState = {
   v: 1;
+  lang: Lang; // ゲーム開始時に決まり、途中では変わらない
   worldId: string;
   characterId: string; // プレイヤーが演じる人物
   turn: number; // 次に生成するターン番号 (オープニング = 1)
@@ -80,14 +82,5 @@ export type ServerResponse = {
   view: TurnView;
 };
 
-export const TIME_SLOTS = [
-  "一日目・夜",
-  "二日目・朝",
-  "二日目・昼",
-  "二日目・夕",
-  "二日目・夜",
-  "三日目・朝",
-  "三日目・正午",
-];
-
-export const STAT_LABELS: Record<StatKey, string> = { hp: "体力", mental: "精神力", money: "金貨" };
+/** 時間帯の数 (名前は i18n.ts の TIME_SLOT_NAMES)。最後が三日目の正午 = 即位式。 */
+export const TIME_SLOT_COUNT = 7;

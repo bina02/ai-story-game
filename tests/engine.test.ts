@@ -144,3 +144,27 @@ describe("反映とエンディング", () => {
     expect(n.keyChoices).toEqual([{ turn: 1, text: "封書を奪う", flags: ["treaty_exposed"] }]);
   });
 });
+
+describe("言語 (韓国語)", () => {
+  it("韓国語で始めると正史と表示が韓国語になる", () => {
+    const s = createInitialState("fallen_kingdom", "mira", "ko");
+    expect(s.lang).toBe("ko");
+    expect(s.npcs.rian.name).toBe("리안");
+    expect(s.knows[0]).toContain("북탑");
+    const r = applyChanges(s, [{ ...base, op: "stat", target: "player", key: "hp", amount: -10, reason: "넘어졌다" }]);
+    expect(r.changes[0].label).toBe("체력 -10");
+  });
+  it("韓国語の禁止語 (마법) で再生成", () => {
+    const s = createInitialState("fallen_kingdom", "rian", "ko");
+    const p = proposal({ scene: "빗줄기가 돌바닥을 때리고 있다. ".repeat(6) + "마법의 빛이 번쩍였다." });
+    expect(validateProposal(s, p).fatal.join()).toContain("마법");
+  });
+  it("日本語と韓国語の正史は id が同じ", async () => {
+    const { WORLDS } = await import("../shared/world");
+    const ids = (l: "ja" | "ko") => {
+      const w = WORLDS.fallen_kingdom[l];
+      return [w.characters, w.places, w.items, w.endingHooks].map((xs) => xs.map((x) => x.id).join(","));
+    };
+    expect(ids("ko")).toEqual(ids("ja"));
+  });
+});
