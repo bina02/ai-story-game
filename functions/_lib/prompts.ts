@@ -13,6 +13,7 @@ import type { EndingBrief, SceneBrief } from "../../shared/proposal";
 import { alignZone, derived } from "../../shared/rules";
 import { bondList } from "../../shared/reunion";
 import { mood, MOOD_NAME } from "../../shared/companion";
+import { memoryBrief } from "../../shared/memory";
 import type { GameState } from "../../shared/types";
 
 const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームのゲームマスター（語り手）です。
@@ -36,6 +37,9 @@ const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームのゲーム�
 - extra はこの場面で必ず起きること。
 - cast はこの事件だけの人物（id・名前・身の上）。身の上と食い違うことを書かない。身の上の隠れた部分は反転（step 3）まで明かさない。
 - cameo がある: 同じ段階の別の場所の人物。この事件のあいだに一度だけ、短く顔を出してもよい（出さなくてもよい）。主役にせず、事件の結末を変えず、身の上と食い違うことを書かない。
+- 記憶カード: npcs・cast の memory はその人物の日記帳（番号つき）。人物が知っているのは日記帳とこの場面で起きたことだけ。日記帳にない出来事・人物を「覚えている」ように書かない。
+- lines: scene の中の台詞をすべて、話し手の id（speaker）と台詞（text）に分けて入れる（scene と同じ文）。過去の出来事に触れる台詞は、その日記帳の番号を memory_refs に入れる。触れなければ []。主人公の台詞は speaker="player"。
+- 話し方: npcs の speech と examples（例の台詞）の口調を必ず守る。丁寧語の人物をくだけさせない、くだけた人物を丁寧にしない。
 - 人物は自分の段階（マップの tier）の場所でしか場面に登場させない。ほかの段階の人物は名前を話題に出すだけにする（最終章は除く）。
 - beats はこの場面に必ず入れる描写・台詞。言い回しは人物の話し方に合わせて整えてよいが、意味と、明かしてよい範囲は変えない。
 - hidden_words がある間は、魔の正体はまだ誰も知らない。その語を一切使わず、灰・囁き・冷え・影・黒い石などの「兆し」だけで匂わせる。
@@ -151,6 +155,7 @@ function companionInfo(s: GameState) {
     ...(c.left ? { left: true } : {}),
     ...(c.joined && !c.left ? { hp: c.hp, mood: MOOD_NAME[mood(c.trust)][s.lang] } : {}),
     ...(c.path && c.joined ? { day_before_meeting: c.path.memo } : {}),
+    ...(c.joined && memoryBrief(s, id) ? { memory: memoryBrief(s, id) } : {}),
   };
 }
 
@@ -198,7 +203,7 @@ export function turnInput(s: GameState, b: SceneBrief): string {
       fixed_choices: b.fixedChoices,
       need_combat_choice: b.needsCombatChoice,
       enemy: b.enemy,
-      npcs: b.npcs.map((n) => ({ id: n.id, name: n.name, role: n.role, speech: n.speech, personality: n.personality, affinity: n.affinity, betray_hint: n.betrayHint })),
+      npcs: b.npcs.map((n) => ({ id: n.id, name: n.name, role: n.role, speech: n.speech, personality: n.personality, affinity: n.affinity, betray_hint: n.betrayHint, ...(n.examples ? { examples: n.examples } : {}), ...(n.memory ? { memory: n.memory } : {}) })),
       last_combat: b.lastCombat,
       extra: b.extra,
       beats: b.beats,

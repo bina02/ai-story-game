@@ -16,6 +16,7 @@ const nullableString = z.string().nullable();
 
 export const TurnSchema = z.object({
   scene: z.string(),
+  lines: z.array(z.object({ speaker: z.string(), text: z.string(), memory_refs: z.array(z.string()) })),
   mentions: z.array(z.object({ id: z.string(), acting: z.boolean() })),
   state_changes: z.array(
     z.object({

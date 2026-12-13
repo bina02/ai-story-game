@@ -46,7 +46,8 @@ export type Segment = {
   threat?: boolean; // この事件で人物を脅した (悪の選択をした)
   wanted?: boolean; // ミラが検問所で正面から動いた (お尋ね者なので成功判定 -10%)
   camped?: boolean; // この区間の野営を済ませた
-  cameo?: string | null; // 同じ段階の別の事件の人物が顔を出す (出なくてもよい)
+  cameo?: string | null;
+  cameoSeen?: boolean; // カメオの人物が記憶を得た // 同じ段階の別の事件の人物が顔を出す (出なくてもよい)
 };
 
 /** 1人プレイの AI の相棒 (選ばなかったほうの主人公) */
@@ -195,6 +196,9 @@ export type GameState = {
     tower: "key" | "fight" | "skipped" | null;
     reunion?: Partial<Record<ReunionSlot, Reunion | null>>; // 席ごとに出た人物 (決めたら変えない)
   };
+  memories?: Record<string, { id: string; text: string; day: number }[]>; // 人物ごとの記憶カード (コードだけが書く)
+  memSeq?: number; // 記憶の通し番号
+  memoryOff?: boolean; // 記憶カードを使わない (元の版の動き)
   bonds?: Record<string, Bond>; // 出会った人物との縁 (事件が終わるたびに記録)
   companion?: Companion; // 1人プレイの AI の相棒 (古い状態にはない)
   endReason: EndReason | null;

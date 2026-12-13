@@ -6,6 +6,7 @@ import type { SceneBrief, StateChange, TurnProposal } from "./proposal";
 import { affinityGainMult, clamp, derived, mindLoss } from "./rules";
 import type { ChangeView, GameState } from "./types";
 import { characterTiers } from "./cast";
+import { checkLines } from "./memory";
 
 export const MAX_REGISTER_PER_TURN = 2;
 export const MAX_EXTRAS = 6;
@@ -125,6 +126,8 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
   for (const m of p.mentions) {
     if (!all.has(m.id)) fatal.push(`未登録の要素「${m.id}」が登場した。名前のない端役なら register_npc で先に登録すること。`);
   }
+  // 記憶カード: 話し手・記憶の番号・話し方・知らないはずの名前
+  fatal.push(...checkLines(s, b, p));
   const offTier = findOffTier(s, b, p.mentions);
   if (offTier.length) fatal.push(`ほかの段階の人物「${offTier.join("、")}」を場面に登場させた。人物は自分の段階の場所でしか登場しない（名前を話題に出すだけならよい）。`);
 

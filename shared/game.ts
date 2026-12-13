@@ -62,6 +62,7 @@ import {
 } from "./rules";
 import { QUIET_SIGNS, V2 } from "./data/eventsV2";
 import { castBrief, castMember, castOf, rollCameo } from "./cast";
+import { heroName, memoryBrief, remember, speechExamples, spreadRumors } from "./memory";
 import { aftermathNotes, bChoice, bChoices, canShake, CRYSTAL_HP, drainGuided, gateAftermath, HIDDEN_NOTE, MOTIVE_WILE, motiveHide, motiveTwist } from "./deep";
 import { bondList, pickReunion, recordBonds, reunionAt, reunionExtra } from "./reunion";
 import { buy, equip, giveItem, makeDarkShop, makeShop, rollMerchant, useItem } from "./shop";
@@ -800,6 +801,12 @@ export function pickMap(s: GameState, rng: { seed: number }): string {
 }
 
 async function travel(s: GameState, ai: AiPort, changes: ChangeView[]): Promise<string> {
+  // マップを移るあいだに、前に会った人物へ噂が届く
+  const last = s.history.at(-1);
+  if (last) {
+    const ev = eventDef(last.event);
+    spreadRumors(s, last.map, ev.title[s.lang], (last.outcome ? ev.outcomes[last.outcome]?.label : undefined)?.[s.lang] ?? null);
+  }
   const rng = { seed: s.rng };
   const mapId = pickMap(s, rng);
   s.rng = rng.seed;
@@ -1083,6 +1090,14 @@ function concludeEvent(s: GameState, ev: EventDef, outcome: OutcomeId, changes: 
   // マップの事件を終えるたびに兆しが1つ
   if (V2[ev.id]) gainOmen(s, 1, changes);
   recordBonds(s, ev, outcome, !!s.seg.threat, s.seg.combat?.status === "won");
+  // 記憶カード: この事件の人物 (正史の人物・事件の人物) と相棒が、結果を覚える
+  if (ev.kind !== "alignment") {
+    const ja = s.lang === "ja";
+    const t = ev.title[s.lang];
+    const lbl = o.label[s.lang] + (s.seg.threat ? (ja ? "（脅されて従った）" : "(협박을 받아 따랐다)") : "");
+    for (const id of [...ev.npcs, ...castOf(ev.id).map((c) => c.id)]) remember(s, id, ja ? `${heroName(s)}と「${t}」: ${lbl}` : `${heroName(s)}와 「${t}」: ${lbl}`);
+    if (allyActive(s)) remember(s, s.companion!.id, ja ? `いっしょに「${t}」: ${lbl}` : `함께 「${t}」: ${lbl}`);
+  }
   if (ev.kind !== "alignment") s.history.push({ day: s.day, map: s.seg.map ?? "", event: ev.id, outcome });
 }
 
@@ -1151,6 +1166,8 @@ function npcBrief(s: GameState, ids: string[], betrayer: string | null) {
       personality: c.personality[s.lang],
       affinity: s.npcs[id]?.affinity ?? 0,
       betrayHint: id === betrayer,
+      memory: memoryBrief(s, id),
+      examples: speechExamples(id, s.lang),
     };
   });
 }
@@ -1285,6 +1302,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
           const mBefore = s.mind;
           s.mind = Math.min(100, s.mind + MIDBOSS_HEAL);
           if (s.mind > mBefore) changes.push({ label: `${STAT_NAMES[s.lang].mind} +${s.mind - mBefore}`, reason: foe, tone: "up" });
+          if (allyActive(s)) remember(s, s.companion!.id, s.lang === "ja" ? `いっしょに${foe}を退けた` : `함께 ${foe}을(를) 물리쳤다`);
           if (isBlackHandBoss(mb.enemy.id)) {
             s.flags[`down_${mb.enemy.id}`] = true;
             b.extra.push(T.midbossBlackHand);
@@ -1345,10 +1363,17 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       b.eventId = ev.id;
       b.eventKind = ev.kind;
       b.npcs = npcBrief(s, ev.npcs, sg.betrayIntent ? ev.npc ?? null : null);
-      b.cast = castOf(ev.id).map((m) => castBrief(m, s.lang));
+      b.cast = castOf(ev.id).map((m) => ({ ...castBrief(m, s.lang), memory: memoryBrief(s, m.id) }));
       // 同じ段階の別の事件の人物は、途中の場面 (2〜4) にだけ顔を出せる
       const cm = sg.cameo && sg.step >= 2 && sg.step <= 4 ? castMember(sg.cameo) : null;
-      if (cm) b.cameo = castBrief(cm, s.lang);
+      if (cm) {
+        b.cameo = castBrief(cm, s.lang);
+        if (!sg.cameoSeen) {
+          // 顔を出した同じ段階の人物も、主人公たちのことを覚える
+          sg.cameoSeen = true;
+          remember(s, cm.id, s.lang === "ja" ? `「${ev.title.ja}」の場で、${heroName(s)}たちとすれ違った` : `「${ev.title.ko}」 자리에서 ${heroName(s)} 일행과 마주쳤다`);
+        }
+      }
       const cmb = ev.combat;
       if (cmb) b.enemy = enemyName(cmb.enemy);
       const status = sg.combat?.status ?? "none";
