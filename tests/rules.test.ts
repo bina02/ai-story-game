@@ -193,3 +193,24 @@ describe("エンディング系列", () => {
     expect(decideFamily(s(), "entry_fail")).toBe("regent_crowned");
   });
 });
+
+describe("修道院の告解: ミラが塔の造りを知りたい理由", () => {
+  const brief = (char: "rian" | "mira", told: boolean) => {
+    const s = createInitialState(char, "ja", 5);
+    if (told) s.flags.mira_tells_truth = true;
+    s.seg = { kind: "event", id: "mo_confession", map: "monastery", step: 1, total: 3, combat: null, outcome: null, betrayIntent: false, queuedEvent: null, applied: false };
+    return buildBrief(s, null, []);
+  };
+  it("アンセルムが北の塔の元告解司祭だと先に示す", () => {
+    expect(brief("rian", false).beats[0]).toContain("北の塔の牢");
+  });
+  it("リアンがまだ知らないうちは半分だけ話す", () => {
+    const b = brief("rian", false);
+    expect(b.beats.join()).toContain("助けたい方");
+    expect(b.beats.join()).not.toContain("陛下");
+  });
+  it("打ち明けた後やミラで遊ぶときははっきり言う", () => {
+    expect(brief("rian", true).beats.join()).toContain("陛下をお救い");
+    expect(brief("mira", false).beats.join()).toContain("陛下をお救い");
+  });
+});

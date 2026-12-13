@@ -65,6 +65,11 @@ const TXT = {
     zaidRefuse: "誘いを断る",
     moralReason: (t: string) => `「${t}」を選んだ`,
     mindRest: "マップを移って一息ついた",
+    kingHint: "ミラが小さくつぶやく。「陛下は……まだ」。続きは雨音にかき消された。",
+    anselmIntro: "アンセルムは、かつて北の塔の牢で囚人たちの告解を聞いていた司祭だった。塔の中を知る者は、今では彼しかいない。",
+    miraHalf: "ミラ「北の塔に、どうしても助けたい方がいるんです」——それ以上は言わず、唇を結んだ。",
+    miraHalfRule: "ミラは王が生きていることをまだリアンに明かしていない。この場面でも明かさない（「助けたい方がいる」までにとどめる）。",
+    miraClear: "ミラ「陛下をお救いするためです。陛下は北の塔の地下にいらっしゃいます。塔の造りを教えてください」",
     fated: (p: string) => `行き先は自分で選んだのではない。追っ手を避け、道に流されるうち、運命に導かれるように「${p}」へたどり着いた。場面の冒頭でその成り行きを短く描くこと。`,
     bagFull: (i: string) => `鞄がいっぱいで${i}を持てなかった`,
   },
@@ -84,6 +89,11 @@ const TXT = {
     zaidRefuse: "회유를 거절한다",
     moralReason: (t: string) => `「${t}」을(를) 골랐다`,
     mindRest: "맵을 옮기며 한숨 돌렸다",
+    kingHint: "미라가 작게 중얼거린다. 「폐하는…… 아직」. 뒷말은 빗소리에 묻혔다.",
+    anselmIntro: "안셀름은 예전에 북탑 감옥에서 죄수들의 고해를 듣던 사제였다. 지금 탑 안을 아는 사람은 그밖에 없다.",
+    miraHalf: "미라 「북탑에, 꼭 구하고 싶은 분이 계세요」 — 그 이상은 말하지 않고 입술을 다물었다.",
+    miraHalfRule: "미라는 왕이 살아 있다는 것을 아직 리안에게 밝히지 않았다. 이 장면에서도 밝히지 않는다(「구하고 싶은 분이 있다」까지만).",
+    miraClear: "미라 「폐하를 구하기 위해서예요. 폐하는 북탑 지하에 계세요. 탑의 구조를 알려 주세요」",
     fated: (p: string) => `행선지는 스스로 고른 것이 아니다. 추격을 피해 길을 따라 흘러가다 보니 운명에 이끌리듯 「${p}」에 닿았다. 장면 첫머리에 그 경위를 짧게 그릴 것.`,
     bagFull: (i: string) => `가방이 가득 차서 ${i}을(를) 가질 수 없었다`,
   },
@@ -667,6 +677,17 @@ function npcBrief(s: GameState, ids: string[], betrayer: string | null) {
   });
 }
 
+/** 修道院の告解: ミラがなぜ塔の造りを知りたいのかを見せる */
+function confessionBeats(s: GameState, b: SceneBrief) {
+  const T = TXT[s.lang];
+  b.beats.push(T.anselmIntro);
+  const secret = s.characterId === "rian" && !s.flags.mira_tells_truth;
+  if (secret) {
+    b.beats.push(T.miraHalf);
+    b.extra.push(T.miraHalfRule);
+  } else b.beats.push(T.miraClear);
+}
+
 function blankBrief(s: GameState, title: L | string, premise: L | string, goal: L | string, place: string): SceneBrief {
   const t = (x: L | string) => (typeof x === "string" ? x : x[s.lang]);
   return {
@@ -692,6 +713,7 @@ function blankBrief(s: GameState, title: L | string, premise: L | string, goal: 
       : null,
     choiceText: null,
     extra: [],
+    beats: [],
   };
 }
 
@@ -714,6 +736,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       b = blankBrief(s, T.opening, OPENING, PREMISE, placeName(s, "castle_gate"));
       b.npcs = npcBrief(s, [companionOf(s.characterId)], null);
       if (sg.step === 1) {
+        if (s.characterId === "rian") b.beats.push(T.kingHint); // 王の生存の伏線 (ミラは知っている)
         b.enemy = enemyName("pursuer");
         b.extra.push(s.lang === "ja" ? "どの選択肢を選んでも、この後すぐ宰相の追っ手が襲ってくる（チュートリアルの戦闘）。追っ手の気配を場面に入れること。" : "어느 선택지를 골라도 이 뒤 곧바로 재상의 추격대가 덮쳐 온다(튜토리얼 전투). 추격대의 기척을 장면에 넣을 것.");
       } else {
@@ -747,6 +770,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       const cmb = ev.combat;
       if (cmb) b.enemy = enemyName(cmb.enemy);
       const status = sg.combat?.status ?? "none";
+      if (ev.id === "mo_confession" && sg.step === 1) confessionBeats(s, b);
 
       if (cmb?.start === "start" && sg.step === 1 && status === "none") {
         b.combatNext = enemyName(cmb.enemy);

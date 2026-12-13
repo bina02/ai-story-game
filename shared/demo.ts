@@ -111,6 +111,7 @@ export function demoTurn(s: GameState, b: SceneBrief): TurnProposal {
     const fated = b.extra.some((x) => /運命|운명/.test(x));
     if (b.place) lines.push(fated ? T.fated(b.place) : T.arrive(b.place));
     lines.push(b.premise);
+    lines.push(...b.beats);
     for (const n of b.npcs.slice(0, 1)) lines.push(T.npcLine(n.name));
     if (b.goal && b.segKind !== "opening") lines.push(T.goal(b.goal));
   } else if (!b.isConclusion) {

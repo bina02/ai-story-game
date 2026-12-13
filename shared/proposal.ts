@@ -59,6 +59,8 @@ export type SceneBrief = {
   lastCombat: { enemy: string; result: string; rounds: number; revived: string | null } | null;
   choiceText: string | null; // 直前のプレイヤーの選択
   extra: string[]; // その他の指示 (最終章の状況など)
+  /** この場面に必ず入れる描写・台詞 (AIは言い回しを整えてよい。デモはそのまま出す) */
+  beats: string[];
 };
 
 /** エンディングの入力 */
