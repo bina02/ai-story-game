@@ -442,6 +442,7 @@ export function finaleCombatOpts(s: GameState, enemyId: string): CombatOpts {
     const help = r.kind === "helped";
     if (r.id === "gren") return help ? { foeSkip: 1 } : { hpAdd: 15 };
     if (r.id === "lize") return help ? {} : { hpAdd: 15 };
+    if (r.id === "elna") return help ? { hpAdd: -20 } : { hpAdd: 10 };
     return help ? { hpAdd: -20 } : {};
   }
   if (enemyId === "shade_hound") return reunionAt(s, "drain")?.kind === "wronged" ? { foeFirst: true } : {};

@@ -35,6 +35,8 @@ export function recordBonds(s: GameState, ev: EventDef, outcome: OutcomeId, thre
   const o = ev.outcomes[outcome];
   if (!o) return;
   s.bonds ??= {};
+  // 修道院の献金箱を空けたことは、セラの耳に入る (再会の席には出ないが、結末で触れる)
+  if (ev.id === "mo_shrine" && outcome === "done") s.bonds.sera = { kind: "wronged", memo: `${ev.title[s.lang]}: ${o.label[s.lang]}`, event: ev.id };
   for (const id of ev.npcs) {
     const aff = s.npcs[id]?.affinity ?? 0;
     let kind: BondKind = "none";
@@ -73,6 +75,7 @@ export function pickReunion(s: GameState, slot: ReunionSlot): Reunion | null {
       const b = bonds[id];
       if (!b || b.kind === "none") continue;
       if (evil && KIND.includes(id)) continue;
+      if (!SCENE[id]?.[b.kind as "helped" | "wronged"]) continue; // その縁で起きることがない (席に出ない)
       r = { id, kind: b.kind as "helped" | "wronged" };
       break;
     }
@@ -96,7 +99,7 @@ const SCENE: Record<string, { helped?: L; wronged?: L }> = {
   },
   elna: {
     helped: n("エルナと避難民たちが城門の前で騒ぎを起こし、衛兵を引きつける。", "엘나와 피난민들이 성문 앞에서 소란을 피워 경비병을 끌어낸다."),
-    wronged: n("見捨てられた避難民たちが「あの人だ」と叫び、衛兵に気づかれる。", "버려진 피난민들이 \"저 사람이다\"라고 외쳐 경비병에게 들킨다."),
+    wronged: n("見捨てられた避難民たちが「あの人だ」と叫び、衛兵が集まってくる。", "버려진 피난민들이 \"저 사람이다\"라고 외쳐 경비병이 몰려든다."),
   },
   gren: {
     helped: n("グレンが衛兵の交代の時刻をこっそり教える。", "그렌이 경비 교대 시간을 몰래 알려 준다."),

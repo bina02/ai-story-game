@@ -143,3 +143,19 @@ describe("エンディングでの再会", () => {
     expect(s.ending!.text).toContain("つるはし");
   });
 });
+
+describe("小さな代償", () => {
+  it("エルナを見捨てていれば城門の衛兵 +10", () => {
+    const s = st();
+    bond(s, "elna", "wronged");
+    pickReunion(s, "gate");
+    expect(finaleCombatOpts(s, "gate_guard").hpAdd).toBe(10);
+  });
+  it("献金箱を空けるとセラは恨むが、玉座の間の席はふさがない", () => {
+    const s = st();
+    recordBonds(s, eventDef("mo_shrine"), "done", false, false);
+    expect(s.bonds!.sera.kind).toBe("wronged");
+    bond(s, "zaid", "helped");
+    expect(pickReunion(s, "throne")!.id).toBe("zaid");
+  });
+});
