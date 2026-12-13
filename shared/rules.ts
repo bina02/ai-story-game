@@ -181,7 +181,6 @@ export function computeProgress(s: GameState): number {
       p = 95;
       break;
   }
-  if (s.phase === "map") p = 10 + (s.tier - 1) * 22;
   if (s.ended) p = 100;
   return Math.max(s.progress, Math.round(p));
 }

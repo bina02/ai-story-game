@@ -23,7 +23,7 @@ export type Choice = {
   fixed?: FixedChoice;
 };
 
-export type Phase = "story" | "combat" | "map" | "shop" | "ended";
+export type Phase = "story" | "combat" | "shop" | "ended";
 /** 選択肢がないとき「次へ」ボタンが何をするか */
 export type Pending = "combat" | "advance" | "story" | "ending" | null;
 
@@ -112,6 +112,8 @@ export type GameState = {
   seenEvents: string[];
   history: { day: number; map: string; event: string; outcome: OutcomeId | null }[];
   merchantMiss: number;
+  /** マップに着いた直後 (次の場面で到着の経緯を描く) */
+  arrived?: boolean;
   shop: ShopState | null;
   combat: CombatState | null;
   lastCombat: { enemy: string; result: "win" | "flee" | "lose"; rounds: number; revived: string | null } | null;
@@ -147,7 +149,6 @@ export type Action =
   | { type: "choose"; choiceId: string }
   | { type: "continue" }
   | { type: "combat"; move: "attack" | "flee" }
-  | { type: "map"; mapId: string }
   | { type: "buy"; itemId: string }
   | { type: "leave_shop" }
   | { type: "equip"; itemId: string }

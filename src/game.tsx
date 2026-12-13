@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { enemy as enemyDef } from "../shared/data/enemies";
 import { item, itemEffect, type ItemDef } from "../shared/data/items";
-import { character, MAPS } from "../shared/data/world";
+import { MAPS } from "../shared/data/world";
 import { ALIGN_NAMES, STAT_NAMES, type Lang } from "../shared/i18n";
 import { SCENE_MODELS } from "../shared/models";
 import { alignZone, derived, truthStars } from "../shared/rules";
@@ -75,8 +75,6 @@ export function GameScreen(props: GameProps) {
         </section>
       ) : s.phase === "combat" ? (
         <CombatView t={t} s={s} busy={props.busy} lines={save.view.combatLog} onAction={props.onAction} />
-      ) : s.phase === "map" ? (
-        <MapView t={t} s={s} changes={save.view.changes} onAction={props.onAction} />
       ) : s.phase === "shop" ? (
         <ShopView t={t} s={s} busy={props.busy} changes={save.view.changes} onAction={props.onAction} />
       ) : (
@@ -250,34 +248,6 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
         </div>
       )}
       <p className="note">{t.combatNote}</p>
-    </section>
-  );
-}
-
-function MapView({ t, s, changes, onAction }: { t: UIText; s: GameState; changes: ChangeView[]; onAction: (a: Action) => void }) {
-  const maps = MAPS.filter((m) => m.tier === s.tier);
-  return (
-    <section className="map">
-      <Changes changes={changes} />
-      <h2 className="map-title">{t.mapTitle(s.tier)}</h2>
-      <p className="note">{t.mapNote}</p>
-      <div className="cards">
-        {maps.map((m) => (
-          <button key={m.id} className="card map-card" data-se="choice" onClick={() => onAction({ type: "map", mapId: m.id })}>
-            <div>
-              <h3>{m.name[s.lang]}</h3>
-              <p>{m.desc[s.lang]}</p>
-              <p className="meta">
-                {t.people}: {m.npcs.map((id) => character(id).name[s.lang]).join("・")}
-              </p>
-              <p className="meta">
-                {t.gains}: {m.gains[s.lang]}
-              </p>
-            </div>
-            <span className="go">{t.go} →</span>
-          </button>
-        ))}
-      </div>
     </section>
   );
 }

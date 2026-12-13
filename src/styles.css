@@ -171,11 +171,7 @@ html[lang="ko"] body { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyu
 .result-lose { color: var(--red); }
 
 /* 地図 */
-.map-title { font-size: 20px; margin: 12px 0 4px; color: var(--gold); }
-.map-card { flex-direction: column; }
-.map-card h3 { margin: 0 0 6px; font-size: 20px; }
 .card .meta, .card p.meta { font-size: 12px; margin-top: 6px; color: var(--muted); font-family: system-ui, sans-serif; }
-.map-card .go { align-self: flex-end; color: var(--gold); font-size: 14px; }
 
 /* 商店・持ち物 */
 .shop h2 { color: var(--gold); margin: 12px 0 4px; }

@@ -63,11 +63,6 @@ export const UI = {
     atk: "攻",
     def: "防",
     // 地図
-    mapTitle: (tier: number) => ["", "序盤", "中盤", "後半"][tier] + "の行き先を選ぶ",
-    mapNote: "選ばなかった場所には、この旅では行けません。",
-    people: "人物",
-    gains: "得られそうなもの",
-    go: "ここへ向かう",
     // 戦闘
     round: (n: number) => `ラウンド ${n}`,
     attack: "攻撃",
@@ -170,11 +165,6 @@ export const UI = {
     bag: "소지품",
     atk: "공",
     def: "방",
-    mapTitle: (tier: number) => ["", "초반", "중반", "후반"][tier] + " 행선지 고르기",
-    mapNote: "고르지 않은 곳은 이번 여정에서 갈 수 없습니다.",
-    people: "인물",
-    gains: "얻을 수 있을 것",
-    go: "이곳으로 간다",
     round: (n: number) => `라운드 ${n}`,
     attack: "공격",
     attackMagic: "공격 (마법)",

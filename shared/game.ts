@@ -65,6 +65,7 @@ const TXT = {
     zaidRefuse: "誘いを断る",
     moralReason: (t: string) => `「${t}」を選んだ`,
     mindRest: "マップを移って一息ついた",
+    fated: (p: string) => `行き先は自分で選んだのではない。追っ手を避け、道に流されるうち、運命に導かれるように「${p}」へたどり着いた。場面の冒頭でその成り行きを短く描くこと。`,
     bagFull: (i: string) => `鞄がいっぱいで${i}を持てなかった`,
   },
   ko: {
@@ -83,6 +84,7 @@ const TXT = {
     zaidRefuse: "회유를 거절한다",
     moralReason: (t: string) => `「${t}」을(를) 골랐다`,
     mindRest: "맵을 옮기며 한숨 돌렸다",
+    fated: (p: string) => `행선지는 스스로 고른 것이 아니다. 추격을 피해 길을 따라 흘러가다 보니 운명에 이끌리듯 「${p}」에 닿았다. 장면 첫머리에 그 경위를 짧게 그릴 것.`,
     bagFull: (i: string) => `가방이 가득 차서 ${i}을(를) 가질 수 없었다`,
   },
 } satisfies Record<Lang, unknown>;
@@ -214,13 +216,6 @@ export async function act(prev: GameState, action: Action, ai: AiPort): Promise<
       combatLog = combatRound(s, action.move);
       break;
     }
-    case "map": {
-      if (s.phase !== "map") fail();
-      const m = MAPS.find((x) => x.id === action.mapId);
-      if (!m || m.tier !== s.tier || s.visited.includes(m.id)) fail();
-      scene = await arrive(s, m!.id, ai, changes);
-      break;
-    }
     case "buy": {
       if (s.phase !== "shop") fail();
       const r = buy(s, action.itemId);
@@ -232,7 +227,7 @@ export async function act(prev: GameState, action: Action, ai: AiPort): Promise<
       if (s.phase !== "shop" || !s.shop) fail();
       const then = s.shop!.then;
       s.shop = null;
-      if (then === "map") s.phase = "map";
+      if (then === "map") scene = await travel(s, ai, changes);
       else {
         s.phase = "story";
         if (then === "finale") enterFinale(s);
@@ -430,8 +425,22 @@ export function drawEvent(s: GameState, mapId: string, rng: Rng): EventDef {
   return picked ?? QUIET_DAY;
 }
 
+/** 行き先はプレイヤーが選ばない。今の段階の2つのマップから運命 (乱数) で決まる */
+export function pickMap(s: GameState, rng: { seed: number }): string {
+  const cands = MAPS.filter((m) => m.tier === s.tier && !s.visited.includes(m.id));
+  return pick(rng, cands).id;
+}
+
+async function travel(s: GameState, ai: AiPort, changes: ChangeView[]): Promise<string> {
+  const rng = { seed: s.rng };
+  const mapId = pickMap(s, rng);
+  s.rng = rng.seed;
+  return arrive(s, mapId, ai, changes);
+}
+
 async function arrive(s: GameState, mapId: string, ai: AiPort, changes: ChangeView[]): Promise<string> {
   const rng = { seed: s.rng };
+  s.arrived = true;
   s.day = s.tier + 1;
   s.visited.push(mapId);
   s.improvGold = 0;
@@ -477,8 +486,9 @@ async function advance(s: GameState, ai: AiPort, changes: ChangeView[]): Promise
   const k = s.seg.kind;
   let out = "";
   if (k === "opening") {
-    s.phase = "map";
     s.tier = 1;
+    s.rng = rng.seed;
+    return travel(s, ai, changes);
   } else if (k === "align") {
     // 続けて次の性向イベント、なければ予約していたマップの事件
     const evSeg = s.queuedSeg!;
@@ -497,7 +507,9 @@ async function advance(s: GameState, ai: AiPort, changes: ChangeView[]): Promise
       const shop = rollMerchant(s, rng);
       if (shop) s.shop = makeShop(s, rng, "map");
       s.tier = (s.tier + 1) as 2 | 3;
-      s.phase = s.shop ? "shop" : "map";
+      s.rng = rng.seed;
+      if (s.shop) s.phase = "shop";
+      else return travel(s, ai, changes);
     } else {
       s.tier = 4;
       s.day = 5;
@@ -896,6 +908,10 @@ async function storyStep(s: GameState, choiceText: string | null, ai: AiPort, ch
   s.seg.step += 1;
   s.turn += 1;
   const b = buildBrief(s, choiceText, changes);
+  if (s.arrived) {
+    b.extra.unshift(TXT[s.lang].fated(b.place));
+    s.arrived = false;
+  }
   const p = await ai.turn(s, b);
   const v = validateProposal(s, b, p);
   changes.push(...applyChanges(s, v.fatal.length ? [] : v.accepted));
