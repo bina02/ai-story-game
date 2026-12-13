@@ -20,7 +20,7 @@ export const BLOOD_ROUNDS = 2;
 /** この戦闘でリアンが王家の血の行動を使えるか */
 export function canBlood(s: GameState): boolean {
   const c = s.combat;
-  return !!c && !c.result && s.characterId === "rian" && c.enemy === "azrem" && c.phase === 2 && s.hp > BLOOD_COST;
+  return !!c && !c.result && s.characterId === "rian" && (c.enemy === "azrem" || c.enemy === "azrem_bound") && c.phase === 2 && s.hp > BLOOD_COST;
 }
 
 /** ヴォルグを揺さぶる: 手がかりが2つ以上あれば、第2段階の前に一度だけ「イレーネとソルの話をする」 */

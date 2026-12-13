@@ -51,10 +51,16 @@ export const ENEMIES: EnemyDef[] = [
     id: "volg_demon", name: n("魔に堕ちたヴォルグ", "악마화한 볼그"), hp: 130, atk: [12, 17], def: 5, hit: 75, flee: 30, gold: 0, crit: 10, attack: n("灰の手", "재의 손"), boss: true, noScale: true, demonic: true,
     phase2: { at: 60 / 130, atk: 2, def: -1, line: n("影が立ち上がり、ヴォルグに重なる。「……器よ、まだ倒れるな」灰の王の声が、ヴォルグの口から響いた。", "그림자가 일어서 볼그와 겹친다. \"……그릇이여, 아직 쓰러지지 마라.\" 재의 왕의 목소리가 볼그의 입에서 울렸다.") },
   },
-  // 隠しボス: 封印が解けた灰の王
+  // 隠しボス (王を救ったとき): 封印から抜けきれていない、まだ弱い灰の王。倒して封印し直す
+  {
+    id: "azrem_bound", name: n("半ば目覚めたアズレム", "반쯤 깨어난 아즈렘"), hp: 170, atk: [13, 18], def: 5, hit: 80, flee: 0, gold: 0, crit: 10, attack: n("灰の爪", "재의 발톱"), boss: true, noScale: true, demonic: true,
+    noFlee: true, breath: 3, maxRounds: 20, solo: [0.7, 0.8], duo: [1.1, 1.05], wardMagic: false,
+    phase2: { at: 0.5, atk: 2, line: n("封印の鎖を引きちぎろうと、アズレムが灰の冠をかぶる。力が増した。", "봉인의 사슬을 끊으려고 아즈렘이 재의 왕관을 쓴다. 힘이 커졌다.") },
+  },
+  // 隠しボス (王を救えなかったとき): 正午に王が息絶えて封印が解け、完全に目覚めた灰の王。倒せば滅びる
   {
     id: "azrem", name: n("封印が解けたアズレム", "봉인이 풀린 아즈렘"), hp: 200, atk: [14, 19], def: 6, hit: 80, flee: 0, gold: 0, crit: 10, attack: n("灰の爪", "재의 발톱"), boss: true, noScale: true, demonic: true,
-    noFlee: true, breath: 3, maxRounds: 20, solo: [0.7, 0.8], duo: [1.1, 1.05], wardMagic: true,
+    noFlee: true, breath: 3, maxRounds: 20, solo: [0.7, 0.8], duo: [1.0, 1.0], wardMagic: true,
     phase2: { at: 0.5, atk: 2, line: n("灰が冠の形に固まる。「灰の王冠」――アズレムの力が増した。", "재가 왕관 모양으로 굳는다. 「재의 왕관」―― 아즈렘의 힘이 커졌다.") },
   },
 ];

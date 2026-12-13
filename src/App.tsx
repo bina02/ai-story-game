@@ -316,7 +316,7 @@ function DexScreen({ t, lang, onBack }: { t: UIText; lang: Lang; onBack: () => v
           })}
         </div>
       )}
-      {!open && dex.some((d) => d.family === "eternal_dawn") && <p className="honor">{t.honor(ETERNAL_DAWN_TITLE[lang])}</p>}
+      {!open && dex.some((d) => d.family === "eternal_dawn" || d.family === "azrem_slain") && <p className="honor">{t.honor(ETERNAL_DAWN_TITLE[lang])}</p>}
       {dex.length === 0 && !open && <p className="lead">{t.noEndings}</p>}
     </main>
   );

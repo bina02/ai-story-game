@@ -157,7 +157,10 @@ const TXT = {
     towerKnight: "北の塔の地下、王が囚われた封印石の部屋の前を、灰の騎士 (灰に憑かれた近衛隊長ハルト) が守っている。場面の終わりで戦いが始まる。",
     towerKey: "鍵で裏口から入り、騎士が気づく前に斬りかかれる。",
     towerWin: "灰の騎士を倒し、地下牢の王を救い出した。王がリアンの手を取ると、温かな光が一行の傷を癒やす。",
-    abyss: "封印石の部屋。灰の王アズレムが封印を裂いて姿を現す。場面の終わりで、逃げ場のない戦いが始まる。",
+    abyss: "封印石の部屋。王が生きているので封印は解けきっていない。灰の王アズレムが封印の裂け目から半身だけを現し、鎖を引きちぎろうともがいている。今なら倒して封印し直せる。場面の終わりで、逃げ場のない戦いが始まる。",
+    abyssFull: "封印石の部屋。正午に王が息絶え、封印は完全に解けた。灰の王アズレムが、三百年ぶりにその全身を現す。もう封じることはできない。倒すしかない。場面の終わりで、逃げ場のない戦いが始まる。",
+    abyssBreath: "一行は封印石の前で息を整え、最後の戦いに備える。",
+    sealBroken: "倒れたヴォルグの体から灰が剥がれ、床下へ吸い込まれていく。日が完全に隠れた正午、北の塔の地下で、鎖につながれた王が封印石の上で息絶える。封印が音を立てて解け、塔の地下から灰が噴き上がる。兆しを集めてきたあなたにだけ、灰の王が完全に目覚めたことがわかる。",
     abyssHeal: (who: string) => `${who}の光が一行を包み、体力と精神力が戻ってくる。`,
     merchantHint: "この場面の終わり近くに、流れの商人ロッコが近くまで来ている気配をさりげなく入れる（遠くの荷車の軋み、聞き覚えのある鈴の音、道端の新しい轍、噂話など）。ロッコ本人はまだ登場させない。",
     miraHalf: "ミラ「北の塔に、どうしても助けたい方がいるんです」——それ以上は言わず、唇を結んだ。",
@@ -232,7 +235,10 @@ const TXT = {
     towerKnight: "북탑 지하, 왕이 갇힌 봉인석 방 앞을 재의 기사(재에 홀린 근위대장 하르트)가 지키고 있다. 장면 끝에서 싸움이 시작된다.",
     towerKey: "열쇠로 뒷문을 열고 들어가, 기사가 알아채기 전에 먼저 벨 수 있다.",
     towerWin: "재의 기사를 쓰러뜨리고 지하 감옥의 왕을 구해 냈다. 왕이 리안의 손을 잡자 따뜻한 빛이 일행의 상처를 낫게 한다.",
-    abyss: "봉인석 방. 재의 왕 아즈렘이 봉인을 찢고 모습을 드러낸다. 장면 끝에서 도망칠 곳 없는 싸움이 시작된다.",
+    abyss: "봉인석 방. 왕이 살아 있어 봉인은 다 풀리지 않았다. 재의 왕 아즈렘이 봉인의 틈으로 몸의 절반만 드러낸 채 사슬을 끊으려 몸부림친다. 지금이라면 쓰러뜨리고 다시 봉인할 수 있다. 장면 끝에서 도망칠 곳 없는 싸움이 시작된다.",
+    abyssFull: "봉인석 방. 정오에 왕이 숨을 거두어 봉인은 완전히 풀렸다. 재의 왕 아즈렘이 300년 만에 온전한 모습을 드러낸다. 이제 봉인할 수 없다. 쓰러뜨리는 수밖에 없다. 장면 끝에서 도망칠 곳 없는 싸움이 시작된다.",
+    abyssBreath: "일행은 봉인석 앞에서 숨을 고르며 마지막 싸움에 대비한다.",
+    sealBroken: "쓰러진 볼그의 몸에서 재가 벗겨져 바닥 아래로 빨려 들어간다. 해가 완전히 가려진 정오, 북탑 지하에서 사슬에 묶인 왕이 봉인석 위에서 숨을 거둔다. 봉인이 소리를 내며 풀리고, 탑 지하에서 재가 솟구친다. 징후를 모아 온 당신만이 재의 왕이 완전히 깨어났다는 것을 안다.",
     abyssHeal: (who: string) => `${who}의 빛이 일행을 감싸고, 체력과 정신력이 돌아온다.`,
     merchantHint: "이 장면 끝 무렵에 떠돌이 상인 로코가 근처까지 와 있다는 기척을 은근히 넣는다(멀리서 들리는 짐수레 삐걱임, 귀에 익은 방울 소리, 길가의 새 바퀴 자국, 소문 등). 로코 본인은 아직 등장시키지 않는다.",
     miraHalf: "미라 「북탑에, 꼭 구하고 싶은 분이 계세요」 — 그 이상은 말하지 않고 입술을 다물었다.",
@@ -610,7 +616,7 @@ export function finaleCombatOpts(s: GameState, enemyId: string): CombatOpts {
     if (r?.id === "anselm") return { ...o, foeSkip: 1 };
     return o;
   }
-  if (enemyId === "azrem") return f.crystal_delivered ? { hpAdd: CRYSTAL_HP } : {};
+  if (enemyId === "azrem" || enemyId === "azrem_bound") return f.crystal_delivered ? { hpAdd: CRYSTAL_HP } : {};
   if (enemyId === "volg_demon")
     return {
       // 義賊・騎士の加勢 (裏切り者が残っていれば半分)、オーウェンを救えば騎士がさらに強い
@@ -651,8 +657,9 @@ function afterCombat(s: GameState, changes: ChangeView[]) {
   }
 
   // 隠しボスは負けても倒れても結末は変わらない (アズレムは北へ逃げ、灰の冬が始まる)
-  if (c.enemy === "azrem") {
-    if (result === "win") Object.assign(s.flags, { azrem_win: true, seal_restored: true });
+  if (c.enemy === "azrem" || c.enemy === "azrem_bound") {
+    // 王が生きていれば封印し直す、王が息絶えていれば完全に目覚めた灰の王を滅ぼす
+    if (result === "win") Object.assign(s.flags, c.enemy === "azrem_bound" ? { azrem_win: true, seal_restored: true } : { azrem_slain: true });
     else s.flags.azrem_fled = true;
     s.hp = Math.max(1, s.hp);
     s.endReason = "boss_win";
@@ -1474,14 +1481,15 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       if (sg.id === "seal") {
         // ヴォルグを倒した。兆しを集めた者だけが、封印が裂けかけていることに気づく
         b.npcs = npcBrief(s, f.king_rescued ? ["edric"] : [], null);
-        b.beats.push(f.volg_thanks ? T.volgThanks : T.volgFall, T.sealHint);
+        b.beats.push(f.volg_thanks ? T.volgThanks : T.volgFall, f.king_rescued ? T.sealHint : T.sealBroken);
         b.fixedChoices = [T.sealDown, T.sealFace];
         b.fixedIds = ["seal_down", "seal_face"];
         break;
       }
       // sg.id === "azrem": 封印石の部屋。戦う前に体力と精神力が半分戻る
       b.npcs = [];
-      b.beats.push(T.abyss);
+      const foe = f.king_rescued ? "azrem_bound" : "azrem";
+      b.beats.push(f.king_rescued ? T.abyss : T.abyssFull);
       if (!sg.applied) {
         sg.applied = true;
         const max = derived(s).maxHp;
@@ -1489,13 +1497,16 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         s.hp = Math.min(max, s.hp + Math.round(max / 2));
         s.mind = Math.min(100, s.mind + 50);
         if (allyActive(s)) allyRest(s, Math.round(allyStats(s).maxHp / 2), 50);
-        const who = f.king_rescued ? character("edric").name[s.lang] : character("mira").name[s.lang];
-        b.beats.push(T.abyssHeal(who));
+        // 癒やすのは救った王か、そばにいるミラ。どちらもいなければ自分で息を整える
+        const miraHere = s.characterId === "mira" || (allyActive(s) && s.companion!.id === "mira");
+        const who = f.king_rescued ? character("edric").name[s.lang] : miraHere ? character("mira").name[s.lang] : null;
+        const why = who ? T.abyssHeal(who) : T.abyssBreath;
+        b.beats.push(why);
         const N = STAT_NAMES[s.lang];
-        changes.push({ label: `${N.hp} +${s.hp - before.hp}・${N.mind} +${s.mind - before.mind}`, reason: T.abyssHeal(who), tone: "up" });
+        changes.push({ label: `${N.hp} +${s.hp - before.hp}・${N.mind} +${s.mind - before.mind}`, reason: why, tone: "up" });
       }
-      sg.combat = { enemy: "azrem", status: "none" };
-      b.combatNext = enemyName("azrem");
+      sg.combat = { enemy: foe, status: "none" };
+      b.combatNext = enemyName(foe);
       break;
     }
   }
@@ -1600,7 +1611,7 @@ const END_REASON: Record<Lang, Record<EndReason, string>> = {
 export async function finishGame(s: GameState, reason: EndReason, ai: AiPort) {
   const base = endingFamily(decideFamily(s, reason));
   // アズレムに勝てば、隠しエンディング「永遠の夜明け」が元の系列の上に重なる
-  const fam = s.flags.azrem_win ? endingFamily("eternal_dawn") : base;
+  const fam = s.flags.azrem_slain ? endingFamily("azrem_slain") : s.flags.azrem_win ? endingFamily("eternal_dawn") : base;
   const brief: EndingBrief = {
     family: fam.id,
     familyTitle: fam.title[s.lang],
@@ -1644,7 +1655,7 @@ function endingNotes(s: GameState): string[] {
 /** 結末の余韻 (結末の系列は変えない) */
 function epilogue(s: GameState): string {
   const ja = s.lang === "ja";
-  if (s.flags.azrem_win) return "";
+  if (s.flags.azrem_win || s.flags.azrem_slain) return "";
   if (s.flags.azrem_fled)
     return ja ? "\n\nアズレムは灰をまとって北へ逃れた。灰の冬が、また始まろうとしている。" : "\n\n아즈렘은 재를 두르고 북쪽으로 달아났다. 재의 겨울이 다시 시작되려 한다.";
   if ((s.omens ?? 0) <= OMENS_FEW) return ja ? "\n\n北の空には、まだ灰が降っている。" : "\n\n북쪽 하늘에는 아직 재가 내린다.";

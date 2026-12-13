@@ -162,20 +162,30 @@ describe("最終章の流れ", () => {
     expect(enemies).toEqual(["ash_knight", "volg_demon"]);
     expect(s.flags.king_rescued).toBeFalsy();
   });
-  it("条件を満たせばヴォルグの後に封印石へ降り、アズレムと戦う", async () => {
+  it("王を救っていれば、封印石で半ば目覚めたアズレムを倒して封印し直す", async () => {
     const st = atInside();
     st.omens = 9;
     st.flags.seal_lore = true;
     const { s, enemies } = await runFinale(st, true);
-    expect(enemies).toEqual(["ash_knight", "volg_demon", "azrem"]);
+    expect(enemies).toEqual(["ash_knight", "volg_demon", "azrem_bound"]);
+    expect(s.flags.seal_restored).toBe(true);
     expect(s.ending!.family).toBe("eternal_dawn");
+  });
+  it("王を救えなければ正午に封印が解け、完全に目覚めたアズレムを倒して滅ぼす", async () => {
+    const st = atInside();
+    st.omens = 9;
+    st.flags.seal_lore = true;
+    const { s, enemies } = await runFinale(st, false);
+    expect(enemies).toEqual(["ash_knight", "volg_demon", "azrem"]);
+    expect(s.flags.azrem_slain).toBe(true);
+    expect(s.ending!.family).toBe("azrem_slain");
   });
   it("玉座の間に残ればアズレムとは戦わない", async () => {
     const st = atInside();
     st.omens = 9;
     st.flags.seal_lore = true;
     const { s, enemies } = await runFinale(st, true, false);
-    expect(enemies).not.toContain("azrem");
+    expect(enemies.some((e) => e.startsWith("azrem"))).toBe(false);
     expect(s.ending!.family).not.toBe("eternal_dawn");
   });
 });

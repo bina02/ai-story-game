@@ -258,6 +258,7 @@ const ENEMY_ICON: Record<string, string> = {
   ash_knight: "👹",
   volg_demon: "😈",
   azrem: "🌑",
+  azrem_bound: "🌘",
   shade_hound: "🐕‍🦺",
   ash_possessed: "🧟",
   bear: "🐻",
