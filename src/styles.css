@@ -110,3 +110,5 @@ button { font: inherit; color: inherit; }
 .title-block h1.ko { font-family: "Nanum Myeongjo", "Noto Serif KR", "Batang", serif; letter-spacing: 0.12em; }
 html[lang="ko"] body { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyungjo", "Batang", serif; word-break: keep-all; }
 .setting .lang-toggle { align-self: flex-start; }
+.written-by { font-size: 11px; color: var(--muted); text-align: right; margin: -8px 0 10px; font-family: system-ui, sans-serif; }
+.demo-note { color: var(--blue); }

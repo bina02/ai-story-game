@@ -70,7 +70,7 @@ API 키 없이 실행하면 데모 모드입니다. 진짜 AI로 해 보려면 `
 
 터미널을 쓴다면 `npx wrangler pages secret put ANTHROPIC_API_KEY` 로도 넣을 수 있습니다.
 
-모델은 `wrangler.toml`의 `SCENE_MODEL`(기본 `claude-haiku-5-5`)과 `ENDING_MODEL`(기본 `claude-sonnet-5-5`)로 바꿀 수 있습니다. 일본어 장면 품질이 부족하면 `SCENE_MODEL`만 `claude-sonnet-5-5`로 올려 보세요.
+장면 모델은 게임의 **설정 → AI 모델(장면)** 에서 Haiku 5.5 / Sonnet 5.5 / Opus 5.5 중에 고를 수 있습니다(서버는 이 세 개만 허용). 기본값은 `wrangler.toml`의 `SCENE_MODEL`(기본 `claude-haiku-5-5`)이고, 엔딩은 `ENDING_MODEL`(기본 `claude-sonnet-5-5`)로 바꿀 수 있습니다. 일본어 장면 품질이 부족하면 `SCENE_MODEL`만 `claude-sonnet-5-5`로 올려 보세요.
 
 ## 비용 확인
 

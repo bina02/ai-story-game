@@ -74,6 +74,7 @@ export type TurnView = {
   choices: Choice[];
   ending: EndingView | null;
   demo: boolean;
+  model?: string | null; // この場面を書いたモデル (デモでは null)
 };
 
 export type ServerResponse = {
