@@ -14,6 +14,8 @@ export async function autoplay(char: "rian" | "mira", lang: Lang, seed: number, 
   let { state } = await startGame(char, lang, seed, demo);
   const phases: string[] = [];
   const enemies: string[] = [];
+  let allyFights = 0;
+  let allyDowns = 0;
   for (let i = 0; i < 600 && !state.ended; i++) {
     phases.push(state.phase);
     if (heal && state.phase !== "combat" && state.phase !== "ended") {
@@ -26,6 +28,10 @@ export async function autoplay(char: "rian" | "mira", lang: Lang, seed: number, 
     let a: Action;
     if (state.phase === "combat") {
       if (state.combat!.round === 1 && !state.combat!.result) enemies.push(state.combat!.enemy);
+      if (state.combat!.result && state.combat!.ally) {
+        allyFights++;
+        if (state.combat!.allyDown) allyDowns++;
+      }
       a = state.combat!.result ? { type: "continue" } : { type: "combat", move: style === "flee" ? "flee" : "attack" };
       // 体力が少なければ…戦闘中は使えないので攻撃を続ける
     } else if (state.phase === "shop") {
@@ -57,7 +63,7 @@ export async function autoplay(char: "rian" | "mira", lang: Lang, seed: number, 
     }
     state = (await act(state, a, demo)).state;
   }
-  return { state, phases, enemies };
+  return { state, phases, enemies, allyFights, allyDowns };
 }
 
 describe("デモで最初から最後まで遊べる", () => {

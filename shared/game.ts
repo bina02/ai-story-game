@@ -7,7 +7,33 @@ import { endingFamily } from "./data/endings";
 import { ALIGN_EVENTS, eventDef, EVENTS, QUIET_DAY, type Cond, type Effect, type EventDef, type OutcomeId } from "./data/events";
 import { item, ITEMS } from "./data/items";
 import { TIERS, enemy as enemyDef } from "./data/enemies";
-import { CAPITAL_PLACES, character, companionOf, mapDef, MAPS, OPENING, PREMISE, type PlayableId } from "./data/world";
+import { CAPITAL_PLACES, character, mapDef, MAPS, MEETING, MEETING_AFTER, OPENING, PREMISE, type PlayableId } from "./data/world";
+import {
+  ALLY_REST,
+  ALLY_WAKE_HP,
+  allyActive,
+  allyName,
+  allyStats,
+  aloneExtra,
+  beforeMeeting,
+  CAMP_CHOICES,
+  CAMP_TALK_MIND,
+  CAMP_WATCH_HP,
+  campExtra,
+  addTrust,
+  giveToAlly,
+  goneExtra,
+  leaveExtra,
+  moodExtra,
+  newCompanion,
+  preferExtra,
+  rollPath,
+  TRUST_EVIL,
+  TRUST_HIGH,
+  TRUST_LOW,
+  TRUST_TALK,
+  trustAfterFixed,
+} from "./companion";
 import { CHANGE_TEXT, FLAG_NAMES, STAT_NAMES, type L, type Lang } from "./i18n";
 import type { EndingBrief, EndingProposal, SceneBrief, TurnProposal } from "./proposal";
 import { chance, next, pick, weighted, type Rng } from "./rng";
@@ -64,7 +90,33 @@ export class ActionError extends Error {}
 const TXT = {
   ja: {
     opening: "城門の夜",
+    openingMira: "北の塔の夜",
     escaped: "追っ手を振り切り、王都を脱出した",
+    escapedMira: "城壁の割れ目から、南の国境へ逃げ延びた",
+    tutorial: {
+      rian: "どの選択肢を選んでも、この後すぐ宰相の追っ手が「左手を見せろ」と襲ってくる（チュートリアルの戦闘）。追っ手の気配を場面に入れること。",
+      mira: "どの選択肢を選んでも、この後すぐ北の塔の看守たちが追いついてくる（城壁の割れ目での脱出の戦い。チュートリアルの戦闘）。足音と松明の気配を場面に入れること。",
+    } as Record<PlayableId, string>,
+    meeting: "出会い",
+    meetingGoal: "追っ手を退け、ともに森へ向かう",
+    meetingDone: "出会った二人は、ともに黒の森へ向かう",
+    meetingCoop: "場面の終わりで、二人が初めて肩を並べて戦う（協力の戦闘）。",
+    memo: (who: string, m: string) => `${who}が、自分のこの一日をひとことで話す（「${m}」）。`,
+    wantedPoster: "村の掲示板に、ミラ自身の手配書が貼られている。顔を隠して動く。",
+    pov: {
+      bv_informant: "グレンの客は「手のひらに傷のある騎士」を探していたという。ヴォルグも自分と同じ人を探していると、ミラは気づく。",
+      bv_pursuers: "命令書には、ミラ自身の手配と「左の手のひらに痣のある男」が並んで書かれている。その騎士はこの近くにいると、ミラは見当をつける。",
+    } as Record<string, string>,
+    povRian: {
+      bv_pursuers: "命令書の「痣のある男」が自分のことだと、リアンは初めて意識する。",
+    } as Record<string, string>,
+    feverRian: "エルナに民間療法を尋ねる",
+    trust: (who: string, d: number) => `${who}の信頼 ${d > 0 ? "+" : ""}${d}`,
+    campTalk: "焚き火のそばで話をした",
+    campWatch: "ひとりで見張りに立った",
+    allyLeft: (who: string) => `${who}が去った`,
+    allyJoin: (who: string) => `${who}が仲間になった`,
+    allyWake: (who: string) => `${who}が目を覚ました`,
     interlude: "即位式の前夜",
     interludePremise: "五日目の夜。旅を終えて王都の近くへ戻り、明日の潜入に備える。",
     backNear: "王都の近くに戻り、夜明けを待つ",
@@ -112,7 +164,33 @@ const TXT = {
   },
   ko: {
     opening: "성문의 밤",
+    openingMira: "북탑의 밤",
     escaped: "추격대를 따돌리고 왕도를 빠져나왔다",
+    escapedMira: "성벽 틈으로 빠져나와 남쪽 국경으로 달아났다",
+    tutorial: {
+      rian: "어느 선택지를 골라도 이 뒤 곧바로 재상의 추격대가 \"왼손을 보여라\"며 덮쳐 온다(튜토리얼 전투). 추격대의 기척을 장면에 넣을 것.",
+      mira: "어느 선택지를 골라도 이 뒤 곧바로 북탑의 간수들이 쫓아온다(성벽 틈에서 벌어지는 탈출 전투. 튜토리얼 전투). 발소리와 횃불의 기척을 장면에 넣을 것.",
+    } as Record<PlayableId, string>,
+    meeting: "만남",
+    meetingGoal: "추격대를 물리치고 함께 숲으로 향한다",
+    meetingDone: "만난 두 사람은 함께 검은 숲으로 향한다",
+    meetingCoop: "장면 끝에서 두 사람이 처음으로 어깨를 나란히 하고 싸운다(협동 전투).",
+    memo: (who: string, m: string) => `${who}이(가) 자기의 하루를 한마디로 이야기한다(「${m}」).`,
+    wantedPoster: "마을 게시판에 미라 자신의 수배 전단이 붙어 있다. 얼굴을 가리고 움직인다.",
+    pov: {
+      bv_informant: "그렌의 손님은 \"손바닥에 흉터 있는 기사\"를 찾고 있었다고 한다. 볼그도 자기와 같은 사람을 찾고 있다는 걸 미라는 깨닫는다.",
+      bv_pursuers: "명령서에 미라 자신의 수배와 \"왼 손바닥에 반점이 있는 남자\"가 나란히 적혀 있다. 그 기사가 이 근처에 있다고 미라는 짐작한다.",
+    } as Record<string, string>,
+    povRian: {
+      bv_pursuers: "명령서의 \"반점이 있는 남자\"가 자기라는 것을 리안은 처음 의식한다.",
+    } as Record<string, string>,
+    feverRian: "엘나에게 민간요법을 묻는다",
+    trust: (who: string, d: number) => `${who}의 신뢰 ${d > 0 ? "+" : ""}${d}`,
+    campTalk: "모닥불 곁에서 이야기를 나눴다",
+    campWatch: "혼자 경계를 섰다",
+    allyLeft: (who: string) => `${who}이(가) 떠났다`,
+    allyJoin: (who: string) => `${who}이(가) 동료가 되었다`,
+    allyWake: (who: string) => `${who}이(가) 정신을 차렸다`,
     interlude: "즉위식 전야",
     interludePremise: "다섯째 날 밤. 여정을 마치고 왕도 근처로 돌아와 내일의 잠입을 준비한다.",
     backNear: "왕도 근처로 돌아와 새벽을 기다린다",
@@ -232,6 +310,7 @@ export function createInitialState(characterId: PlayableId, lang: Lang, seed: nu
         : [],
     progress: 0,
     finale: { route: null, tower: null },
+    companion: newCompanion(characterId),
     endReason: null,
     ending: null,
     ended: false,
@@ -311,6 +390,11 @@ export async function act(prev: GameState, action: Action, ai: AiPort): Promise<
       if (s.phase === "combat" || !equip(s, action.itemId)) fail();
       break;
     }
+    case "give": {
+      if (s.phase === "combat" || !giveToAlly(s, action.itemId)) fail();
+      changes.push({ label: CHANGE_TEXT[s.lang].got(item(action.itemId).name[s.lang]), reason: allyName(s), tone: "info" });
+      break;
+    }
     case "use": {
       if (s.phase === "combat") fail();
       const it = item(action.itemId);
@@ -335,6 +419,12 @@ function statDiff(s: GameState, before: { hp: number; mind: number }): string {
   return p.join(" / ");
 }
 
+/** 相棒の信頼が動いたことを画面に出す */
+function trustNote(s: GameState, d: number, reason: string, changes: ChangeView[]) {
+  if (!d || !s.companion) return;
+  changes.push({ label: TXT[s.lang].trust(character(s.companion.id).name[s.lang], d), reason, tone: d > 0 ? "up" : "down" });
+}
+
 async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView[]): Promise<string> {
   s.keyChoices = [...s.keyChoices, { turn: s.turn, text: c.text }].slice(-12);
   s.choices = [];
@@ -344,6 +434,8 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
   }
   // 事件の中で悪い手段を選んだら、その事件の人物は脅されたと覚えている
   if (c.moral === "evil" && s.seg.kind === "event") s.seg.threat = true;
+  // 大きな悪行は相棒の信頼を損なう
+  if (c.moral === "evil" && c.moralSize === "big") trustNote(s, addTrust(s, TRUST_EVIL), c.text, changes);
   if (c.fixed) {
     switch (c.fixed) {
       case "to_tower":
@@ -361,10 +453,33 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
         s.endReason = "boss_win";
         s.pending = "ending";
         return "";
+      case "camp_talk":
+      case "camp_watch": {
+        // 野営 (AI は呼ばない): 話せば信頼と精神力、見張れば体力
+        const T = TXT[s.lang];
+        const N = STAT_NAMES[s.lang];
+        s.seg.camped = true;
+        if (c.fixed === "camp_talk") {
+          trustNote(s, addTrust(s, TRUST_TALK), T.campTalk, changes);
+          const before = s.mind;
+          s.mind = Math.min(100, s.mind + CAMP_TALK_MIND);
+          if (s.mind > before) changes.push({ label: `${N.mind} +${s.mind - before}`, reason: T.campTalk, tone: "up" });
+        } else {
+          const before = s.hp;
+          s.hp = Math.min(derived(s).maxHp, s.hp + CAMP_WATCH_HP);
+          if (s.hp > before) changes.push({ label: `${N.hp} +${s.hp - before}`, reason: T.campWatch, tone: "up" });
+        }
+        return advance(s, ai, changes);
+      }
       case "a0":
       case "a1":
-      case "a2":
-        return onApproach(s, Number(c.fixed[1]), c.text, ai, changes);
+      case "a2": {
+        const i = Number(c.fixed[1]);
+        trustNote(s, trustAfterFixed(s, "a", i), c.text, changes);
+        // ミラはお尋ね者なので、検問所で正面から動くと見破られることがある
+        if (s.characterId === "mira" && i === 0 && (s.seg.id === "bv_escort" || s.seg.id === "bv_pass")) s.seg.wanted = true;
+        return onApproach(s, i, c.text, ai, changes);
+      }
       case "b0":
       case "b1":
       case "b2": {
@@ -372,7 +487,13 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
         const opt = V2[ev.id]?.b[Number(c.fixed[1])];
         if (!opt) throw new ActionError("bad_action");
         s.seg.bPick = Number(c.fixed[1]);
+        trustNote(s, trustAfterFixed(s, "b", s.seg.bPick), c.text, changes);
         if (opt.outcome) s.seg.outcome = opt.outcome;
+        // 相棒のミラの告解: 信頼が厚ければすべてを、薄ければ半分だけ話す
+        if (ev.id === "mo_confession" && allyActive(s) && s.companion!.id === "mira") {
+          if (s.companion!.trust >= TRUST_HIGH) s.seg.outcome = "cooperate";
+          else if (s.companion!.trust < TRUST_LOW) s.seg.outcome = "half";
+        }
         if (opt.omen) gainOmen(s, opt.omen, changes);
         if (opt.betray) {
           const rng = { seed: s.rng };
@@ -391,9 +512,10 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
     }
   }
   if (s.seg.kind === "opening" && s.seg.step === 1) {
-    // どの選択の後も追っ手が襲ってくる (チュートリアル戦闘)
-    s.seg.combat = { enemy: "pursuer", status: "pending" };
-    beginCombat(s, "pursuer", { fixedHp: 15 });
+    // どの選択の後も追っ手が襲ってくる (チュートリアル戦闘。ミラは北の塔の看守)
+    const foe = s.characterId === "mira" ? "tower_guard" : "pursuer";
+    s.seg.combat = { enemy: foe, status: "pending" };
+    beginCombat(s, foe, { fixedHp: 15 });
     return "";
   }
   if (c.startsCombat && s.seg.combat && s.seg.combat.status === "none") {
@@ -482,6 +604,11 @@ function afterCombat(s: GameState, changes: ChangeView[]) {
   s.choices = [];
   const sc = s.seg.combat;
   if (sc) sc.status = result === "win" ? "won" : result === "flee" ? "fled" : "lost";
+  // 倒れた相棒は、戦いのあと体力 10 で目を覚ます
+  if (c.allyDown && s.companion) {
+    s.companion.hp = Math.max(s.companion.hp, ALLY_WAKE_HP);
+    changes.push({ label: TXT[s.lang].allyWake(allyName(s)), reason: "", tone: "info" });
+  }
 
   // 隠しボスは負けても倒れても結末は変わらない (アズレムは北へ逃げ、灰の冬が始まる)
   if (c.enemy === "azrem") {
@@ -577,7 +704,9 @@ function condOk(s: GameState, c: Cond | undefined): boolean {
 }
 
 export function drawEvent(s: GameState, mapId: string, rng: Rng): EventDef {
-  const cands = EVENTS.filter((e) => e.map === mapId && !s.seenEvents.includes(e.id) && condOk(s, e.requires));
+  // 相棒のミラが去ったあとは、ミラの告解は起きない
+  const noMira = s.characterId === "rian" && !!s.companion?.left;
+  const cands = EVENTS.filter((e) => e.map === mapId && !s.seenEvents.includes(e.id) && condOk(s, e.requires) && !(noMira && e.id === "mo_confession"));
   const picked = weighted(
     rng,
     cands.map((e) => ({
@@ -612,6 +741,7 @@ async function arrive(s: GameState, mapId: string, ai: AiPort, changes: ChangeVi
   const before = s.mind;
   s.mind = Math.min(100, s.mind + 15);
   if (s.mind > before) changes.push({ label: `${STAT_NAMES[s.lang].mind} +${s.mind - before}`, reason: TXT[s.lang].mindRest, tone: "up" });
+  allyRest(s, ALLY_REST.hp, ALLY_REST.mind);
   changes.push({ label: s.day !== prevDay ? CHANGE_TEXT[s.lang].newDay(s.day) : mapDef(mapId).name[s.lang], reason: s.day !== prevDay ? mapDef(mapId).name[s.lang] : "", tone: "info" });
 
   const ev = drawEvent(s, mapId, rng);
@@ -627,6 +757,14 @@ async function arrive(s: GameState, mapId: string, ai: AiPort, changes: ChangeVi
     s.seg = evSeg;
   }
   return storyStep(s, null, ai, changes);
+}
+
+/** 相棒も休む (画面には相棒の体力として出る) */
+function allyRest(s: GameState, hp: number, mind: number) {
+  if (!allyActive(s)) return;
+  const c = s.companion!;
+  c.hp = Math.min(allyStats(s).maxHp, c.hp + hp);
+  c.mind = Math.min(100, c.mind + mind);
 }
 
 function makeEventSeg(s: GameState, ev: EventDef, mapId: string): Segment {
@@ -666,7 +804,12 @@ async function advance(s: GameState, ai: AiPort, changes: ChangeView[]): Promise
     }
     if (s.shop) s.phase = "shop";
     else out = await storyStep(s, null, ai, changes);
-  } else if (k === "event") {
+  } else if (k === "event" && beforeMeeting(s)) {
+    // 国境の村の終わり: 相棒との出会い (区間を1つ足す。商人はその後)
+    s.seg = seg("meeting", "meeting", s.seg.map, 2);
+    s.rng = rng.seed;
+    return storyStep(s, null, ai, changes);
+  } else if (k === "event" || k === "meeting") {
     if (s.tier < LAST_STAGE) {
       // ロッコが来るかは結末の場面で決めてある (その場面で匂わせるため)
       const shop = s.merchantNext ?? rollMerchant(s, rng);
@@ -732,6 +875,13 @@ function decideOutcome(s: GameState, ev: EventDef): OutcomeId {
     // 戦って負けた・逃げた依頼は失敗。協力を選んでも、裏切るつもりの人物は裏切る
     if (ev.kind === "request" && (sc === "fled" || sc === "lost")) return "fail";
     if (chosen === "cooperate" && ev.npc && s.seg.betrayIntent && (s.npcs[ev.npc]?.affinity ?? 0) < 30) return "betray";
+    if (chosen === "success" && s.seg.wanted && ev.outcomes.fail) {
+      // お尋ね者のミラが検問所で正面から動いた: 成功判定 -10%
+      const rng = { seed: s.rng };
+      const caught = chance(rng, WANTED_RISK);
+      s.rng = rng.seed;
+      if (caught) return "fail";
+    }
     return chosen;
   }
   switch (ev.kind) {
@@ -882,6 +1032,8 @@ async function onApproach(s: GameState, i: number, text: string, ai: AiPort, cha
 
 /** 事件の戦闘: 策で回り込んだなら先制 (敵は1ラウンド動かない) */
 export const WILE_FIRST_STRIKE_UNTIL = 2;
+/** お尋ね者のミラが検問所で正面から動いたとき、見破られる確率 (%) */
+export const WANTED_RISK = 10;
 function eventCombatOpts(s: GameState): CombatOpts {
   // 策で回り込んだ先制は序盤 (1〜2段階) だけ。後半の敵は油断しない
   return s.seg.approach === "wile" && s.tier <= WILE_FIRST_STRIKE_UNTIL ? { foeSkip: 1 } : {};
@@ -915,7 +1067,9 @@ function npcBrief(s: GameState, ids: string[], betrayer: string | null) {
 /** 修道院の告解: ミラがなぜ塔の造りを知りたいのかを見せる */
 function confessionBeats(s: GameState, b: SceneBrief) {
   const T = TXT[s.lang];
-  const secret = s.characterId === "rian" && !s.flags.mira_tells_truth;
+  // 相棒のミラは、信頼が厚ければここですべてを話す
+  const trusted = allyActive(s) && s.companion!.id === "mira" && s.companion!.trust >= TRUST_HIGH;
+  const secret = s.characterId === "rian" && !s.flags.mira_tells_truth && !trusted;
   if (secret) {
     b.beats.push(T.miraHalf);
     b.extra.push(T.miraHalfRule);
@@ -959,6 +1113,30 @@ function placeName(s: GameState, id: string | null): string {
   return CAPITAL_PLACES.find((p) => p.id === id)?.name[s.lang] ?? id;
 }
 
+/** 名前を含む文を外す (合流前の視点の描写) */
+function dropName(text: string, name: string): string {
+  const parts = text.split(/(?<=[。．.!?！？])\s*/);
+  const kept = parts.filter((x) => !x.includes(name));
+  return kept.length ? kept.join(s_sep(text)) : text;
+}
+const s_sep = (t: string) => (/[가-힣]/.test(t) ? " " : "");
+
+/** 区間の結末の場面は野営の夜。信頼が尽きていれば相棒が去る、そうでなければ野営の選択肢を出す */
+function campBrief(s: GameState, b: SceneBrief, changes: ChangeView[]) {
+  if (!allyActive(s) || s.seg.camped) return;
+  const c = s.companion!;
+  if (c.trust <= 0) {
+    b.extra.push(leaveExtra(s));
+    changes.push({ label: TXT[s.lang].allyLeft(allyName(s)), reason: "", tone: "down" });
+    c.left = true;
+    s.seg.camped = true;
+    return;
+  }
+  b.extra.push(campExtra(s));
+  b.fixedChoices = CAMP_CHOICES(s.lang);
+  b.fixedIds = ["camp_talk", "camp_watch"];
+}
+
 /** この場面でコードが決めること (結果・戦闘・固定の選択肢) をまとめる。結果の効果もここで反映する */
 export function buildBrief(s: GameState, choiceText: string | null, changes: ChangeView[]): SceneBrief {
   const T = TXT[s.lang];
@@ -968,15 +1146,44 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
 
   switch (sg.kind) {
     case "opening": {
-      b = blankBrief(s, T.opening, OPENING, PREMISE, placeName(s, "castle_gate"));
-      b.npcs = npcBrief(s, [companionOf(s.characterId)], null);
+      // 二人は別々に始まる: リアンは閉ざされた城門の外、ミラは北の塔の地下
+      const mira = s.characterId === "mira";
+      b = blankBrief(s, mira ? T.openingMira : T.opening, OPENING[s.characterId], PREMISE, placeName(s, mira ? "north_tower" : "castle_gate"));
+      if (s.companion) b.extra.push(aloneExtra(s));
       if (sg.step === 1) {
-        b.enemy = enemyName("pursuer");
-        b.extra.push(s.lang === "ja" ? "どの選択肢を選んでも、この後すぐ宰相の追っ手が襲ってくる（チュートリアルの戦闘）。追っ手の気配を場面に入れること。" : "어느 선택지를 골라도 이 뒤 곧바로 재상의 추격대가 덮쳐 온다(튜토리얼 전투). 추격대의 기척을 장면에 넣을 것.");
+        b.enemy = enemyName(mira ? "tower_guard" : "pursuer");
+        b.extra.push(T.tutorial[s.characterId]);
       } else {
         b.isConclusion = true;
-        b.outcomeLabel = T.escaped;
+        b.outcomeLabel = mira ? T.escapedMira : T.escaped;
         b.outcome = "done";
+      }
+      break;
+    }
+    case "meeting": {
+      // 国境の村の終わり: 追い詰められたミラのところへリアンが割って入り、二人で戦う
+      const c = s.companion!;
+      b = blankBrief(s, T.meeting, MEETING, T.meetingGoal, placeName(s, sg.map));
+      if (!c.joined) {
+        const rng = { seed: s.rng };
+        rollPath(s, rng);
+        s.rng = rng.seed;
+        c.joined = true;
+        changes.push({ label: T.allyJoin(allyName(s)), reason: "", tone: "info" });
+      }
+      b.npcs = npcBrief(s, [c.id], null);
+      if (sg.step === 1) {
+        b.extra.push(T.meetingCoop);
+        sg.combat = { enemy: "pursuer", status: "none" };
+        b.enemy = enemyName("pursuer");
+        b.combatNext = enemyName("pursuer");
+      } else {
+        b.beats.push(MEETING_AFTER[s.lang]);
+        if (c.path) b.extra.push(T.memo(allyName(s), c.path.memo));
+        b.isConclusion = true;
+        b.outcome = "done";
+        b.outcomeLabel = T.meetingDone;
+        campBrief(s, b, changes);
       }
       break;
     }
@@ -1006,16 +1213,30 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       const status = sg.combat?.status ?? "none";
       const v = V2[ev.id];
       if (ev.kind === "quiet" && sg.step === 1) b.beats.push(QUIET_SIGNS[Math.min(s.tier, 5)][s.lang]);
+      // 合流前 (国境の村): 相棒はまだいない。相棒の名が出る描写は外し、その人の視点の描写に替える
+      const alone = beforeMeeting(s);
+      const pov = (x: string) => (alone ? dropName(x, character(s.companion!.id).name[s.lang]) : x);
+      if (alone) {
+        b.extra.push(aloneExtra(s));
+        if (s.characterId === "mira" && sg.step === 1) b.extra.push(T.wantedPoster);
+      }
+      const mx = moodExtra(s);
+      if (mx) b.extra.push(mx);
+      if (s.companion?.left) b.extra.push(goneExtra(s));
       if (v) {
         b.extra.push(T.fiveScenes(sg.step));
-        if (sg.step === 1) b.beats.push(v.hook[s.lang]);
+        if (sg.step === 1) b.beats.push(pov(v.hook[s.lang]));
         if (sg.step === 2 && ev.id === "mo_confession") confessionBeats(s, b);
         if (sg.step === 3) {
-          b.beats.push(v.twist[s.lang]);
+          b.beats.push(pov(v.twist[s.lang]));
+          if (alone) {
+            const extraPov = s.characterId === "mira" ? T.pov[ev.id] : T.povRian[ev.id];
+            if (extraPov) b.beats.push(extraPov);
+          }
           if (v.twistEffect && !sg.twisted) applyEffects(s, ev, v.twistEffect, ev.title[s.lang], changes, false);
           sg.twisted = true;
         }
-        if (sg.step >= sg.total) b.beats.push(v.after[s.lang]);
+        if (sg.step >= sg.total) b.beats.push(pov(v.after[s.lang]));
         if (sg.approach) b.extra.push(T.approachNote[sg.approach]);
       }
 
@@ -1024,8 +1245,11 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         break;
       }
       if (v && sg.step === 2 && !sg.approach) {
-        b.fixedChoices = v.a.map((x) => x[s.lang]);
+        // 相棒を前提にした選択肢は、合流前なら替えの文にする
+        b.fixedChoices = v.a.map((x, i) => (alone && ev.id === "bv_fever" && i === 2 && s.characterId === "rian" ? T.feverRian : x[s.lang]));
         b.fixedIds = ["a0", "a1", "a2"];
+        const px = preferExtra(s, b.fixedChoices, "a");
+        if (px) b.extra.push(px);
         break;
       }
       // 正面から行かなかったなら、反転の場面の終わりに戦いになる
@@ -1036,6 +1260,8 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       if (v && sg.step === 4 && sg.bPick === undefined) {
         b.fixedChoices = v.b.map((x) => x.label[s.lang]);
         b.fixedIds = v.b.map((_, i) => `b${i}` as FixedChoice);
+        const px = preferExtra(s, b.fixedChoices, "b");
+        if (px) b.extra.push(px);
         break;
       }
       if (sg.step >= sg.total) {
@@ -1061,6 +1287,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
           b.combatNext = enemyName(cmb!.enemy);
         } else {
           b.isConclusion = true;
+          campBrief(s, b, changes);
         }
         break;
       }
@@ -1071,6 +1298,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       b = blankBrief(s, T.interlude, T.interludePremise, T.backNear, placeName(s, "castle_gate"));
       const before = s.hp;
       s.hp = Math.min(derived(s).maxHp, s.hp + INTERLUDE_REST);
+      allyRest(s, INTERLUDE_REST, INTERLUDE_REST);
       if (s.hp > before) changes.push({ label: `${STAT_NAMES[s.lang].hp} +${s.hp - before}`, reason: T.backNear, tone: "up" });
       b.isConclusion = true;
       b.outcome = "done";
@@ -1187,6 +1415,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         const before = { hp: s.hp, mind: s.mind };
         s.hp = Math.min(max, s.hp + Math.round(max / 2));
         s.mind = Math.min(100, s.mind + 50);
+        if (allyActive(s)) allyRest(s, Math.round(allyStats(s).maxHp / 2), 50);
         const who = f.king_rescued ? character("edric").name[s.lang] : character("mira").name[s.lang];
         b.beats.push(T.abyssHeal(who));
         const N = STAT_NAMES[s.lang];

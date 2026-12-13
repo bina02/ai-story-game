@@ -320,3 +320,11 @@ html[lang="ko"] body { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyu
 .phase-story:has(.dialog:not(.done)) { cursor: pointer; min-height: 100dvh; }
 .honor { text-align: center; color: var(--gold); letter-spacing: 0.1em; margin-top: 16px; }
 .btn.blood { border-color: var(--red); color: #f3c1b8; }
+
+/* AI の相棒 */
+.chip.ally { white-space: nowrap; }
+.fighter.ally { bottom: 40px; left: 33%; }
+.sprite-ally { width: 58px; height: 58px; font-size: 26px; opacity: 0.95; }
+.ally-line { margin-bottom: 4px; }
+.ally-line .meter { height: 5px; }
+.fighter.ally.lunge { animation: lunge-me 0.34s ease-out; }

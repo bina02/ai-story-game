@@ -12,6 +12,7 @@ import { sound } from "./sound";
 import type { LogEntry } from "./storage";
 import { usePages } from "./dialog";
 import { canBlood } from "../shared/combat";
+import { allyActive, allyGear, allyStats, canGive, mood, MOOD_FACE, MOOD_NAME } from "../shared/companion";
 
 export function useTypewriter(text: string, speed: number) {
   // 何文字目まで出したかは「どの文のぶんか」と一緒に持つ。
@@ -135,6 +136,11 @@ function StatusBar(props: { t: UIText; s: GameState; onTitle: () => void; onBag:
         <span className="chip truth" title={t.truth}>
           {t.truth} {"●".repeat(stars)}{"○".repeat(5 - stars)}
         </span>
+        {allyActive(s) && (
+          <span className="chip ally" title={`${character(s.companion!.id).name[s.lang]}: ${MOOD_NAME[mood(s.companion!.trust)][s.lang]}`}>
+            {MOOD_FACE[mood(s.companion!.trust)]}
+          </span>
+        )}
         <button className="link small" onClick={props.onLog}>{props.showLog ? t.close : t.log}</button>
       </div>
       <div className="progress" aria-label={t.progress}>
@@ -258,54 +264,100 @@ const ENEMY_ICON: Record<string, string> = {
   imperial_mage: "🔮",
 };
 
-type Side = "me" | "foe";
+type Side = "me" | "foe" | "ally";
 type Float = { id: number; side: Side; text: string; kind: "dmg" | "crit" | "miss" | "info" | "heal" };
-type Anim = { me: string; foe: string; stage: string; flash: string; shot: string };
-const IDLE: Anim = { me: "", foe: "", stage: "", flash: "", shot: "" };
+type Anim = { me: string; foe: string; ally: string; stage: string; flash: string; shot: string };
+const IDLE: Anim = { me: "", foe: "", ally: "", stage: "", flash: "", shot: "" };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** 戦闘ラウンドの出来事 (state.combat.fx) を順に演出する */
 function useCombatPlayback(s: GameState, t: UIText) {
   const c = s.combat!;
-  const sig = `${c.enemy}:${c.round}:${c.hp}:${s.hp}:${c.result ?? ""}:${c.log.length}`;
-  const prev = useRef<{ sig: string; meHp: number; foeHp: number } | null>(null);
+  const allyHp = s.companion?.hp ?? 0;
+  const sig = `${c.enemy}:${c.round}:${c.hp}:${s.hp}:${allyHp}:${c.result ?? ""}:${c.log.length}`;
+  const prev = useRef<{ sig: string; meHp: number; foeHp: number; allyHp: number } | null>(null);
   const [anim, setAnim] = useState<Anim>(IDLE);
   const [floats, setFloats] = useState<Float[]>([]);
-  const [disp, setDisp] = useState({ me: s.hp, foe: c.hp });
+  const [disp, setDisp] = useState({ me: s.hp, foe: c.hp, ally: allyHp });
   const [playing, setPlaying] = useState(false);
   const fid = useRef(0);
 
   useEffect(() => {
     const before = prev.current;
-    prev.current = { sig, meHp: s.hp, foeHp: c.hp };
+    prev.current = { sig, meHp: s.hp, foeHp: c.hp, allyHp };
     const fx = c.fx ?? [];
     // 初めて表示したとき (再読み込み・戦闘開始) は演出しない
     if (!before || before.sig === sig || fx.length === 0) {
-      setDisp({ me: s.hp, foe: c.hp });
+      setDisp({ me: s.hp, foe: c.hp, ally: allyHp });
       return;
     }
     let alive = true;
     let me = before.meHp;
     let foe = before.foeHp;
+    let ally = before.allyHp;
     const float = (side: Side, text: string, kind: Float["kind"]) => {
       const id = ++fid.current;
       setFloats((f) => [...f.slice(-5), { id, side, text, kind }]);
     };
     const set = (a: Partial<Anim>) => alive && setAnim((x) => ({ ...x, ...a }));
-    setDisp({ me, foe });
+    setDisp({ me, foe, ally });
     setPlaying(true);
     (async () => {
       for (const e of fx) {
         if (!alive) return;
         set(IDLE);
         await wait(30);
-        if (e.t === "atk" && e.who === "me") {
+        if (e.t === "atk" && e.who === "ally") {
+          set({ ally: "lunge", shot: e.magic ? "orb" : "slash" });
+          sound.playFx(e.magic ? "magic" : "slash");
+          await wait(e.magic ? 360 : 220);
+          if (e.hit) {
+            foe = Math.max(0, foe - e.dmg);
+            setDisp({ me, foe, ally });
+            set({ foe: e.crit ? "hurt crit" : "hurt", flash: e.crit ? "white" : "" });
+            float("foe", e.crit ? `${e.dmg} ${t.fx.crit}` : String(e.dmg), e.crit ? "crit" : "dmg");
+            sound.playFx(e.crit ? "crit" : "hit");
+          } else {
+            set({ foe: "dodge" });
+            float("foe", t.fx.miss, "miss");
+            sound.playFx("miss");
+          }
+          await wait(480);
+        } else if (e.t === "atk" && e.who === "foe" && e.at === "ally") {
+          set({ foe: "lunge", shot: e.magic ? "orb-foe" : "" });
+          await wait(e.magic ? 360 : 220);
+          if (e.hit) {
+            ally = Math.max(0, ally - e.dmg);
+            setDisp({ me, foe, ally });
+            set({ ally: "hurt", flash: e.crit ? "red" : "", stage: e.crit ? "shake" : "" });
+            float("ally", e.crit ? `${e.dmg} ${t.fx.crit}` : String(e.dmg), e.crit ? "crit" : "dmg");
+            sound.playFx(e.crit ? "crit" : "hit");
+          } else {
+            set({ ally: "dodge" });
+            float("ally", t.fx.miss, "miss");
+            sound.playFx("miss");
+          }
+          await wait(480);
+        } else if (e.t === "ally_heal") {
+          ally += e.hp;
+          setDisp({ me, foe, ally });
+          set({ ally: "revive" });
+          float("ally", `+${e.hp}`, "heal");
+          await wait(500);
+        } else if (e.t === "ally_wait") {
+          float("ally", t.fx.wait, "info");
+          await wait(450);
+        } else if (e.t === "ally_down") {
+          set({ ally: "down" });
+          float("ally", t.fx.down, "miss");
+          await wait(550);
+        } else if (e.t === "atk" && e.who === "me") {
           set({ me: "lunge", shot: e.magic ? "orb" : "slash" });
           sound.playFx(e.magic ? "magic" : "slash");
           await wait(e.magic ? 360 : 220);
           if (e.hit) {
             foe = Math.max(0, foe - e.dmg);
-            setDisp({ me, foe });
+            setDisp({ me, foe, ally });
             set({ foe: e.crit ? "hurt crit" : "hurt", flash: e.crit ? "white" : "", stage: e.crit ? "shake-big" : "" });
             float("foe", e.crit ? `${e.dmg} ${t.fx.crit}` : String(e.dmg), e.crit ? "crit" : "dmg");
             sound.playFx(e.crit ? "crit" : "hit");
@@ -321,7 +373,7 @@ function useCombatPlayback(s: GameState, t: UIText) {
           await wait(e.magic ? 360 : 220);
           if (e.hit) {
             me = Math.max(0, me - e.dmg);
-            setDisp({ me, foe });
+            setDisp({ me, foe, ally });
             set({ me: "hurt", flash: e.crit ? "red-big" : "red", stage: e.crit ? "shake-big" : "shake" });
             float("me", e.crit ? `${e.dmg} ${t.fx.crit}` : String(e.dmg), e.crit ? "crit" : "dmg");
             sound.playFx(e.crit ? "crit" : "hit");
@@ -367,7 +419,7 @@ function useCombatPlayback(s: GameState, t: UIText) {
           sound.playFx("magic");
           await wait(360);
           foe = Math.max(0, foe - e.dmg);
-          setDisp({ me, foe });
+          setDisp({ me, foe, ally });
           set({ foe: "hurt crit", flash: "white" });
           float("foe", String(e.dmg), "crit");
           sound.playFx("crit");
@@ -377,8 +429,9 @@ function useCombatPlayback(s: GameState, t: UIText) {
           sound.playFx("magic");
           await wait(360);
           me = Math.max(0, me - e.hp);
-          setDisp({ me, foe });
-          set({ me: "hurt", flash: "red-big", stage: "shake-big" });
+          if (c.ally && ally > 0) ally = Math.max(0, ally - e.hp);
+          setDisp({ me, foe, ally });
+          set({ me: "hurt", ally: c.ally ? "hurt" : "", flash: "red-big", stage: "shake-big" });
           float("me", `${e.hp}`, "crit");
           sound.playFx("crit");
           await wait(600);
@@ -388,7 +441,7 @@ function useCombatPlayback(s: GameState, t: UIText) {
           await wait(700);
         } else if (e.t === "blood") {
           me = Math.max(0, me - e.hp);
-          setDisp({ me, foe });
+          setDisp({ me, foe, ally });
           set({ me: "revive", flash: "white" });
           float("me", `-${e.hp}`, "dmg");
           sound.playFx("magic");
@@ -400,14 +453,14 @@ function useCombatPlayback(s: GameState, t: UIText) {
       }
       if (!alive) return;
       // 最後の姿勢は残す (倒れた・逃げた・倒した)
-      setAnim((x) => ({ ...IDLE, me: /down|escape/.test(x.me) ? x.me : "", foe: /defeat|escape/.test(x.foe) ? x.foe : "" }));
-      setDisp({ me: s.hp, foe: c.hp });
+      setAnim((x) => ({ ...IDLE, me: /down|escape/.test(x.me) ? x.me : "", foe: /defeat|escape/.test(x.foe) ? x.foe : "", ally: /down/.test(x.ally) ? x.ally : "" }));
+      setDisp({ me: s.hp, foe: c.hp, ally: allyHp });
       setPlaying(false);
     })();
     return () => {
       alive = false;
       setPlaying(false);
-      setDisp({ me: s.hp, foe: c.hp });
+      setDisp({ me: s.hp, foe: c.hp, ally: allyHp });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
@@ -462,7 +515,26 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
           <div className="shadow" />
           {fl("me")}
         </div>
+        {c.ally && s.companion && (
+          <div className={`fighter ally ${c.allyDown && !playing ? "down" : anim.ally}`}>
+            <div className={`sprite sprite-me sprite-ally sprite-${s.companion.id}`} aria-hidden>
+              {character(s.companion.id).name[s.lang].slice(0, 1)}
+            </div>
+            <div className="shadow" />
+            {fl("ally")}
+          </div>
+        )}
         <div className="plate plate-me">
+          {c.ally && s.companion && (
+            <div className="ally-line">
+              <small>
+                {MOOD_FACE[mood(s.companion.trust)]} {character(s.companion.id).name[s.lang]} {N.hp} {disp.ally}/{allyStats(s).maxHp}
+              </small>
+              <span className="meter hp">
+                <span style={{ width: pct(disp.ally, allyStats(s).maxHp) }} />
+              </span>
+            </div>
+          )}
           <strong>{meName}</strong>
           <span className="meter hp">
             <span style={{ width: pct(disp.me, 100) }} />
@@ -600,14 +672,20 @@ function BagPanel({ t, s, busy, onAction, onClose }: { t: UIText; s: GameState; 
                 const it = item(id);
                 const on = s.equip[slot] === id;
                 const usable = !it.user || it.user === s.characterId;
+                const give = canGive(s, id);
                 return (
                   <div key={id} className="slot-item">
                     <ItemLine it={it} lang={s.lang} t={t} />
                     {on ? (
                       <span className="equipped">{t.equipped}</span>
-                    ) : (
-                      <button className="btn small" disabled={busy || inCombat || !usable} onClick={() => onAction({ type: "equip", itemId: id })}>
+                    ) : usable ? (
+                      <button className="btn small" disabled={busy || inCombat} onClick={() => onAction({ type: "equip", itemId: id })}>
                         {t.equip}
+                      </button>
+                    ) : null}
+                    {give && !on && (
+                      <button className="btn small" disabled={busy || inCombat} onClick={() => onAction({ type: "give", itemId: id })}>
+                        {t.giveAlly(character(s.companion!.id).name[s.lang])}
                       </button>
                     )}
                   </div>
@@ -616,6 +694,7 @@ function BagPanel({ t, s, busy, onAction, onClose }: { t: UIText; s: GameState; 
             </div>
           );
         })}
+        {allyActive(s) && <AllyGear t={t} s={s} />}
         <h3>
           {t.consumables} ({s.bag.length}/5)
         </h3>
@@ -631,5 +710,31 @@ function BagPanel({ t, s, busy, onAction, onClose }: { t: UIText; s: GameState; 
         {inCombat && <p className="note">{t.combatNote}</p>}
       </div>
     </div>
+  );
+}
+
+function AllyGear({ t, s }: { t: UIText; s: GameState }) {
+  const c = s.companion!;
+  const g = allyGear(s);
+  const st = allyStats(s);
+  const name = character(c.id).name[s.lang];
+  const N = STAT_NAMES[s.lang];
+  return (
+    <>
+      <h3>
+        {MOOD_FACE[mood(c.trust)]} {t.allyGear(name)}
+      </h3>
+      <p className="stats-line">
+        {N.hp} {c.hp}/{st.maxHp}・{N.atk} {st.atk[0]}–{st.atk[1]}・{N.def} {st.def}
+      </p>
+      {[g.weapon, g.armor].map((it, i) =>
+        it ? (
+          <div key={i} className="slot-item">
+            <ItemLine it={it} lang={s.lang} t={t} />
+            {!(i === 0 ? c.weapon : c.armor) && <small className="note">{t.allyDefault}</small>}
+          </div>
+        ) : null,
+      )}
+    </>
   );
 }

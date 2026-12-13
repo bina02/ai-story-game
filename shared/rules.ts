@@ -100,7 +100,7 @@ export function betrayChance(s: GameState, npcId: string): number {
 
 // ---- 復活 ----
 
-export type ReviveKind = "charm" | "blessing" | "ally" | "pact";
+export type ReviveKind = "charm" | "blessing" | "ally" | "partner" | "pact";
 
 /** 倒れたときの一度だけの復活。条件を上から確かめ、最初に合うものを使う */
 export function tryRevive(s: GameState): ReviveKind | null {
@@ -121,6 +121,11 @@ export function tryRevive(s: GameState): ReviveKind | null {
     kind = "ally";
     s.hp = 20;
     s.mind = 20;
+  } else if (partnerCanDrag(s)) {
+    // 信頼 60 以上の AI の相棒が、倒れたプレイヤーを引きずり出す
+    kind = "partner";
+    s.hp = 20;
+    s.mind = 20;
   } else if (s.flags.black_pact) {
     kind = "pact";
     s.hp = 40;
@@ -134,6 +139,12 @@ export function tryRevive(s: GameState): ReviveKind | null {
   return kind;
 }
 
+/** 信頼 60 以上の相棒が立っていれば、倒れたプレイヤーを引きずり出せる (相棒の規則は companion.ts) */
+function partnerCanDrag(s: GameState): boolean {
+  const c = s.companion;
+  return !!c && c.joined && !c.left && c.trust >= 60 && !s.combat?.allyDown && c.hp > 0;
+}
+
 // ---- エンディング ----
 
 export function strongEvidence(f: Record<string, boolean>): boolean {
@@ -143,12 +154,22 @@ export function strongEvidence(f: Record<string, boolean>): boolean {
   return !!f.treaty_proof || weak >= 2 || (weak >= 1 && !!f.public_doubt);
 }
 
-/** エンディング系列の判定 (上から最初に合うもの)。1人プレイなので協働専用は出ない */
+/** 1人プレイでも、信頼 80 以上の相棒と最終章に来れば「暁の戴冠式」に届く (他の条件は2人の協力と同じ) */
+export const DAWN_TRUST = 80;
+export function dawnEligible(s: GameState): boolean {
+  const c = s.companion;
+  const f = s.flags;
+  if (!c || !c.joined || c.left || c.trust < DAWN_TRUST) return false;
+  return !!f.king_rescued && strongEvidence(f) && !!(f.heir_proof || f.heir_witness) && !!(f.mira_tells_truth || s.characterId === "mira") && s.alignment > -30;
+}
+
+/** エンディング系列の判定 (上から最初に合うもの) */
 export function decideFamily(s: GameState, reason: EndReason): EndingFamilyId {
   if (reason === "down" || reason === "entry_fail" || reason === "turn_limit") return "regent_crowned";
   if (reason === "boss_flee") return "exile";
   const f = s.flags;
   if (s.alignment <= -60 && (f.black_pact || f.heir_proof)) return "dark_crown";
+  if (dawnEligible(s)) return "dawn_coronation";
   if (f.king_rescued && strongEvidence(f)) return "kings_return";
   // セラの証言 (最終章の再会) は出生記録の代わりになる
   if (!f.king_rescued && (f.heir_proof || f.heir_witness) && (f.mira_tells_truth || s.characterId === "mira")) return "hidden_prince";
@@ -168,6 +189,10 @@ export function computeProgress(s: GameState): number {
     case "align":
     case "event":
       p = 10 + (Math.min(s.tier, 5) - 1) * 15 + (Math.min(seg.step, 3) / 3) * 15;
+      break;
+    case "meeting":
+      // 出会いは国境の村 (10〜25%) の中に入る
+      p = 25;
       break;
     case "interlude":
       p = 85;

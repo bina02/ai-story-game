@@ -25,6 +25,7 @@ export type EnemyDef = {
   breath?: number; // このラウンドごとに「灰の息」(命中判定なし、体力 -8・精神力 -10)
   maxRounds?: number; // 決着がつかず退くまでのラウンド数 (既定 10)
   solo?: [number, number];
+  duo?: [number, number]; // 相棒と二人のときの [体力, 攻撃力] 倍率 (なければ DUO)
   wardMagic?: boolean; // 魔法でも防御の半分を無視できない // 1人プレイの補正 [体力, 攻撃] を個別に決める
 };
 
@@ -53,7 +54,7 @@ export const ENEMIES: EnemyDef[] = [
   // 隠しボス: 封印が解けた灰の王
   {
     id: "azrem", name: n("封印が解けたアズレム", "봉인이 풀린 아즈렘"), hp: 200, atk: [14, 19], def: 6, hit: 80, flee: 0, gold: 0, crit: 10, attack: n("灰の爪", "재의 발톱"), boss: true, noScale: true, demonic: true,
-    noFlee: true, breath: 3, maxRounds: 20, solo: [0.7, 0.8], wardMagic: true,
+    noFlee: true, breath: 3, maxRounds: 20, solo: [0.7, 0.8], duo: [1.1, 1.05], wardMagic: true,
     phase2: { at: 0.5, atk: 2, line: n("灰が冠の形に固まる。「灰の王冠」――アズレムの力が増した。", "재가 왕관 모양으로 굳는다. 「재의 왕관」―― 아즈렘의 힘이 커졌다.") },
   },
 ];
@@ -74,6 +75,12 @@ export const SOLO_ATK = 0.85;
 /** 1人プレイの補正: ボス (灰の騎士・ヴォルグ・アズレム) */
 export const SOLO_HP_BOSS = 0.6;
 export const SOLO_ATK_BOSS = 0.7;
+
+/**
+ * AI の相棒と二人で戦うときの補正 (2人の基準 ×1.0 から、シミュレーションでヴォルグ勝率 約80% に合わせて上げた)。
+ * 相棒は基本の能力値と段階の基本装備で戦い、敵の攻撃を半分引き受けるため、×1.0 だと 98% 勝ててしまう (×1.3・×1.2 で約 82%)。
+ */
+export const DUO = { hp: 1.3, atk: 1.2, bossHp: 1.3, bossAtk: 1.2 };
 
 export function enemy(id: string): EnemyDef {
   const e = ENEMIES.find((x) => x.id === id);

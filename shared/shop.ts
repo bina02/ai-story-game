@@ -4,6 +4,7 @@ import { TIERS } from "./data/enemies";
 import { BAG_MAX, item, ITEMS, type ItemDef, type Rarity } from "./data/items";
 import { chance, pick, weighted, type Rng } from "./rng";
 import { derived } from "./rules";
+import { giveToAlly } from "./companion";
 import type { GameState, ShopState } from "./types";
 
 const RARITIES: Rarity[] = ["common", "rare", "epic", "legendary"];
@@ -18,6 +19,12 @@ export function rollMerchant(s: GameState, rng: Rng): boolean {
 
 function usable(s: GameState, it: ItemDef) {
   return !it.user || it.user === s.characterId;
+}
+
+/** 店に並べてよい装備: プレイヤーが使えるもの、または相棒に渡せる武器 */
+function stockable(s: GameState, it: ItemDef) {
+  const c = s.companion;
+  return usable(s, it) || (!!c && c.joined && !c.left && it.user === c.id);
 }
 
 function price(s: GameState, it: ItemDef, half: boolean) {
@@ -40,7 +47,7 @@ export function makeShop(s: GameState, rng: Rng, then: ShopState["then"]): ShopS
     const it = pickOf(cons.filter((x) => x.rarity === r)) ?? pickOf(cons.filter((x) => x.rarity === "common"));
     if (it) stock.push(it.id);
   }
-  const gear = ITEMS.filter((x) => x.inShop && x.slot !== "consumable" && usable(s, x));
+  const gear = ITEMS.filter((x) => x.inShop && x.slot !== "consumable" && stockable(s, x));
   for (let tries = 0; stock.length < 4 && tries < 30; tries++) {
     const r = rarity();
     const it = pickOf([...gear, ...cons].filter((x) => x.rarity === r));
@@ -51,7 +58,7 @@ export function makeShop(s: GameState, rng: Rng, then: ShopState["then"]): ShopS
 
 /** 闇取引: レア〜エピックの装備2つを半額で */
 export function makeDarkShop(s: GameState, rng: Rng, then: ShopState["then"]): ShopState {
-  const pool = ITEMS.filter((x) => x.inShop && x.slot !== "consumable" && usable(s, x) && (x.rarity === "rare" || x.rarity === "epic"));
+  const pool = ITEMS.filter((x) => x.inShop && x.slot !== "consumable" && stockable(s, x) && (x.rarity === "rare" || x.rarity === "epic"));
   const stock: string[] = [];
   for (let tries = 0; stock.length < 2 && tries < 20; tries++) {
     const it = pick(rng, pool);
@@ -89,6 +96,9 @@ export function buy(s: GameState, id: string): BuyResult {
   s.gold -= entry.price;
   shop.bought.push(id);
   giveItem(s, id);
+  // 相棒の武器はプレイヤーには使えないので、そのまま相棒に渡す
+  const c = s.companion;
+  if (c && item(id).user === c.id) giveToAlly(s, id);
   return "ok";
 }
 

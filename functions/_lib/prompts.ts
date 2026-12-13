@@ -12,6 +12,7 @@ import { ALIGN_NAMES, FLAG_NAMES, type Lang } from "../../shared/i18n";
 import type { EndingBrief, SceneBrief } from "../../shared/proposal";
 import { alignZone, derived } from "../../shared/rules";
 import { bondList } from "../../shared/reunion";
+import { mood, MOOD_NAME } from "../../shared/companion";
 import type { GameState } from "../../shared/types";
 
 const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームのゲームマスター（語り手）です。
@@ -35,7 +36,7 @@ const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームのゲーム�
 - extra はこの場面で必ず起きること。
 - beats はこの場面に必ず入れる描写・台詞。言い回しは人物の話し方に合わせて整えてよいが、意味と、明かしてよい範囲は変えない。
 - hidden_words がある間は、魔の正体はまだ誰も知らない。その語を一切使わず、灰・囁き・冷え・影・黒い石などの「兆し」だけで匂わせる。
-- 相棒（companion）はプレイヤーと一緒に旅をしている。会話してよいが、戦闘では後ろから支えるだけ。
+- 相棒（player.companion）は選ばなかったほうの主人公。国境の村の終わりの「出会い」で合流し、その後は一緒に旅をして戦闘でも肩を並べて戦う。with_you=false のあいだ（合流前・去ったあと）は場面に出さない。mood（信頼・ふつう・気まずい）を台詞の温度に反映する。戦闘の数値は書かない。
 
 # 読みやすさ（最重要）
 - 場面は画面下の小さな会話ウィンドウに3行ずつ表示される。短く、すっきり書く。
@@ -126,6 +127,20 @@ export function canonText(lang: Lang): string {
   return `# 世界観の正史（読み取り専用）\n${JSON.stringify(canon, null, 1)}`;
 }
 
+function companionInfo(s: GameState) {
+  const id = s.characterId === "rian" ? "mira" : "rian";
+  const c = s.companion;
+  const name = character(id).name[s.lang];
+  if (!c) return name; // 古い状態 (相棒の仕組みより前)
+  return {
+    name,
+    with_you: c.joined && !c.left,
+    ...(c.left ? { left: true } : {}),
+    ...(c.joined && !c.left ? { hp: c.hp, mood: MOOD_NAME[mood(c.trust)][s.lang] } : {}),
+    ...(c.path && c.joined ? { day_before_meeting: c.path.memo } : {}),
+  };
+}
+
 function playerInfo(s: GameState) {
   const c = character(s.characterId);
   const d = derived(s);
@@ -133,7 +148,7 @@ function playerInfo(s: GameState) {
   return {
     id: "player",
     character: `${c.name[s.lang]}（${c.role[s.lang]}）。口調: ${c.speech[s.lang]}`,
-    companion: character(s.characterId === "rian" ? "mira" : "rian").name[s.lang],
+    companion: companionInfo(s),
     hp: s.hp,
     mind: s.mind,
     gold: s.gold,
@@ -206,6 +221,7 @@ ${ENDING_LANG[lang]}
 - title: この結末の題名（12文字以内）。系列名をそのまま使わず、この物語らしい題名にする。
 - key_choice: 結末を決定づけたプレイヤーの選択を一文で。
 - notes にあることは必ず入れる。
+- player.companion.left=true なら、相棒は旅の途中で去っていて結末にはいない。骨組みの「二人」はプレイヤーひとりに読み替える。
 - 正史を変えない。人物の口調を守る。forbidden にあるものは出さない。
 - 15歳以上向け。残酷な描写（傷・流血・拷問）や性的な描写はしない。倒れた人は「気を失った」と書き、死は描かない。`;
 }

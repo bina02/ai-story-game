@@ -9,7 +9,7 @@ export type ChoiceAction = "attack" | "move" | "talk" | "observe" | "use";
 export type Moral = "good" | "neutral" | "evil";
 
 /** コードが用意する選択肢 (AI の選択肢の代わりに出す) */
-export type FixedChoice = "to_tower" | "to_throne" | "a0" | "a1" | "a2" | "b0" | "b1" | "b2" | "seal_down" | "seal_face";
+export type FixedChoice = "to_tower" | "to_throne" | "a0" | "a1" | "a2" | "b0" | "b1" | "b2" | "seal_down" | "seal_face" | "camp_talk" | "camp_watch";
 
 export type Choice = {
   id: string;
@@ -27,7 +27,7 @@ export type Phase = "story" | "combat" | "shop" | "ended";
 /** 選択肢がないとき「次へ」ボタンが何をするか */
 export type Pending = "combat" | "advance" | "story" | "ending" | null;
 
-export type SegKind = "opening" | "align" | "event" | "interlude" | "entry" | "inside" | "tower" | "throne";
+export type SegKind = "opening" | "align" | "event" | "meeting" | "interlude" | "entry" | "inside" | "tower" | "throne";
 
 export type Segment = {
   kind: SegKind;
@@ -44,6 +44,21 @@ export type Segment = {
   bPick?: number; // 選択 B (v2 の b の何番目か)
   twisted?: boolean; // 反転の効果を反映済み
   threat?: boolean; // この事件で人物を脅した (悪の選択をした)
+  wanted?: boolean; // ミラが検問所で正面から動いた (お尋ね者なので成功判定 -10%)
+  camped?: boolean; // この区間の野営を済ませた
+};
+
+/** 1人プレイの AI の相棒 (選ばなかったほうの主人公) */
+export type Companion = {
+  id: "rian" | "mira";
+  joined: boolean; // 出会いの場面で合流した
+  left: boolean; // 信頼が尽きて去った
+  hp: number;
+  mind: number;
+  trust: number; // 0〜100 (画面には表情だけ)
+  weapon: string | null; // プレイヤーが渡した装備 (なければ段階の基本装備)
+  armor: string | null;
+  path: { event: string; outcome: OutcomeId; memo: string } | null; // 合流する前の一日
 };
 
 /** 最終章の再会: マップで出会った人物との縁 */
@@ -54,7 +69,10 @@ export type Reunion = { id: string; kind: "helped" | "wronged" };
 
 /** 1ラウンドで起きたこと (画面の演出用) */
 export type CombatFx =
-  | { t: "atk"; who: "me" | "foe"; hit: boolean; dmg: number; crit: boolean; magic: boolean }
+  | { t: "atk"; who: "me" | "foe" | "ally"; hit: boolean; dmg: number; crit: boolean; magic: boolean; at?: "ally" }
+  | { t: "ally_heal"; hp: number }
+  | { t: "ally_wait" }
+  | { t: "ally_down" }
   | { t: "flee"; ok: boolean; smoke: boolean }
   | { t: "down" }
   | { t: "revive" }
@@ -98,6 +116,8 @@ export type CombatState = {
   exposed?: number; // 王家の血で封印をつないだ: 残りラウンドのあいだ敵の防御 0
   noFlee?: boolean; // 逃げられない
   foeFirst?: boolean; // 敵の先制 (1ラウンド目、こちらより先に動く)
+  ally?: boolean; // AI の相棒も一緒に戦う
+  allyDown?: boolean; // 相棒が倒れた (戦闘のあと体力 10 で目を覚ます)
 };
 
 export type NpcRel = { affinity: number; met: boolean; relation: "cooperate" | "refuse" | "betrayed" | null };
@@ -172,6 +192,7 @@ export type GameState = {
     reunion?: Partial<Record<ReunionSlot, Reunion | null>>; // 席ごとに出た人物 (決めたら変えない)
   };
   bonds?: Record<string, Bond>; // 出会った人物との縁 (事件が終わるたびに記録)
+  companion?: Companion; // 1人プレイの AI の相棒 (古い状態にはない)
   endReason: EndReason | null;
   ending: EndingView | null;
   ended: boolean;
@@ -198,4 +219,5 @@ export type Action =
   | { type: "buy"; itemId: string }
   | { type: "leave_shop" }
   | { type: "equip"; itemId: string }
-  | { type: "use"; itemId: string };
+  | { type: "use"; itemId: string }
+  | { type: "give"; itemId: string };

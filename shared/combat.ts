@@ -1,10 +1,11 @@
 // ターン制の戦闘。選択肢は攻撃と逃走だけで、判定はすべてコードが行う (AI は呼ばない)。
 
-import { enemy as enemyDef, SOLO_ATK, SOLO_ATK_BOSS, SOLO_HP, SOLO_HP_BOSS, TIERS } from "./data/enemies";
+import { DUO, enemy as enemyDef, SOLO_ATK, SOLO_ATK_BOSS, SOLO_HP, SOLO_HP_BOSS, TIERS } from "./data/enemies";
 import { character } from "./data/world";
 import type { Lang } from "./i18n";
 import { chance, int } from "./rng";
 import { clamp, derived, mindLoss, tryRevive, type ReviveKind } from "./rules";
+import { ALLY_POTION_AT, allyActive, allyStats, FOLLOW_UP, HESITATE, TRUST_HIGH, TRUST_LOW } from "./companion";
 import type { CombatFx, CombatMove, CombatState, GameState } from "./types";
 
 export const MAX_ROUNDS = 10;
@@ -41,6 +42,14 @@ const LOG = {
     noFlee: "逃げ場はない。",
     foeFirst: (e: string) => `${e}が先に仕掛けてきた！`,
     gold: (g: number) => `金貨 +${g}`,
+    allyHit: (a: string, e: string, d: number, magic: boolean) => (magic ? `${a}の炎が${e}を包んだ！（${d}ダメージ）` : `${a}の一撃が${e}を捉えた！（${d}ダメージ）`),
+    allyMiss: (a: string) => `${a}の攻撃は外れた。`,
+    allyStaff: (a: string, e: string, d: number) => `${a}が杖で${e}を打った。（${d}ダメージ）`,
+    allyWait: (a: string) => `${a}は一瞬ためらい、動けなかった。`,
+    allyPotion: (a: string, hp: number) => `${a}は回復薬を飲んだ。（体力 +${hp}）`,
+    foeHitAlly: (e: string, a: string, atk: string, d: number) => `${e}の${atk}！ ${a}が${d}ダメージを受けた。`,
+    foeMissAlly: (e: string, a: string) => `${a}は${e}の攻撃をかわした。`,
+    allyDown: (a: string) => `${a}が倒れた！（戦いのあと目を覚ます）`,
     fleeOk: "うまく逃げ切った。",
     fleeSmoke: "煙玉で姿をくらました！",
     fleeFail: "逃げられなかった！",
@@ -53,6 +62,7 @@ const LOG = {
       blessing: "女神の祝福が身を包み、もう一度立ち上がった！",
       ally: "仲間に引き起こされ、もう一度立ち上がった！",
       pact: "黒い取引の力が、無理やり体を動かした……",
+      partner: "相棒に引きずり出され、もう一度立ち上がった！",
     } as Record<ReviveKind, string>,
   },
   ko: {
@@ -74,6 +84,14 @@ const LOG = {
     noFlee: "도망칠 곳이 없다.",
     foeFirst: (e: string) => `${e}이(가) 먼저 덤벼들었다!`,
     gold: (g: number) => `금화 +${g}`,
+    allyHit: (a: string, e: string, d: number, magic: boolean) => (magic ? `${a}의 불꽃이 ${e}을(를) 감쌌다! (${d} 피해)` : `${a}의 일격이 ${e}을(를) 베었다! (${d} 피해)`),
+    allyMiss: (a: string) => `${a}의 공격이 빗나갔다.`,
+    allyStaff: (a: string, e: string, d: number) => `${a}이(가) 지팡이로 ${e}을(를) 쳤다. (${d} 피해)`,
+    allyWait: (a: string) => `${a}이(가) 한순간 망설이며 움직이지 못했다.`,
+    allyPotion: (a: string, hp: number) => `${a}이(가) 회복약을 마셨다. (체력 +${hp})`,
+    foeHitAlly: (e: string, a: string, atk: string, d: number) => `${e}의 ${atk}! ${a}이(가) ${d} 피해를 입었다.`,
+    foeMissAlly: (e: string, a: string) => `${a}이(가) ${e}의 공격을 피했다.`,
+    allyDown: (a: string) => `${a}이(가) 쓰러졌다! (싸움이 끝나면 깨어난다)`,
     fleeOk: "무사히 도망쳤다.",
     fleeSmoke: "연막탄으로 모습을 감췄다!",
     fleeFail: "도망치지 못했다!",
@@ -86,6 +104,7 @@ const LOG = {
       blessing: "여신의 축복이 몸을 감싸 다시 일어섰다!",
       ally: "동료가 일으켜 세워 주어 다시 일어섰다!",
       pact: "검은 거래의 힘이 억지로 몸을 움직였다……",
+      partner: "동료가 끌어내 주어 다시 일어섰다!",
     } as Record<ReviveKind, string>,
   },
 } satisfies Record<Lang, unknown>;
@@ -97,8 +116,10 @@ export function startCombat(s: GameState, enemyId: string, opts: CombatOpts = {}
   const e = enemyDef(enemyId);
   const tier = TIERS[s.tier];
   const power = e.noScale ? 1 : tier.power;
-  const soloHp = e.solo?.[0] ?? (e.boss ? SOLO_HP_BOSS : SOLO_HP);
-  const soloAtk = e.solo?.[1] ?? (e.boss ? SOLO_ATK_BOSS : SOLO_ATK);
+  // AI の相棒がいれば 2人の基準 (補正なし)
+  const ally = allyActive(s);
+  const soloHp = ally ? e.duo?.[0] ?? (e.boss ? DUO.bossHp : DUO.hp) : e.solo?.[0] ?? (e.boss ? SOLO_HP_BOSS : SOLO_HP);
+  const soloAtk = ally ? e.duo?.[1] ?? (e.boss ? DUO.bossAtk : DUO.atk) : e.solo?.[1] ?? (e.boss ? SOLO_ATK_BOSS : SOLO_ATK);
   const hp = opts.fixedHp ?? Math.max(5, Math.round(e.hp * power * soloHp * (opts.hpMult ?? 1)) + (opts.hpAdd ?? 0));
   const c: CombatState = {
     enemy: enemyId,
@@ -125,6 +146,7 @@ export function startCombat(s: GameState, enemyId: string, opts: CombatOpts = {}
     foeFirst: !!opts.foeFirst,
     foeSkip: opts.foeSkip ?? 0,
     bell: !!opts.bell,
+    ally,
   };
   s.buffs.smoke = false;
   s.buffs.whet = false;
@@ -172,6 +194,19 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
     fx.push({ t: "phase" });
   };
 
+  const al = s.companion;
+  const allyUp = () => !!c.ally && !!al && !c.allyDown;
+  const allyName = al ? character(al.id).name[s.lang] : "";
+
+  const allyHurt = (dmg: number) => {
+    al!.hp = Math.max(0, al!.hp - dmg);
+    if (al!.hp <= 0) {
+      c.allyDown = true;
+      lines.push(T.allyDown(allyName));
+      fx.push({ t: "ally_down" });
+    }
+  };
+
   const enemyTurn = (): boolean => {
     if (c.round <= (c.foeSkip ?? 0)) {
       lines.push(T.foeWait(foe));
@@ -180,7 +215,7 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
     }
     const ed = enemyDef(c.enemy);
     if (ed.breath && c.round % ed.breath === 0) {
-      // 灰の息: 命中判定なし
+      // 灰の息: 命中判定なし。相棒にも吹きつける
       if (c.saltBreath) {
         c.saltBreath = false;
         lines.push(T.breathSalt);
@@ -193,6 +228,7 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
       s.mind = Math.max(0, s.mind - mind);
       lines.push(T.breath(foe, hp, mind));
       fx.push({ t: "breath", hp, mind });
+      if (allyUp()) allyHurt(hp);
       if (s.hp <= 0) return down("hp");
       if (s.mind <= 0) return down("mind");
       return false;
@@ -203,21 +239,30 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
       fx.push({ t: "block" });
       return false;
     }
+    const foeMagic = !!ed.magic;
+    // 相棒がいれば、どちらを狙うかは半々
+    const atAlly = allyUp() && chance(rng, 50);
     if (!chance(rng, c.hit - (c.bell && c.round === 1 ? 20 : 0))) {
-      lines.push(T.enemyMiss(foe));
-      fx.push({ t: "atk", who: "foe", hit: false, dmg: 0, crit: false, magic: !!enemyDef(c.enemy).magic });
+      lines.push(atAlly ? T.foeMissAlly(foe, allyName) : T.enemyMiss(foe));
+      fx.push({ t: "atk", who: "foe", hit: false, dmg: 0, crit: false, magic: foeMagic, ...(atAlly ? { at: "ally" as const } : {}) });
       return false;
     }
     // 魔法の攻撃は防御力を半分だけ受ける
-    const foeMagic = !!enemyDef(c.enemy).magic;
-    let dmg = Math.max(1, int(rng, c.atk[0], c.atk[1]) - (foeMagic ? Math.floor(d.def / 2) : d.def));
+    const tdef = atAlly ? allyStats(s).def : d.def;
+    let dmg = Math.max(1, int(rng, c.atk[0], c.atk[1]) - (foeMagic ? Math.floor(tdef / 2) : tdef));
     const crit = chance(rng, c.crit);
     if (crit) {
       dmg = Math.max(2, dmg * 2);
       lines.push(T.crit);
     }
+    if (atAlly) {
+      lines.push(T.foeHitAlly(foe, allyName, ed.attack[s.lang], dmg));
+      fx.push({ t: "atk", who: "foe", hit: true, dmg, crit, magic: foeMagic, at: "ally" });
+      allyHurt(dmg);
+      return false;
+    }
     if (c.boss && d.bossGuard) dmg = Math.max(1, Math.round(dmg * (1 - d.bossGuard / 100)));
-    lines.push(T.enemyHit(foe, enemyDef(c.enemy).attack[s.lang], dmg));
+    lines.push(T.enemyHit(foe, ed.attack[s.lang], dmg));
     s.hp = Math.max(0, s.hp - dmg);
     fx.push({ t: "atk", who: "foe", hit: true, dmg, crit, magic: foeMagic });
     if (c.duel && s.hp <= 15) {
@@ -229,6 +274,66 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
     }
     if (s.hp <= 0) return down("hp");
     return false;
+  };
+
+  const defeated = () => {
+    lines.push(enemyDef(c.enemy).faints ? T.faint(foe) : T.win(foe));
+    fx.push({ t: "win" });
+    c.result = "win";
+    if (c.gold) {
+      const g = Math.round(c.gold * (1 + d.goldBonus / 100));
+      s.gold += g;
+      lines.push(T.gold(g));
+    }
+  };
+
+  /** 相棒の番 (コードが決める): リアンは攻撃 (危なければ回復薬)、ミラは精神力があれば魔法、なければ杖 */
+  const allyTurn = () => {
+    if (!allyUp() || c.result || c.hp <= 0) return;
+    const a = al!;
+    const st = allyStats(s);
+    if (a.trust < TRUST_LOW && chance(rng, HESITATE)) {
+      lines.push(T.allyWait(allyName));
+      fx.push({ t: "ally_wait" });
+      return;
+    }
+    if (a.id === "rian" && a.hp < st.maxHp * ALLY_POTION_AT) {
+      const p = s.bag.find((x) => x === "hi_potion" || x === "potion");
+      if (p) {
+        s.bag.splice(s.bag.indexOf(p), 1);
+        const before = a.hp;
+        a.hp = Math.min(st.maxHp, a.hp + (p === "hi_potion" ? 60 : 30));
+        lines.push(T.allyPotion(allyName, a.hp - before));
+        fx.push({ t: "ally_heal", hp: a.hp - before });
+        return;
+      }
+    }
+    const magic = st.magic && a.mind >= st.spellCost;
+    if (magic) a.mind = Math.max(0, a.mind - st.spellCost);
+    if (!chance(rng, st.hit)) {
+      lines.push(T.allyMiss(allyName));
+      fx.push({ t: "atk", who: "ally", hit: false, dmg: 0, crit: false, magic });
+      return;
+    }
+    const base = int(rng, st.atk[0], st.atk[1]);
+    const def = c.exposed ? 0 : c.def;
+    let dmg: number;
+    if (st.magic && !magic) dmg = Math.max(1, Math.floor(base / 2) - def); // 杖で弱く打つ
+    else {
+      const half = magic && !enemyDef(c.enemy).wardMagic;
+      dmg = Math.max(1, (half ? base - Math.floor(def / 2) : base - def) + (c.demonic ? st.holy : 0));
+    }
+    if (a.trust >= TRUST_HIGH) dmg += FOLLOW_UP;
+    const crit = chance(rng, st.crit);
+    if (crit) {
+      dmg = Math.max(2, dmg * 2);
+      lines.push(T.crit);
+    }
+    lines.push(st.magic && !magic ? T.allyStaff(allyName, foe, dmg) : T.allyHit(allyName, foe, dmg, magic));
+    c.hp = Math.max(0, c.hp - dmg);
+    fx.push({ t: "atk", who: "ally", hit: true, dmg, crit, magic });
+    checkPhase();
+    if (c.hp <= 0) defeated();
   };
 
   // 敵の先制: 1ラウンド目だけ、こちらより先に動く
@@ -253,7 +358,8 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
   }
   if (move === "flee" && c.noFlee) {
     lines.push(T.noFlee);
-    enemyTurn();
+    allyTurn();
+    if (!c.result) enemyTurn();
   } else if (move === "holy") {
     const i = s.bag.indexOf("holy_water");
     if (i >= 0 && c.demonic) {
@@ -263,18 +369,14 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
       lines.push(T.holy(foe, dmg));
       fx.push({ t: "holy", dmg });
       checkPhase();
-      if (c.hp <= 0) {
-        lines.push(enemyDef(c.enemy).faints ? T.faint(foe) : T.win(foe));
-        fx.push({ t: "win" });
-        c.result = "win";
-        if (c.gold) {
-          const g = Math.round(c.gold * (1 + d.goldBonus / 100));
-          s.gold += g;
-          lines.push(T.gold(g));
-        }
-      } else enemyTurn();
+      if (c.hp <= 0) defeated();
+      else {
+        allyTurn();
+        if (!c.result) enemyTurn();
+      }
     }
   } else if (move === "flee") {
+    // 逃げるときは相棒もついてくる
     if (c.smoke) {
       c.smoke = false;
       lines.push(T.fleeSmoke);
@@ -306,22 +408,15 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
       lines.push(T.miss(me));
       fx.push({ t: "atk", who: "me", hit: false, dmg: 0, crit: false, magic: d.magic });
     }
-    if (c.exposed) c.exposed--;
     checkPhase();
-    if (c.hp <= 0) {
-      lines.push(enemyDef(c.enemy).faints ? T.faint(foe) : T.win(foe));
-      fx.push({ t: "win" });
-      c.result = "win";
-      if (c.gold) {
-        const g = Math.round(c.gold * (1 + d.goldBonus / 100));
-        s.gold += g;
-        lines.push(T.gold(g));
-      }
-    } else if (s.mind <= 0 && down("mind")) {
+    if (c.hp <= 0) defeated();
+    else if (s.mind <= 0 && down("mind")) {
       // 魔法で心が尽きた
     } else {
-      enemyTurn();
+      allyTurn();
+      if (!c.result) enemyTurn();
     }
+    if (c.exposed) c.exposed--;
   }
 
   if (!c.result) {
