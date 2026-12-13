@@ -15,3 +15,30 @@ describe("会話ウィンドウのページ分け", () => {
     expect(pages[1]).toBe("あいうえおかきくけこさしすせそ、");
   });
 });
+
+import { findLeaks } from "../shared/validate";
+import { createInitialState as _cis } from "../shared/game";
+describe("まだ明かしてはいけない秘密", () => {
+  const brief = (over: Record<string, unknown> = {}) => ({ premise: "", goal: "", beats: [], extra: [], eventId: "bv_escort", ...over }) as never;
+  it("リアンには、ミラが打ち明けるまで王が生きていると言わない", () => {
+    const s = _cis("rian", "ja", 1);
+    s.tier = 2;
+    expect(findLeaks(s, brief(), ["ミラ「陛下は生きておられます」"])).toEqual(["陛下は生きて"]);
+    s.flags.mira_tells_truth = true;
+    expect(findLeaks(s, brief(), ["ミラ「陛下は生きておられます」"])).toEqual([]);
+  });
+  it("コードが beats で渡した台詞なら言ってよい。extra の「明かさない」指示は許可にならない", () => {
+    const s = _cis("rian", "ko", 1);
+    s.tier = 4;
+    expect(findLeaks(s, brief({ beats: ["\"폐하는 살아 계세요. 북탑 지하에.\""] }), ["미라: \"폐하는 살아 계세요.\""])).toEqual([]);
+    expect(findLeaks(s, brief({ eventId: "mo_confession", extra: ["미라는 왕이 살아 있다는 것을 아직 리안에게 밝히지 않았다. 이 장면에서도 밝히지 않는다"] }), ["왕이 살아 있다"])).toEqual(["왕이 살아"]);
+  });
+  it("リアンの出生は、記録か告解の事件までは誰も口にしない", () => {
+    const s = _cis("mira", "ko", 1);
+    s.tier = 3;
+    expect(findLeaks(s, brief(), ["리안은 왕의 아들이다"])).toEqual(["왕의 아들"]);
+    expect(findLeaks(s, brief({ eventId: "mo_records" }), ["리안은 왕의 아들이다"])).toEqual([]);
+    s.flags.heir_copy = true;
+    expect(findLeaks(s, brief(), ["리안은 왕의 아들이다"])).toEqual([]);
+  });
+});

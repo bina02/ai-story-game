@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ENDING_FAMILIES } from "../shared/data/endings";
+import { ENDING_FAMILIES, ETERNAL_DAWN_TITLE } from "../shared/data/endings";
 import { BASE } from "../shared/rules";
 import { character, PLAYABLE, PREMISE } from "../shared/data/world";
 import type { Lang } from "../shared/i18n";
@@ -309,12 +309,14 @@ function DexScreen({ t, lang, onBack }: { t: UIText; lang: Lang; onBack: () => v
                 <small>{d ? t.categories[f.category] : "？"}</small>
                 <strong>{d ? f.title[lang] : t.unseen}</strong>
                 {f.coopOnly && <small className="coop">{t.coopOnly}</small>}
+                {f.hidden && !d && <small className="coop">{t.hiddenEnding}</small>}
                 {d && d.variants.length > 1 && <span>{t.variants(d.variants.length)}</span>}
               </button>
             );
           })}
         </div>
       )}
+      {!open && dex.some((d) => d.family === "eternal_dawn" || d.family === "azrem_slain") && <p className="honor">{t.honor(ETERNAL_DAWN_TITLE[lang])}</p>}
       {dex.length === 0 && !open && <p className="lead">{t.noEndings}</p>}
     </main>
   );

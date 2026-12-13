@@ -5,6 +5,7 @@
 import { mapDef } from "./data/world";
 import { FLAG_NAMES, type Lang } from "./i18n";
 import type { EndingBrief, EndingProposal, ProposedChoice, SceneBrief, TurnProposal } from "./proposal";
+import { bondList } from "./reunion";
 import type { GameState } from "./types";
 
 type C = Omit<ProposedChoice, "starts_combat">;
@@ -52,6 +53,8 @@ const D = {
       ch("一気に駆け抜ける", "bold", "move"),
     ],
     fight: (e: string) => `${e}に挑みかかる`,
+    after: { helped: (n: string) => `${n}は、あの時のことを忘れていない。`, wronged: (n: string) => `${n}との間には、わだかまりが残った。`, none: (n: string) => `${n}の消息は、風の便りに聞くだけだ。` },
+    pickaxe: "あなたはハンスのつるはしをエルナに手渡した。エルナは黙って、それを胸に抱いた。",
     endingNote: "【デモモード】本番では Claude が、ここまでの選択をもとに400〜600文字の結末を書きます。",
     journey: (maps: string, clues: string) => `旅で訪れたのは${maps}。手にした手がかりは${clues}。`,
     none: "なし",
@@ -92,6 +95,8 @@ const D = {
       ch("단숨에 달려 나간다", "bold", "move"),
     ],
     fight: (e: string) => `${e}에게 덤벼든다`,
+    after: { helped: (n: string) => `${n}은(는) 그때 일을 잊지 않았다.`, wronged: (n: string) => `${n}와(과)의 사이에는 앙금이 남았다.`, none: (n: string) => `${n}의 소식은 바람결에 들을 뿐이다.` },
+    pickaxe: "당신은 한스의 곡괭이를 엘나에게 건넸다. 엘나는 말없이 그것을 품에 안았다.",
     endingNote: "【데모 모드】 실제로는 Claude가 지금까지의 선택을 바탕으로 350~500자의 결말을 씁니다.",
     journey: (maps: string, clues: string) => `여정에서 들른 곳은 ${maps}. 손에 넣은 단서는 ${clues}.`,
     none: "없음",
@@ -167,7 +172,15 @@ export function demoEnding(s: GameState, b: EndingBrief): EndingProposal {
     .join(T.sep) || T.none;
   return {
     title: b.familyTitle,
-    text: [b.skeleton, T.journey(maps, clues), T.stats(s), "", T.endingNote].join("\n"),
+    text: [
+      b.skeleton,
+      T.journey(maps, clues),
+      T.stats(s),
+      ...bondList(s).map((x) => T.after[x.bond](x.name)),
+      ...(b.notes?.some((x) => /ハンス|한스/.test(x)) ? [T.pickaxe] : []),
+      "",
+      T.endingNote,
+    ].join("\n"),
     key_choice: s.keyChoices[s.keyChoices.length - 1]?.text ?? "",
   };
 }

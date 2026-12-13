@@ -10,7 +10,7 @@ export const BASE = {
   mira: { atk: [6, 9] as [number, number], def: 2, crit: 15, flee: 15, gold: 40, mind: 40 },
 };
 
-export const MAX_TURNS = 45;
+export const MAX_TURNS = 55; // 中ボス (段階ごとに2場面) の分を足した
 export const PLANNED_TURNS = 35;
 
 export function equipped(s: GameState): ItemDef[] {
@@ -100,7 +100,7 @@ export function betrayChance(s: GameState, npcId: string): number {
 
 // ---- 復活 ----
 
-export type ReviveKind = "charm" | "blessing" | "ally" | "pact";
+export type ReviveKind = "charm" | "blessing" | "ally" | "partner" | "pact";
 
 /** 倒れたときの一度だけの復活。条件を上から確かめ、最初に合うものを使う */
 export function tryRevive(s: GameState): ReviveKind | null {
@@ -121,6 +121,11 @@ export function tryRevive(s: GameState): ReviveKind | null {
     kind = "ally";
     s.hp = 20;
     s.mind = 20;
+  } else if (partnerCanDrag(s)) {
+    // 信頼 60 以上の AI の相棒が、倒れたプレイヤーを引きずり出す
+    kind = "partner";
+    s.hp = 20;
+    s.mind = 20;
   } else if (s.flags.black_pact) {
     kind = "pact";
     s.hp = 40;
@@ -134,23 +139,40 @@ export function tryRevive(s: GameState): ReviveKind | null {
   return kind;
 }
 
+/** 信頼 60 以上の相棒が立っていれば、倒れたプレイヤーを引きずり出せる (相棒の規則は companion.ts) */
+function partnerCanDrag(s: GameState): boolean {
+  const c = s.companion;
+  return !!c && c.joined && !c.left && c.trust >= 60 && !s.combat?.allyDown && c.hp > 0;
+}
+
 // ---- エンディング ----
 
 export function strongEvidence(f: Record<string, boolean>): boolean {
-  const weak = (f.regent_order ? 1 : 0) + (f.spy_confession ? 1 : 0);
+  const weak = (f.regent_order ? 1 : 0) + (f.spy_confession || f.black_roster ? 1 : 0); // 黒手の名簿は密偵の自白と同じ重み
   if (f.imperial_debt) return false; // 帝国への借りがあると一段階低く見る
   // 貴族たちの疑い (public_doubt) があれば、弱い証拠1つでも十分
   return !!f.treaty_proof || weak >= 2 || (weak >= 1 && !!f.public_doubt);
 }
 
-/** エンディング系列の判定 (上から最初に合うもの)。1人プレイなので協働専用は出ない */
+/** 1人プレイでも、信頼 80 以上の相棒と最終章に来れば「暁の戴冠式」に届く (他の条件は2人の協力と同じ) */
+export const DAWN_TRUST = 80;
+export function dawnEligible(s: GameState): boolean {
+  const c = s.companion;
+  const f = s.flags;
+  if (!c || !c.joined || c.left || c.trust < DAWN_TRUST) return false;
+  return !!f.king_rescued && strongEvidence(f) && !!(f.heir_proof || f.heir_witness || f.ada_witness) && !!(f.mira_tells_truth || s.characterId === "mira") && s.alignment > -30;
+}
+
+/** エンディング系列の判定 (上から最初に合うもの) */
 export function decideFamily(s: GameState, reason: EndReason): EndingFamilyId {
   if (reason === "down" || reason === "entry_fail" || reason === "turn_limit") return "regent_crowned";
   if (reason === "boss_flee") return "exile";
   const f = s.flags;
   if (s.alignment <= -60 && (f.black_pact || f.heir_proof)) return "dark_crown";
+  if (dawnEligible(s)) return "dawn_coronation";
   if (f.king_rescued && strongEvidence(f)) return "kings_return";
-  if (!f.king_rescued && f.heir_proof && (f.mira_tells_truth || s.characterId === "mira")) return "hidden_prince";
+  // セラの証言 (最終章の再会) は出生記録の代わりになる
+  if (!f.king_rescued && (f.heir_proof || f.heir_witness || f.ada_witness) && (f.mira_tells_truth || s.characterId === "mira")) return "hidden_prince";
   return "exile";
 }
 
@@ -167,6 +189,14 @@ export function computeProgress(s: GameState): number {
     case "align":
     case "event":
       p = 10 + (Math.min(s.tier, 5) - 1) * 15 + (Math.min(seg.step, 3) / 3) * 15;
+      break;
+    case "meeting":
+      // 出会いは1段階 (10〜25%) の中に入る
+      p = 25;
+      break;
+    case "midboss":
+      // 段階の終わりの中ボス
+      p = 10 + Math.min(s.tier, 5) * 15;
       break;
     case "interlude":
       p = 85;
@@ -192,9 +222,9 @@ export function computeProgress(s: GameState): number {
 export function truthStars(s: Pick<GameState, "omens">): number {
   return Math.min(5, Math.floor((s.omens ?? 0) / 2));
 }
-/** 兆しがこれだけあれば、灰の騎士の弱点を知っている (防御 -2) */
+/** 兆しがこれだけあれば、魔に堕ちたヴォルグの弱点を知っている (防御 -2) */
 export const OMENS_WEAKNESS = 4;
-/** 兆しがこれだけあれば、封印石へ降りる道が開く */
+/** 兆しがこれだけあれば、ヴォルグを倒した後に封印石へ降りる道が開く (隠しボス) */
 export const OMENS_SEAL = 8;
 /** 兆しがこれ以下なら、結末に「まだ灰が降る」余韻が付く */
 export const OMENS_FEW = 3;

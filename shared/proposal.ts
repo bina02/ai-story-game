@@ -27,8 +27,12 @@ export type ProposedChoice = {
   starts_combat: boolean;
 };
 
+export type DialogueLine = { speaker: string; text: string; memory_refs: string[] };
+
 export type TurnProposal = {
   scene: string;
+  /** scene の中の台詞を話し手ごとに (記憶カードの検査に使う) */
+  lines?: DialogueLine[];
   mentions: { id: string; acting: boolean }[];
   state_changes: StateChange[];
   choices: ProposedChoice[];
@@ -55,13 +59,17 @@ export type SceneBrief = {
   combatNext: string | null; // この場面のあと戦闘が始まる (敵の名前)
   fixedChoices: string[] | null; // コードが選択肢を出す (AI は choices を空にする)
   fixedIds?: FixedChoice[] | null; // (AI には渡さない) 固定の選択肢の種類
-  npcs: { id: string; name: string; role: string; speech: string; personality: string; affinity: number; betrayHint: boolean }[];
+  npcs: { id: string; name: string; role: string; speech: string; personality: string; affinity: number; betrayHint: boolean; memory?: { id: string; text: string }[]; examples?: string[] }[];
   enemy: string | null;
   lastCombat: { enemy: string; result: string; rounds: number; revived: string | null } | null;
   choiceText: string | null; // 直前のプレイヤーの選択
   extra: string[]; // その他の指示 (最終章の状況など)
   /** この場面に必ず入れる描写・台詞 (AIは言い回しを整えてよい。デモはそのまま出す) */
   beats: string[];
+  /** この事件だけの人物 (名前と身の上)。名前のある人物として出してよい */
+  cast?: { id: string; name: string; story: string; memory?: { id: string; text: string }[] }[];
+  /** 同じ段階の別の場所の人物。一度だけ短く顔を出してもよい (必須ではない) */
+  cameo?: { id: string; name: string; story: string } | null;
 };
 
 /** エンディングの入力 */
@@ -71,4 +79,6 @@ export type EndingBrief = {
   category: string;
   skeleton: string;
   reason: string;
+  /** 結末に必ず入れること (再会した人物の後日談など) */
+  notes?: string[];
 };

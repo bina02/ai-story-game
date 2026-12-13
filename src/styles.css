@@ -12,7 +12,8 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text); }
+html, body { margin: 0; color: var(--text); }
+html { background: var(--bg); }
 body {
   font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
   -webkit-font-smoothing: antialiased;
@@ -318,3 +319,44 @@ html[lang="ko"] body { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyu
 @keyframes nudge { 50% { transform: translateY(3px); } }
 .phase-story .error { position: fixed; left: 12px; right: 12px; bottom: calc(var(--dialog-h) + 24px + env(safe-area-inset-bottom)); z-index: 6; }
 .phase-story:has(.dialog:not(.done)) { cursor: pointer; min-height: 100dvh; }
+.honor { text-align: center; color: var(--gold); letter-spacing: 0.1em; margin-top: 16px; }
+.btn.blood { border-color: var(--red); color: #f3c1b8; }
+
+/* AI の相棒 */
+.chip.ally { white-space: nowrap; }
+.fighter.ally { bottom: 40px; left: 33%; }
+.sprite-ally { width: 58px; height: 58px; font-size: 26px; opacity: 0.95; }
+.ally-line { margin-bottom: 4px; }
+.ally-line .meter { height: 5px; }
+.fighter.ally.lunge { animation: lunge-me 0.34s ease-out; }
+
+/* 絵 (public/img/)。ファイルがなければ出ない */
+.backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.backdrop-layer { position: absolute; inset: 0; background-size: cover; background-position: center top; animation: bgIn 0.9s ease-out both; }
+.backdrop::after { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(20, 17, 15, 0.55) 0%, transparent 18%, transparent 52%, rgba(20, 17, 15, 0.85) 78%, var(--bg) 100%); }
+.backdrop.dim .backdrop-layer { filter: blur(3px) brightness(0.35); }
+@keyframes bgIn { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+.scene-portrait { position: fixed; z-index: -1; left: 50%; transform: translateX(-50%); bottom: calc(var(--dialog-h, 120px) + 14px + env(safe-area-inset-bottom));
+  height: min(54dvh, 560px); max-width: 92vw; object-fit: contain; object-position: bottom; pointer-events: none;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.6)); animation: portraitIn 0.5s ease-out both; }
+@keyframes portraitIn { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.stage.has-bg { background-size: cover; background-position: center; }
+.stage.has-bg::before { content: ""; position: absolute; inset: 0; background: rgba(12, 9, 8, 0.35); pointer-events: none; }
+.sprite:has(.sprite-img) { background: none; border: none; box-shadow: none; border-radius: 0; }
+.sprite-foe:has(.sprite-img) { width: 140px; height: 140px; }
+.sprite-foe.boss:has(.sprite-img) { width: 170px; height: 170px; }
+.sprite-me:has(.sprite-img) { width: 96px; height: 120px; }
+.sprite-ally:has(.sprite-img) { width: 76px; height: 96px; }
+.sprite-img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6)); }
+
+/* 場所が変わったときの移動の台詞 */
+.overlay.travel { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px;
+  background: rgba(8, 6, 5, 0.62); animation: travelFade 3.2s ease-in-out both; cursor: pointer; }
+.travel-card { max-width: 420px; text-align: center; display: flex; flex-direction: column; gap: 8px; }
+.travel-card small { color: var(--muted); letter-spacing: 0.2em; font-family: system-ui, sans-serif; }
+.travel-card strong { font-size: 24px; color: var(--gold); letter-spacing: 0.08em; }
+.travel-card strong::before, .travel-card strong::after { content: " ─ "; color: var(--line); }
+.travel-card p { margin: 4px 0 0; line-height: 1.9; }
+@keyframes travelFade { 0% { opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .backdrop-layer, .scene-portrait { animation: none; } }

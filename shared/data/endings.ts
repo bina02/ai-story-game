@@ -3,7 +3,7 @@
 import type { L } from "../i18n";
 
 export type EndingCategory = "happy" | "dark" | "twist" | "open" | "tragic";
-export type EndingFamilyId = "dawn_coronation" | "dark_crown" | "kings_return" | "hidden_prince" | "exile" | "regent_crowned";
+export type EndingFamilyId = "dawn_coronation" | "dark_crown" | "kings_return" | "hidden_prince" | "exile" | "regent_crowned" | "eternal_dawn" | "azrem_slain";
 
 export type EndingFamily = {
   id: EndingFamilyId;
@@ -11,6 +11,7 @@ export type EndingFamily = {
   title: L;
   category: EndingCategory;
   coopOnly?: boolean;
+  hidden?: boolean; // 隠しエンディング (見るまで図鑑に題名も出さない)
   skeleton: L; // 人が書いた骨組みの文
 };
 
@@ -60,7 +61,26 @@ export const ENDING_FAMILIES: EndingFamily[] = [
     category: "tragic",
     skeleton: n("主人公たちは力尽き、六日目の正午、ヴォルグが王冠を戴く。王国は帝国の影に沈んでいく。", "주인공들은 힘이 다하고, 여섯째 날 정오 볼그가 왕관을 쓴다. 왕국은 제국의 그림자 속으로 가라앉는다."),
   },
+  {
+    id: "eternal_dawn",
+    order: 7,
+    title: n("結び直された封印", "다시 맺은 봉인"),
+    category: "happy",
+    hidden: true,
+    skeleton: n("救い出した王が生きていたので、封印は解けきらなかった。封印石の部屋で、まだ封印から抜けきれない灰の王アズレムを打ち倒し、王家の血で封印を結び直す。日食が終わり、太陽が戻る。灰の王は眠りに戻ったが、滅びたわけではない。", "구해 낸 왕이 살아 있었기에 봉인은 다 풀리지 않았다. 봉인석 방에서 아직 봉인을 벗어나지 못한 재의 왕 아즈렘을 쓰러뜨리고, 왕가의 피로 봉인을 다시 맺는다. 일식이 끝나고 해가 돌아온다. 재의 왕은 다시 잠들었을 뿐, 사라진 것은 아니다."),
+  },
+  {
+    id: "azrem_slain",
+    order: 8,
+    title: n("永遠の夜明け", "영원한 새벽"),
+    category: "twist",
+    hidden: true,
+    skeleton: n("正午、王は封印石の上で息絶え、封印は完全に解けた。目覚めきった灰の王アズレムと戦い、封じるのではなく滅ぼす。王は帰らなかったが、もう誰も封印を守る必要はない。三百年続いた灰の冬は、永遠に終わった。", "정오, 왕은 봉인석 위에서 숨을 거두고 봉인은 완전히 풀렸다. 완전히 깨어난 재의 왕 아즈렘과 싸워, 봉인하는 대신 없애 버린다. 왕은 돌아오지 못했지만, 이제 누구도 봉인을 지킬 필요가 없다. 300년 이어진 재의 겨울은 영원히 끝났다."),
+  },
 ];
+
+/** 隠しエンディングを見た人の称号 */
+export const ETERNAL_DAWN_TITLE = n("灰を払いし者", "재를 걷어낸 자");
 
 export function endingFamily(id: string): EndingFamily {
   const f = ENDING_FAMILIES.find((x) => x.id === id);

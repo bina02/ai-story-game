@@ -5,6 +5,8 @@ import { CHANGE_TEXT, STAT_NAMES, type Lang } from "./i18n";
 import type { SceneBrief, StateChange, TurnProposal } from "./proposal";
 import { affinityGainMult, clamp, derived, mindLoss } from "./rules";
 import type { ChangeView, GameState } from "./types";
+import { characterTiers } from "./cast";
+import { checkLines } from "./memory";
 
 export const MAX_REGISTER_PER_TURN = 2;
 export const MAX_EXTRAS = 6;
@@ -34,6 +36,44 @@ export function knownIds(s: GameState): Set<string> {
   ]);
 }
 
+/** まだ明かしてはいけない秘密の言い回し */
+const SECRETS: Record<"king" | "heir", Record<Lang, string[]>> = {
+  // 王が生きていること (ミラだけが知っている。リアンには打ち明けるまで言わない)
+  king: { ja: ["王は生きて", "王が生きて", "陛下は生きて", "陛下が生きて", "王はご存命", "陛下はご存命"], ko: ["왕은 살아", "왕이 살아", "폐하는 살아", "폐하가 살아", "폐하께서는 살아", "폐하께서 살아"] },
+  // リアンが王の子であること (出生の記録が出るまで誰も知らない)
+  heir: { ja: ["王の子", "王の息子", "王家の血を引", "国王の息子", "王の隠し子"], ko: ["왕의 아들", "국왕의 아들", "왕가의 피를 이은", "왕의 숨겨진 아들", "왕의 핏줄"] },
+};
+
+export function findLeaks(s: GameState, b: SceneBrief, texts: string[]): string[] {
+  if (s.tier >= 6) return [];
+  const f = s.flags;
+  // 言ってよいのは、コードが beats で渡した台詞・描写の中の言い回しだけ (extra の「明かさない」指示は数えない)
+  const given = [b.premise, b.goal, ...b.beats].join("\n");
+  const hide: string[] = [];
+  // 告解でミラがすべてを話す場面 (明かさない指示がない) では、王が生きていると言ってよい
+  const confessing = b.eventId === "mo_confession" && !b.extra.some((x) => x.includes("明かさない") || x.includes("밝히지 않는다"));
+  if (s.characterId === "rian" && !f.mira_tells_truth && !confessing) hide.push(...SECRETS.king[s.lang]);
+  // 洗礼の記録・告解・侍女名簿は、リアンの出生が明かされる事件
+  const birthEvent = b.eventId === "mo_records" || b.eventId === "mo_confession" || b.eventId === "ar_ledger";
+  if (!f.heir_proof && !f.heir_copy && !f.heir_witness && !f.ada_witness && !birthEvent) hide.push(...SECRETS.heir[s.lang]);
+  const hits = new Set<string>();
+  for (const w of hide) if (!given.includes(w) && texts.some((t) => t.includes(w))) hits.add(w);
+  return [...hits];
+}
+
+/** 人物は自分の段階 (マップの tier) の中でだけ場面に出る。最終章 (tier 6) とコードが渡した npcs は除く */
+export function findOffTier(s: GameState, b: SceneBrief, mentions: { id: string; acting: boolean }[]): string[] {
+  if (s.tier >= 6) return [];
+  const given = new Set(b.npcs.map((n) => n.id));
+  const out: string[] = [];
+  for (const m of mentions) {
+    if (!m.acting || given.has(m.id)) continue;
+    const tiers = characterTiers(m.id);
+    if (tiers && !tiers.has(s.tier)) out.push(m.id);
+  }
+  return out;
+}
+
 /** この場面で AI が選択肢を書く必要があるか */
 export function wantsChoices(b: SceneBrief): boolean {
   return !b.isConclusion && !b.fixedChoices && !b.combatNext;
@@ -60,8 +100,13 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
   const bad = findForbidden(s.lang, [p.scene, ...(wantsChoices(b) ? p.choices.map((c) => c.text) : [])], s.tier);
   if (bad.length) fatal.push(`世界観にない語を使った: ${bad.join("、")}`);
 
+  // まだ明かしてはいけない秘密を先に言っていないか (beats や extra で渡した場面だけは言ってよい)
+  const leaks = findLeaks(s, b, [p.scene, ...(wantsChoices(b) ? p.choices.map((c) => c.text) : [])]);
+  if (leaks.length) fatal.push(`まだ明かしてはいけない秘密を書いた: ${leaks.join("、")}。この場面では匂わせるだけにすること。`);
+
   // 端役の登録 (1ターン最大2つ、1プレイ最大6人)。名前のある人物は正史の人物しか出せない
   const ids = knownIds(s);
+  for (const c of [...(b.cast ?? []), ...(b.cameo ? [b.cameo] : [])]) ids.add(c.id);
   const canonNames = new Set(CHARACTERS.map((c) => c.name[s.lang]));
   const registeredNow = new Set<string>();
   let regCount = 0;
@@ -81,6 +126,10 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
   for (const m of p.mentions) {
     if (!all.has(m.id)) fatal.push(`未登録の要素「${m.id}」が登場した。名前のない端役なら register_npc で先に登録すること。`);
   }
+  // 記憶カード: 話し手・記憶の番号・話し方・知らないはずの名前
+  fatal.push(...checkLines(s, b, p));
+  const offTier = findOffTier(s, b, p.mentions);
+  if (offTier.length) fatal.push(`ほかの段階の人物「${offTier.join("、")}」を場面に登場させた。人物は自分の段階の場所でしか登場しない（名前を話題に出すだけならよい）。`);
 
   const npcIds = new Set(b.npcs.map((n) => n.id));
   let goldBudget = Math.max(0, IMPROV_GOLD_PER_MAP - s.improvGold);

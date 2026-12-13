@@ -5,9 +5,38 @@
 import { combatRound, startCombat, type CombatOpts } from "./combat";
 import { endingFamily } from "./data/endings";
 import { ALIGN_EVENTS, eventDef, EVENTS, QUIET_DAY, type Cond, type Effect, type EventDef, type OutcomeId } from "./data/events";
-import { item, ITEMS } from "./data/items";
+import { BAG_MAX, item, ITEMS } from "./data/items";
+import { isBlackHandBoss, midBoss, MIDBOSSES, VOLG_PER_BLACKHAND } from "./data/midbosses";
 import { TIERS, enemy as enemyDef } from "./data/enemies";
-import { CAPITAL_PLACES, character, companionOf, mapDef, MAPS, OPENING, PREMISE, type PlayableId } from "./data/world";
+import { CAPITAL_PLACES, character, mapDef, MAPS, MEETING, MEETING_AFTER, OPENING, PREMISE, type PlayableId } from "./data/world";
+import {
+  ALLY_REST,
+  ALLY_WAKE_HP,
+  allyActive,
+  allyName,
+  allyStats,
+  aloneExtra,
+  beforeMeeting,
+  CAMP_CHOICES,
+  CAMP_TALK_MIND,
+  CAMP_WATCH_HP,
+  campConfession,
+  campExtra,
+  addTrust,
+  giveToAlly,
+  goneExtra,
+  soloLabel,
+  leaveExtra,
+  moodExtra,
+  newCompanion,
+  preferExtra,
+  rollPath,
+  TRUST_EVIL,
+  TRUST_HIGH,
+  TRUST_LOW,
+  TRUST_TALK,
+  trustAfterFixed,
+} from "./companion";
 import { CHANGE_TEXT, FLAG_NAMES, STAT_NAMES, type L, type Lang } from "./i18n";
 import type { EndingBrief, EndingProposal, SceneBrief, TurnProposal } from "./proposal";
 import { chance, next, pick, weighted, type Rng } from "./rng";
@@ -32,7 +61,11 @@ import {
   tryRevive,
 } from "./rules";
 import { QUIET_SIGNS, V2 } from "./data/eventsV2";
-import { buy, equip, giveItem, makeDarkShop, makeShop, rollMerchant, useItem } from "./shop";
+import { castBrief, castMember, castOf, rollCameo } from "./cast";
+import { heroName, memoryBrief, remember, speechExamples, spreadRumors } from "./memory";
+import { aftermathNotes, bChoice, bChoices, canShake, CRYSTAL_HP, drainGuided, gateAftermath, HIDDEN_NOTE, MOTIVE_WILE, motiveHide, motiveTwist } from "./deep";
+import { bondList, pickReunion, recordBonds, reunionAt, reunionExtra } from "./reunion";
+import { buy, equip, giveItem, makeDarkShop, makeShop, rollMerchant, sell, useItem } from "./shop";
 import type { Action, ChangeView, Choice, EndReason, FixedChoice, GameState, Segment, TurnView } from "./types";
 import { applyChanges, validateProposal, wantsChoices } from "./validate";
 
@@ -40,6 +73,10 @@ export const RECENT_SCENES = 4;
 export const PRE_CAPITAL_MERCHANT = true;
 /** 即位式の前夜に野営して回復する体力 */
 export const INTERLUDE_REST = 30;
+/** 北の塔: 鍵があれば灰の騎士は手負い (この体力から) */
+export const KNIGHT_KEY_HP = 60;
+/** 北の塔で王を救うと、一行の体力が回復する */
+export const TOWER_HEAL = 30;
 /** マップの最後の段階 (後半) と王都の段階 */
 export const LAST_STAGE = 5;
 export const CAPITAL_TIER = 6;
@@ -59,7 +96,38 @@ export class ActionError extends Error {}
 const TXT = {
   ja: {
     opening: "城門の夜",
+    openingMira: "北の塔の夜",
     escaped: "追っ手を振り切り、王都を脱出した",
+    escapedMira: "城壁の割れ目から、南の国境へ逃げ延びた",
+    tutorial: {
+      rian: "どの選択肢を選んでも、この後すぐ宰相の追っ手が「左手を見せろ」と襲ってくる（チュートリアルの戦闘）。追っ手の気配を場面に入れること。",
+      mira: "どの選択肢を選んでも、この後すぐ北の塔の看守たちが追いついてくる（城壁の割れ目での脱出の戦い。チュートリアルの戦闘）。足音と松明の気配を場面に入れること。",
+    } as Record<PlayableId, string>,
+    meeting: "出会い",
+    midboss: (e: string) => `立ちはだかる${e}`,
+    midbossGoal: (e: string) => `${e}を退けて先へ進む`,
+    midbossWin: (e: string) => `${e}を退け、次の土地への道が開けた`,
+    midbossFled: (e: string) => `${e}の前から逃れ、遠回りして次の土地へ向かう`,
+    midbossBlackHand: "倒れた黒手の幹部の手袋の下で、灰の印がひび割れて崩れる。遠く王都のほうで、誰かの力がわずかに削れた気配がする。",
+    meetingGoal: "追っ手を退け、ともに森へ向かう",
+    meetingDone: "出会った二人は、ともに次の土地へ向かう",
+    meetingCoop: "場面の終わりで、二人が初めて肩を並べて戦う（協力の戦闘）。",
+    memo: (who: string, m: string) => `${who}が、自分のこの一日をひとことで話す（「${m}」）。`,
+    wantedPoster: "村の掲示板に、ミラ自身の手配書が貼られている。顔を隠して動く。",
+    pov: {
+      bv_informant: "グレンの客は「手のひらに傷のある騎士」を探していたという。ヴォルグも自分と同じ人を探していると、ミラは気づく。",
+      bv_pursuers: "命令書には、ミラ自身の手配と「左の手のひらに痣のある男」が並んで書かれている。その騎士はこの近くにいると、ミラは見当をつける。",
+    } as Record<string, string>,
+    povRian: {
+      bv_pursuers: "命令書の「痣のある男」が自分のことだと、リアンは初めて意識する。",
+    } as Record<string, string>,
+    feverRian: "エルナに民間療法を尋ねる",
+    trust: (who: string, d: number) => `${who}の信頼 ${d > 0 ? "+" : ""}${d}`,
+    campTalk: "焚き火のそばで話をした",
+    campWatch: "ひとりで見張りに立った",
+    allyLeft: (who: string) => `${who}が去った`,
+    allyJoin: (who: string) => `${who}が仲間になった`,
+    allyWake: (who: string) => `${who}が目を覚ました`,
     interlude: "即位式の前夜",
     interludePremise: "五日目の夜。旅を終えて王都の近くへ戻り、明日の潜入に備える。",
     backNear: "王都の近くに戻り、夜明けを待つ",
@@ -87,10 +155,21 @@ const TXT = {
       wile: "プレイヤーは策や説得で動いた。相手の心を動かす描写を入れる。",
     } as Record<string, string>,
     eclipse: "正午が近づき、太陽が少しずつ欠けていく。灰が濃くなる。",
-    sealHint: "これまで集めた兆しから、玉座の間の床下、北の塔の地下へ続く封印石への道に気づく。",
+    sealHint: "倒れたヴォルグの体から灰が剥がれ、床下へ吸い込まれていく。玉座の間の床が震え、北の塔の地下から灰が噴き上がる。器を失った灰の王が、弱った封印を内側から裂こうとしている。兆しを集めてきたあなたにだけ、それがわかる。",
     sealDown: "封印石へ降りる",
-    sealFace: "玉座の間で立ち向かう",
-    sealDone: "封印石に王家の血を捧げ、揺らいでいた封印をつなぎ直した。灰の騎士の動きが鈍る。",
+    sealFace: "玉座の間に残る",
+    volgFall: "灰が剥がれ、ヴォルグは人の姿に戻って崩れ落ちる。最後に妻イレーネと娘ソルの名を呼び、静かに息を引き取る（死の描写はしない）。",
+    volgThanks: "灰が剥がれ、ヴォルグは人の姿に戻って崩れ落ちる。妻と娘の名ではなく、あなたに「……ありがとう」とだけ言い、静かに息を引き取る（死の描写はしない）。",
+    volgRise: "ヴォルグが王冠をかぶろうとした瞬間、一行が立ちはだかる。ヴォルグは左手の手袋を外す。灰の印から灰が広がり、その体を覆っていく。場面の終わりで最後の戦いが始まる。",
+    knightThrone: "北の塔へ行かなかったので、灰の騎士 (灰に憑かれた近衛隊長ハルト) がヴォルグの前に立ちはだかる。場面の終わりで戦いが始まる。",
+    towerKnight: "北の塔の地下、王が囚われた封印石の部屋の前を、灰の騎士 (灰に憑かれた近衛隊長ハルト) が守っている。場面の終わりで戦いが始まる。",
+    towerKey: "鍵で裏口から入り、騎士が気づく前に斬りかかれる。",
+    towerWin: "灰の騎士を倒し、地下牢の王を救い出した。王がリアンの手を取ると、温かな光が一行の傷を癒やす。",
+    abyss: "封印石の部屋。王が生きているので封印は解けきっていない。灰の王アズレムが封印の裂け目から半身だけを現し、鎖を引きちぎろうともがいている。今なら倒して封印し直せる。場面の終わりで、逃げ場のない戦いが始まる。",
+    abyssFull: "封印石の部屋。正午に王が息絶え、封印は完全に解けた。灰の王アズレムが、三百年ぶりにその全身を現す。もう封じることはできない。倒すしかない。場面の終わりで、逃げ場のない戦いが始まる。",
+    abyssBreath: "一行は封印石の前で息を整え、最後の戦いに備える。",
+    sealBroken: "倒れたヴォルグの体から灰が剥がれ、床下へ吸い込まれていく。日が完全に隠れた正午、北の塔の地下で、封印石から伸びた灰が、鎖につながれた王の命を奪う。封印が音を立てて解け、塔の地下から灰が噴き上がる。兆しを集めてきたあなたにだけ、灰の王が完全に目覚めたことがわかる。",
+    abyssHeal: (who: string) => `${who}の光が一行を包み、体力と精神力が戻ってくる。`,
     merchantHint: "この場面の終わり近くに、流れの商人ロッコが近くまで来ている気配をさりげなく入れる（遠くの荷車の軋み、聞き覚えのある鈴の音、道端の新しい轍、噂話など）。ロッコ本人はまだ登場させない。",
     miraHalf: "ミラ「北の塔に、どうしても助けたい方がいるんです」——それ以上は言わず、唇を結んだ。",
     miraHalfRule: "ミラは王が生きていることをまだリアンに明かしていない。この場面でも明かさない（「助けたい方がいる」までにとどめる）。",
@@ -100,7 +179,38 @@ const TXT = {
   },
   ko: {
     opening: "성문의 밤",
+    openingMira: "북탑의 밤",
     escaped: "추격대를 따돌리고 왕도를 빠져나왔다",
+    escapedMira: "성벽 틈으로 빠져나와 남쪽 국경으로 달아났다",
+    tutorial: {
+      rian: "어느 선택지를 골라도 이 뒤 곧바로 재상의 추격대가 \"왼손을 보여라\"며 덮쳐 온다(튜토리얼 전투). 추격대의 기척을 장면에 넣을 것.",
+      mira: "어느 선택지를 골라도 이 뒤 곧바로 북탑의 간수들이 쫓아온다(성벽 틈에서 벌어지는 탈출 전투. 튜토리얼 전투). 발소리와 횃불의 기척을 장면에 넣을 것.",
+    } as Record<PlayableId, string>,
+    meeting: "만남",
+    midboss: (e: string) => `가로막는 ${e}`,
+    midbossGoal: (e: string) => `${e}을(를) 물리치고 앞으로 나아간다`,
+    midbossWin: (e: string) => `${e}을(를) 물리치고 다음 땅으로 가는 길이 열렸다`,
+    midbossFled: (e: string) => `${e}에게서 벗어나 멀리 돌아 다음 땅으로 향한다`,
+    midbossBlackHand: "쓰러진 흑수 간부의 장갑 밑에서 재의 인장이 금 가며 부서진다. 멀리 왕도 쪽에서 누군가의 힘이 조금 깎여 나간 기척이 든다.",
+    meetingGoal: "추격대를 물리치고 함께 숲으로 향한다",
+    meetingDone: "만난 두 사람은 함께 다음 땅으로 향한다",
+    meetingCoop: "장면 끝에서 두 사람이 처음으로 어깨를 나란히 하고 싸운다(협동 전투).",
+    memo: (who: string, m: string) => `${who}이(가) 자기의 하루를 한마디로 이야기한다(「${m}」).`,
+    wantedPoster: "마을 게시판에 미라 자신의 수배 전단이 붙어 있다. 얼굴을 가리고 움직인다.",
+    pov: {
+      bv_informant: "그렌의 손님은 \"손바닥에 흉터 있는 기사\"를 찾고 있었다고 한다. 볼그도 자기와 같은 사람을 찾고 있다는 걸 미라는 깨닫는다.",
+      bv_pursuers: "명령서에 미라 자신의 수배와 \"왼 손바닥에 반점이 있는 남자\"가 나란히 적혀 있다. 그 기사가 이 근처에 있다고 미라는 짐작한다.",
+    } as Record<string, string>,
+    povRian: {
+      bv_pursuers: "명령서의 \"반점이 있는 남자\"가 자기라는 것을 리안은 처음 의식한다.",
+    } as Record<string, string>,
+    feverRian: "엘나에게 민간요법을 묻는다",
+    trust: (who: string, d: number) => `${who}의 신뢰 ${d > 0 ? "+" : ""}${d}`,
+    campTalk: "모닥불 곁에서 이야기를 나눴다",
+    campWatch: "혼자 경계를 섰다",
+    allyLeft: (who: string) => `${who}이(가) 떠났다`,
+    allyJoin: (who: string) => `${who}이(가) 동료가 되었다`,
+    allyWake: (who: string) => `${who}이(가) 정신을 차렸다`,
     interlude: "즉위식 전야",
     interludePremise: "다섯째 날 밤. 여정을 마치고 왕도 근처로 돌아와 내일의 잠입을 준비한다.",
     backNear: "왕도 근처로 돌아와 새벽을 기다린다",
@@ -128,10 +238,21 @@ const TXT = {
       wile: "플레이어는 꾀나 설득으로 움직였다. 상대의 마음을 움직이는 묘사를 넣는다.",
     } as Record<string, string>,
     eclipse: "정오가 다가오며 해가 조금씩 이지러진다. 재가 짙어진다.",
-    sealHint: "지금까지 모은 징후로, 왕좌의 간 아래 북탑 지하로 이어지는 봉인석의 길을 알아챈다.",
+    sealHint: "쓰러진 볼그의 몸에서 재가 벗겨져 바닥 아래로 빨려 들어간다. 왕좌의 간 바닥이 떨리고, 북탑 지하에서 재가 솟구친다. 그릇을 잃은 재의 왕이 약해진 봉인을 안에서 찢으려 한다. 징후를 모아 온 당신만이 그것을 알아챈다.",
     sealDown: "봉인석으로 내려간다",
-    sealFace: "왕좌의 간에서 맞선다",
-    sealDone: "봉인석에 왕가의 피를 바쳐 흔들리던 봉인을 다시 이었다. 재의 기사의 움직임이 둔해진다.",
+    sealFace: "왕좌의 간에 남는다",
+    volgFall: "재가 벗겨지며 볼그는 사람의 모습으로 돌아와 쓰러진다. 마지막으로 아내 이레네와 딸 솔의 이름을 부르고 조용히 숨을 거둔다(죽음 묘사는 하지 않는다).",
+    volgThanks: "재가 벗겨지며 볼그는 사람의 모습으로 돌아와 쓰러진다. 아내와 딸의 이름 대신 당신에게 \"……고맙다\"고만 말하고 조용히 숨을 거둔다(죽음 묘사는 하지 않는다).",
+    volgRise: "볼그가 왕관을 쓰려는 순간 일행이 막아선다. 볼그가 왼손 장갑을 벗는다. 재의 인장에서 재가 번져 몸을 덮어 간다. 장면 끝에서 마지막 싸움이 시작된다.",
+    knightThrone: "북탑에 가지 않았기 때문에 재의 기사(재에 홀린 근위대장 하르트)가 볼그 앞을 막아선다. 장면 끝에서 싸움이 시작된다.",
+    towerKnight: "북탑 지하, 왕이 갇힌 봉인석 방 앞을 재의 기사(재에 홀린 근위대장 하르트)가 지키고 있다. 장면 끝에서 싸움이 시작된다.",
+    towerKey: "열쇠로 뒷문을 열고 들어가, 기사가 알아채기 전에 먼저 벨 수 있다.",
+    towerWin: "재의 기사를 쓰러뜨리고 지하 감옥의 왕을 구해 냈다. 왕이 리안의 손을 잡자 따뜻한 빛이 일행의 상처를 낫게 한다.",
+    abyss: "봉인석 방. 왕이 살아 있어 봉인은 다 풀리지 않았다. 재의 왕 아즈렘이 봉인의 틈으로 몸의 절반만 드러낸 채 사슬을 끊으려 몸부림친다. 지금이라면 쓰러뜨리고 다시 봉인할 수 있다. 장면 끝에서 도망칠 곳 없는 싸움이 시작된다.",
+    abyssFull: "봉인석 방. 정오에 왕이 숨을 거두어 봉인은 완전히 풀렸다. 재의 왕 아즈렘이 300년 만에 온전한 모습을 드러낸다. 이제 봉인할 수 없다. 쓰러뜨리는 수밖에 없다. 장면 끝에서 도망칠 곳 없는 싸움이 시작된다.",
+    abyssBreath: "일행은 봉인석 앞에서 숨을 고르며 마지막 싸움에 대비한다.",
+    sealBroken: "쓰러진 볼그의 몸에서 재가 벗겨져 바닥 아래로 빨려 들어간다. 해가 완전히 가려진 정오, 북탑 지하에서 봉인석에서 뻗어 나온 재가 사슬에 묶인 왕의 목숨을 빼앗는다. 봉인이 소리를 내며 풀리고, 탑 지하에서 재가 솟구친다. 징후를 모아 온 당신만이 재의 왕이 완전히 깨어났다는 것을 안다.",
+    abyssHeal: (who: string) => `${who}의 빛이 일행을 감싸고, 체력과 정신력이 돌아온다.`,
     merchantHint: "이 장면 끝 무렵에 떠돌이 상인 로코가 근처까지 와 있다는 기척을 은근히 넣는다(멀리서 들리는 짐수레 삐걱임, 귀에 익은 방울 소리, 길가의 새 바퀴 자국, 소문 등). 로코 본인은 아직 등장시키지 않는다.",
     miraHalf: "미라 「북탑에, 꼭 구하고 싶은 분이 계세요」 — 그 이상은 말하지 않고 입술을 다물었다.",
     miraHalfRule: "미라는 왕이 살아 있다는 것을 아직 리안에게 밝히지 않았다. 이 장면에서도 밝히지 않는다(「구하고 싶은 분이 있다」까지만).",
@@ -144,14 +265,14 @@ const TXT = {
 const FINALE_ROUTE: Record<Lang, Record<string, string>> = {
   ja: {
     baren: "救われた娘の礼に、バレンが城門の小扉を開けて迎え入れる。戦闘はない。",
-    drain: "地下水路を通って、ひそかに城壁の内側へ忍び込む。戦闘はない。",
+    drain: "地下水路を通って、ひそかに城壁の内側へ忍び込む。",
     pass: "通行証を見せて検問を通る。精神力が保たれていたので怪しまれずに通れた。戦闘はない。",
     pass_fail: "通行証を見せたが、疲れ切った様子を怪しまれ、城門の衛兵に囲まれる。この場面のあと戦闘になる。",
     force: "入る手立てがなく、城門を正面から突破するしかない。この場面のあと城門の衛兵との戦闘になる。",
   },
   ko: {
     baren: "구출된 딸의 보답으로 바렌이 성문 쪽문을 열어 맞아들인다. 전투는 없다.",
-    drain: "지하 수로를 지나 몰래 성벽 안으로 숨어든다. 전투는 없다.",
+    drain: "지하 수로를 지나 몰래 성벽 안으로 숨어든다.",
     pass: "통행증을 보여 검문을 통과한다. 정신력이 유지되어 의심받지 않았다. 전투는 없다.",
     pass_fail: "통행증을 보였지만 지친 기색을 의심받아 성문 경비병에게 둘러싸인다. 이 장면 뒤 전투가 된다.",
     force: "들어갈 방법이 없어 성문을 정면으로 돌파할 수밖에 없다. 이 장면 뒤 성문 경비병과 전투가 된다.",
@@ -208,17 +329,21 @@ export function createInitialState(characterId: PlayableId, lang: Lang, seed: nu
       characterId === "mira"
         ? [
             lang === "ja" ? "王は生きていて、北の塔の地下に幽閉されている。" : "왕은 살아 있고, 북탑 지하에 갇혀 있다.",
-            lang === "ja" ? "リアンは王の隠し子である（王本人から聞いた）。" : "리안은 왕의 숨겨진 아들이다(왕에게서 직접 들었다).",
+            lang === "ja" ? "左の手のひらに印のある騎士が王の隠し子である（王本人から聞いた）。" : "왼 손바닥에 표식이 있는 기사가 왕의 숨겨진 아들이다(왕에게서 직접 들었다).",
           ]
         : [],
     progress: 0,
     finale: { route: null, tower: null },
+    companion: newCompanion(characterId),
     endReason: null,
     ending: null,
     ended: false,
   };
   return s;
 }
+
+/** 中ボスに勝ったあとの回復 */
+export const MIDBOSS_HEAL = 15;
 
 function seg(kind: Segment["kind"], id: string, map: string | null, total: number): Segment {
   return { kind, id, map, step: 0, total, combat: null, outcome: null, betrayIntent: false, queuedEvent: null, applied: false };
@@ -260,7 +385,7 @@ export async function act(prev: GameState, action: Action, ai: AiPort): Promise<
     case "continue": {
       const combatDone = s.phase === "combat" && !!s.combat?.result;
       if (!(s.phase === "story" && s.choices.length === 0) && !combatDone) fail();
-      if (combatDone) afterCombat(s);
+      if (combatDone) afterCombat(s, changes);
       scene = await onContinue(s, ai, changes);
       break;
     }
@@ -274,6 +399,13 @@ export async function act(prev: GameState, action: Action, ai: AiPort): Promise<
       const r = buy(s, action.itemId);
       if (r !== "ok") throw new ActionError(r);
       changes.push({ label: CHANGE_TEXT[s.lang].got(item(action.itemId).name[s.lang]), reason: "", tone: "up" });
+      break;
+    }
+    case "sell": {
+      if (s.phase !== "shop") fail();
+      const g = sell(s, action.itemId);
+      if (g === null) fail();
+      changes.push({ label: `${STAT_NAMES[s.lang].gold} +${g}`, reason: item(action.itemId).name[s.lang], tone: "up" });
       break;
     }
     case "leave_shop": {
@@ -290,6 +422,11 @@ export async function act(prev: GameState, action: Action, ai: AiPort): Promise<
     }
     case "equip": {
       if (s.phase === "combat" || !equip(s, action.itemId)) fail();
+      break;
+    }
+    case "give": {
+      if (s.phase === "combat" || !giveToAlly(s, action.itemId)) fail();
+      changes.push({ label: CHANGE_TEXT[s.lang].got(item(action.itemId).name[s.lang]), reason: allyName(s), tone: "info" });
       break;
     }
     case "use": {
@@ -316,6 +453,12 @@ function statDiff(s: GameState, before: { hp: number; mind: number }): string {
   return p.join(" / ");
 }
 
+/** 相棒の信頼が動いたことを画面に出す */
+function trustNote(s: GameState, d: number, reason: string, changes: ChangeView[]) {
+  if (!d || !s.companion) return;
+  changes.push({ label: TXT[s.lang].trust(character(s.companion.id).name[s.lang], d), reason, tone: d > 0 ? "up" : "down" });
+}
+
 async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView[]): Promise<string> {
   s.keyChoices = [...s.keyChoices, { turn: s.turn, text: c.text }].slice(-12);
   s.choices = [];
@@ -323,6 +466,10 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
     const d = (c.moral === "good" ? 1 : -1) * (c.moralSize === "big" ? 10 : 5);
     changeAlignment(s, d, TXT[s.lang].moralReason(c.text), changes);
   }
+  // 事件の中で悪い手段を選んだら、その事件の人物は脅されたと覚えている
+  if (c.moral === "evil" && s.seg.kind === "event") s.seg.threat = true;
+  // 大きな悪行は相棒の信頼を損なう
+  if (c.moral === "evil" && c.moralSize === "big") trustNote(s, addTrust(s, TRUST_EVIL), c.text, changes);
   if (c.fixed) {
     switch (c.fixed) {
       case "to_tower":
@@ -333,21 +480,68 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
         s.seg = throneSeg(s);
         return storyStep(s, c.text, ai, changes);
       case "seal_down":
-      case "seal_face":
-        if (c.fixed === "seal_down") s.flags.seal_restored = true;
+        s.seg = seg("throne", "azrem", "north_tower", 1);
         return storyStep(s, c.text, ai, changes);
+      case "seal_face":
+        // 玉座の間に残る: アズレムのことは知らないまま結末へ
+        s.endReason = "boss_win";
+        s.pending = "ending";
+        return "";
+      case "camp_talk":
+      case "camp_watch": {
+        // 野営 (AI は呼ばない): 話せば信頼と精神力、見張れば体力
+        const T = TXT[s.lang];
+        const N = STAT_NAMES[s.lang];
+        s.seg.camped = true;
+        if (c.fixed === "camp_talk") {
+          trustNote(s, addTrust(s, TRUST_TALK), T.campTalk, changes);
+          const before = s.mind;
+          s.mind = Math.min(100, s.mind + CAMP_TALK_MIND);
+          if (s.mind > before) changes.push({ label: `${N.mind} +${s.mind - before}`, reason: T.campTalk, tone: "up" });
+        } else {
+          const before = s.hp;
+          s.hp = Math.min(derived(s).maxHp, s.hp + CAMP_WATCH_HP);
+          if (s.hp > before) changes.push({ label: `${N.hp} +${s.hp - before}`, reason: T.campWatch, tone: "up" });
+        }
+        return advance(s, ai, changes);
+      }
       case "a0":
       case "a1":
-      case "a2":
-        return onApproach(s, Number(c.fixed[1]), c.text, ai, changes);
+      case "a2": {
+        const i = Number(c.fixed[1]);
+        trustNote(s, trustAfterFixed(s, "a", i), c.text, changes);
+        // ミラはお尋ね者なので、検問所で正面から動くと見破られることがある
+        if (s.characterId === "mira" && i === 0 && (s.seg.id === "bv_escort" || s.seg.id === "bv_pass")) s.seg.wanted = true;
+        return onApproach(s, i, c.text, ai, changes);
+      }
       case "b0":
       case "b1":
-      case "b2": {
+      case "b2":
+      case "b3": {
         const ev = eventDef(s.seg.id);
-        const opt = V2[ev.id]?.b[Number(c.fixed[1])];
-        if (!opt) throw new ActionError("bad_action");
-        s.seg.bPick = Number(c.fixed[1]);
+        const i = Number(c.fixed[1]);
+        const opt = bChoice(ev.id, i);
+        if (!opt || (opt.hidden && !bChoices(s, ev.id)[i]?.hidden)) throw new ActionError("bad_action");
+        s.seg.bPick = i;
+        // 決断の代価はすぐ払う (楽な正解はない)
+        if (opt.cost) {
+          const { consume, ...eff } = opt.cost;
+          if (consume) {
+            const k = s.bag.indexOf(consume);
+            if (k >= 0) {
+              s.bag.splice(k, 1);
+              changes.push({ label: CHANGE_TEXT[s.lang].used(item(consume).name[s.lang]), reason: c.text, tone: "info" });
+            }
+          }
+          if (Object.keys(eff).length) applyEffects(s, ev, eff, c.text, changes, false);
+        }
+        trustNote(s, trustAfterFixed(s, "b", s.seg.bPick), c.text, changes);
         if (opt.outcome) s.seg.outcome = opt.outcome;
+        // 相棒のミラの告解: 信頼が厚ければすべてを、薄ければ半分だけ話す
+        if (ev.id === "mo_confession" && allyActive(s) && s.companion!.id === "mira") {
+          if (s.companion!.trust >= TRUST_HIGH) s.seg.outcome = "cooperate";
+          else if (s.companion!.trust < TRUST_LOW) s.seg.outcome = "half";
+        }
         if (opt.omen) gainOmen(s, opt.omen, changes);
         if (opt.betray) {
           const rng = { seed: s.rng };
@@ -356,7 +550,9 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
           s.rng = rng.seed;
         }
         if (ev.id === "bv_fever" && opt.outcome === "success") feverCost(s, changes);
-        if (opt.fight && ev.combat && s.seg.combat?.status === "none") {
+        // 逃がした密偵の手紙でザイドはもう揺れている: 断っても護衛の魔術師は出てこない
+        const noFight = ev.id === "rm_zaid" && !!s.flags.spy_freed;
+        if (opt.fight && !noFight && ev.combat && s.seg.combat?.status === "none") {
           s.seg.combat.status = "pending";
           beginCombat(s, ev.combat.enemy, eventCombatOpts(s));
           return "";
@@ -366,9 +562,10 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
     }
   }
   if (s.seg.kind === "opening" && s.seg.step === 1) {
-    // どの選択の後も追っ手が襲ってくる (チュートリアル戦闘)
-    s.seg.combat = { enemy: "pursuer", status: "pending" };
-    beginCombat(s, "pursuer", { fixedHp: 15 });
+    // どの選択の後も追っ手が襲ってくる (チュートリアル戦闘。ミラは北の塔の看守)
+    const foe = s.characterId === "mira" ? "tower_guard" : "pursuer";
+    s.seg.combat = { enemy: foe, status: "pending" };
+    beginCombat(s, foe, { fixedHp: 15 });
     return "";
   }
   if (c.startsCombat && s.seg.combat && s.seg.combat.status === "none") {
@@ -408,22 +605,72 @@ function beginCombat(s: GameState, enemyId: string, opts?: CombatOpts) {
   s.pending = null;
 }
 
-function finaleCombatOpts(s: GameState, enemyId: string): CombatOpts {
+export function finaleCombatOpts(s: GameState, enemyId: string): CombatOpts {
   const f = s.flags;
-  if (enemyId === "gate_guard") return { hpMult: f.gren_betrayed ? 1.2 : 1 };
-  if (enemyId === "tower_guard") return { hpMult: f.tower_layout ? 0.7 : 1 };
-  if (enemyId === "ash_knight")
+  if (enemyId === "gate_guard") {
+    // 城門の再会: 恩なら衛兵が減る・先制、恨みなら衛兵が増える。事件の後を引くフラグも足す
+    const after = gateAftermath(f);
+    const r = reunionAt(s, "gate");
+    const base: CombatOpts = (() => {
+      if (!r) return {};
+      const help = r.kind === "helped";
+      if (r.id === "gren") return help ? { foeSkip: 1 } : { hpAdd: 15 };
+      if (r.id === "lize") return help ? {} : { hpAdd: 15 };
+      if (r.id === "elna") return help ? { hpAdd: -20 } : { hpAdd: 10 };
+      return help ? { hpAdd: -20 } : {};
+    })();
+    return after ? { ...base, hpAdd: (base.hpAdd ?? 0) + after } : base;
+  }
+  if (enemyId === "shade_hound") {
+    // 解き放った狼の遠吠え、坑道に残した印があれば先手を取れる
+    const first = f.wolf_freed || f.drain_marks || f.bram_bell; // 砦の鐘を鳴らしていれば、猟犬が一瞬すくむ
+    return reunionAt(s, "drain")?.kind === "wronged" ? { foeFirst: !first } : first ? { foeSkip: 1 } : {};
+  }
+  if (enemyId === "ash_knight") {
+    // 鎖の馬車から解き放った騎士たち・マグダの騎士たちが加勢する (それぞれ体力 ×0.9、両方で ×0.8)
+    const help = f.knights_freed && f.magda_join ? 0.8 : f.knights_freed || f.magda_join ? 0.9 : 1;
+    if (s.seg.kind !== "tower") return help < 1 ? { hpMult: help } : {};
+    // 鍵があれば裏口から先制、騎士は手負い (体力 60/80)。塔の構造を知っていれば先制だけ
+    const o: CombatOpts = f.tower_key || f.baren_ally ? { foeSkip: 1, hpMult: KNIGHT_KEY_HP / enemyDef(enemyId).hp } : f.tower_layout || f.guard_family || f.tower_pass ? { foeSkip: 1 } : {};
+    if (help < 1) o.hpMult = (o.hpMult ?? 1) * help;
+    // 看守の一家が無事なら看守が扉を開ける (先制)。監督の名・塔に残した塩と鐘は防御 -1 ずつ
+    if (f.guard_family) o.foeSkip = 1;
+    const dm = (f.overseer_name ? -1 : 0) + (f.tower_salt ? -1 : 0);
+    if (dm) o.defMod = dm;
+    const r = reunionAt(s, "tower");
+    if (r?.id === "oscar") return r.kind === "helped" ? { ...o, hpAdd: -10 } : { ...o, foeSkip: 0, foeFirst: true };
+    if (r?.id === "anselm") return { ...o, foeSkip: 1 };
+    return o;
+  }
+  if (enemyId === "azrem" || enemyId === "azrem_bound") return f.crystal_delivered ? { hpAdd: CRYSTAL_HP } : {};
+  if (enemyId === "volg_demon")
     return {
-      hpMult: (f.rebels_join ? 0.75 : 1) * (f.knights_join ? 0.85 : 1),
-      defMod: (s.omens ?? 0) >= OMENS_WEAKNESS ? -2 : 0, // 兆しを集めて弱点を知っている
-      foeSkip: f.volg_note ? 1 : 0, // 娘の紙片を見たヴォルグが一瞬ためらう
+      // 義賊・騎士の加勢 (裏切り者が残っていれば半分)、オーウェンを救えば騎士がさらに強い
+      hpMult:
+        (f.rebels_join ? (f.rebels_half && !f.rou_false_date ? 0.925 : 0.85) : 1) *
+        // 鎖の馬車から解いた騎士とマグダの騎士がそろえば、騎士たちの誓いと同じ
+        (f.knights_join || (f.knights_freed && f.magda_join) ? 0.9 : f.knights_half || f.knights_freed || f.magda_join ? 0.95 : 1) *
+        (f.owen_located ? 0.95 : 1) *
+        // 契約を分けた黒手の幹部が倒れるたびに、ヴォルグの力が削れる
+        (1 - VOLG_PER_BLACKHAND * MIDBOSSES.filter((m) => f[`down_${m.enemy.id}`]).length),
+      hpAdd: f.crystal_delivered ? CRYSTAL_HP : 0, // 黒魔石が届いている
+      // 兆しを集めて弱点を知っている (-2)、玉座の間の再会で助けがある (-1)
+      defMod: ((s.omens ?? 0) >= OMENS_WEAKNESS ? -2 : 0) + (reunionAt(s, "throne")?.kind === "helped" && ["elsa", "rou"].includes(reunionAt(s, "throne")!.id) ? -1 : 0),
+      foeSkip: f.volg_note || f.volg_letter ? 1 : 0, // 娘の紙片・墓に置いた手紙を突きつけられたヴォルグが一瞬ためらう
       bell: !!f.silver_bell,
     };
   return {};
 }
 
+/** 隠しボス (封印が解けたアズレム) に挑めるか */
+export function azremEligible(s: GameState): boolean {
+  const f = s.flags;
+  // 熊の巣穴の裂け目を下りていれば、兆しが1つ少なくてよい
+  return (s.omens ?? 0) >= OMENS_SEAL - (f.bear_descent ? 1 : 0) && !!f.seal_lore && s.alignment > -60 && !f.black_pact;
+}
+
 /** 戦闘が終わった後 (「次へ」を押したとき) の処理 */
-function afterCombat(s: GameState) {
+function afterCombat(s: GameState, changes: ChangeView[]) {
   const c = s.combat!;
   const result = c.result!;
   s.lastCombat = { enemy: c.enemy, result, rounds: c.round, revived: s.revived };
@@ -432,7 +679,22 @@ function afterCombat(s: GameState) {
   s.choices = [];
   const sc = s.seg.combat;
   if (sc) sc.status = result === "win" ? "won" : result === "flee" ? "fled" : "lost";
+  // 倒れた相棒は、戦いのあと体力 10 で目を覚ます
+  if (c.allyDown && s.companion) {
+    s.companion.hp = Math.max(s.companion.hp, ALLY_WAKE_HP);
+    changes.push({ label: TXT[s.lang].allyWake(allyName(s)), reason: "", tone: "info" });
+  }
 
+  // 隠しボスは負けても倒れても結末は変わらない (アズレムは北へ逃げ、灰の冬が始まる)
+  if (c.enemy === "azrem" || c.enemy === "azrem_bound") {
+    // 王が生きていれば封印し直す、王が息絶えていれば完全に目覚めた灰の王を滅ぼす
+    if (result === "win") Object.assign(s.flags, c.enemy === "azrem_bound" ? { azrem_win: true, seal_restored: true } : { azrem_slain: true });
+    else s.flags.azrem_fled = true;
+    s.hp = Math.max(1, s.hp);
+    s.endReason = "boss_win";
+    s.pending = "ending";
+    return;
+  }
   if (result === "lose" && !c.duel) {
     s.endReason = "down";
     s.pending = "ending";
@@ -449,15 +711,37 @@ function afterCombat(s: GameState) {
       }
       return;
     case "tower":
-      if (result === "win") s.flags.king_rescued = true;
+      if (result === "win") {
+        s.flags.king_rescued = true;
+        s.flags.knight_down = true;
+        const before = s.hp;
+        s.hp = Math.min(derived(s).maxHp, s.hp + TOWER_HEAL);
+        changes.push({ label: CHANGE_TEXT[s.lang].flag(FLAG_NAMES.king_rescued[s.lang]), reason: "", tone: "up" });
+        if (s.hp > before) changes.push({ label: `${STAT_NAMES[s.lang].hp} +${s.hp - before}`, reason: FLAG_NAMES.king_rescued[s.lang], tone: "up" });
+      }
       s.finale.tower = "fight";
       s.seg = throneSeg(s);
       s.pending = "story";
       return;
     case "throne":
-      if (result === "win") s.flags.boss_win = true;
-      s.endReason = result === "win" ? "boss_win" : "boss_flee";
-      s.pending = "ending";
+      if (result !== "win") {
+        s.endReason = "boss_flee";
+        s.pending = "ending";
+        return;
+      }
+      if (c.enemy === "ash_knight") {
+        s.flags.knight_down = true;
+        s.seg = throneSeg(s);
+      } else {
+        s.flags.boss_win = true;
+        if (!azremEligible(s)) {
+          s.endReason = "boss_win";
+          s.pending = "ending";
+          return;
+        }
+        s.seg = seg("throne", "seal", "throne_hall", 1);
+      }
+      s.pending = "story";
       return;
   }
   s.pending = "story";
@@ -496,24 +780,40 @@ function condOk(s: GameState, c: Cond | undefined): boolean {
 }
 
 export function drawEvent(s: GameState, mapId: string, rng: Rng): EventDef {
-  const cands = EVENTS.filter((e) => e.map === mapId && !s.seenEvents.includes(e.id) && condOk(s, e.requires));
+  // 相棒のミラが去ったあとは、ミラの告解は起きない
+  const noMira = s.characterId === "rian" && !!s.companion?.left;
+  // 盗賊に依頼主を吐かせていれば、5段階 (王都の近く) では待ち伏せがない
+  const noAmbush = mapDef(mapId).tier === 5 && !!s.flags.thieves_named;
+  // 国境の砦で偽の手配書を流していれば、次の段階では待ち伏せが半分
+  const decoy = mapDef(mapId).tier === 2 && !!s.flags.false_poster;
+  const all = EVENTS.filter((e) => e.map === mapId && !s.seenEvents.includes(e.id) && condOk(s, e.requires) && !(noMira && e.id === "mo_confession"));
+  const cands = noAmbush && all.some((e) => e.kind !== "ambush") ? all.filter((e) => e.kind !== "ambush") : all;
+  // 黒手に居場所が漏れていると、次のマップで襲われやすい (一度だけ)
+  const alert = !!s.flags.blackhand_alert;
+  if (alert) s.flags.blackhand_alert = false;
   const picked = weighted(
     rng,
     cands.map((e) => ({
       item: e,
-      weight: e.weight * (e.weightMods ?? []).reduce((m, w) => (condOk(s, w.if) ? m * w.mult : m), 1),
+      weight: e.weight * (e.weightMods ?? []).reduce((m, w) => (condOk(s, w.if) ? m * w.mult : m), 1) * (alert && e.kind === "ambush" ? 2 : 1) * (decoy && e.kind === "ambush" ? 0.5 : 1),
     })),
   );
   return picked ?? QUIET_DAY;
 }
 
-/** 行き先はプレイヤーが選ばない。今の段階の2つのマップから運命 (乱数) で決まる */
+/** 行き先はプレイヤーが選ばない。今の段階の3つのマップから運命 (乱数) で決まる */
 export function pickMap(s: GameState, rng: { seed: number }): string {
   const cands = MAPS.filter((m) => m.tier === s.tier && !s.visited.includes(m.id));
   return pick(rng, cands).id;
 }
 
 async function travel(s: GameState, ai: AiPort, changes: ChangeView[]): Promise<string> {
+  // マップを移るあいだに、前に会った人物へ噂が届く
+  const last = s.history.at(-1);
+  if (last) {
+    const ev = eventDef(last.event);
+    spreadRumors(s, last.map, ev.title[s.lang], (last.outcome ? ev.outcomes[last.outcome]?.label : undefined)?.[s.lang] ?? null);
+  }
   const rng = { seed: s.rng };
   const mapId = pickMap(s, rng);
   s.rng = rng.seed;
@@ -531,6 +831,12 @@ async function arrive(s: GameState, mapId: string, ai: AiPort, changes: ChangeVi
   const before = s.mind;
   s.mind = Math.min(100, s.mind + 15);
   if (s.mind > before) changes.push({ label: `${STAT_NAMES[s.lang].mind} +${s.mind - before}`, reason: TXT[s.lang].mindRest, tone: "up" });
+  allyRest(s, ALLY_REST.hp, ALLY_REST.mind);
+  // 森で煙を読んでいれば、4段階で「地中の道」にすぐ気づく (水路の地図)
+  if (mapDef(mapId).tier === 4 && s.flags.smoke_read && !s.flags.drain_route) {
+    s.flags.drain_route = true;
+    changes.push({ label: CHANGE_TEXT[s.lang].flag(FLAG_NAMES.drain_route?.[s.lang] ?? "drain_route"), reason: mapDef(mapId).name[s.lang], tone: "info" });
+  }
   changes.push({ label: s.day !== prevDay ? CHANGE_TEXT[s.lang].newDay(s.day) : mapDef(mapId).name[s.lang], reason: s.day !== prevDay ? mapDef(mapId).name[s.lang] : "", tone: "info" });
 
   const ev = drawEvent(s, mapId, rng);
@@ -548,6 +854,14 @@ async function arrive(s: GameState, mapId: string, ai: AiPort, changes: ChangeVi
   return storyStep(s, null, ai, changes);
 }
 
+/** 相棒も休む (画面には相棒の体力として出る) */
+function allyRest(s: GameState, hp: number, mind: number) {
+  if (!allyActive(s)) return;
+  const c = s.companion!;
+  c.hp = Math.min(allyStats(s).maxHp, c.hp + hp);
+  c.mind = Math.min(100, c.mind + mind);
+}
+
 function makeEventSeg(s: GameState, ev: EventDef, mapId: string): Segment {
   const rng = { seed: s.rng };
   const sg = seg("event", ev.id, mapId, V2[ev.id] ? 5 : 2);
@@ -556,6 +870,7 @@ function makeEventSeg(s: GameState, ev: EventDef, mapId: string): Segment {
     if (!s.npcs[id]) s.npcs[id] = { affinity: initialAffinity(s, id), met: true, relation: null };
   }
   if (ev.npc) sg.betrayIntent = chance(rng, betrayChance(s, ev.npc) * 100);
+  if (V2[ev.id]) sg.cameo = rollCameo(ev.id, rng);
   s.rng = rng.seed;
   return sg;
 }
@@ -585,7 +900,18 @@ async function advance(s: GameState, ai: AiPort, changes: ChangeView[]): Promise
     }
     if (s.shop) s.phase = "shop";
     else out = await storyStep(s, null, ai, changes);
-  } else if (k === "event") {
+  } else if (k === "event" && beforeMeeting(s)) {
+    // 1段階のマップの終わり: 相棒との出会い (区間を1つ足す。商人はその後)
+    s.seg = seg("meeting", "meeting", s.seg.map, 2);
+    s.rng = rng.seed;
+    return storyStep(s, null, ai, changes);
+  } else if ((k === "event" || k === "meeting") && s.tier <= LAST_STAGE) {
+    // 段階の終わり: 3人の候補から1人の中ボスが立ちはだかる (商人はその後)
+    const boss = pick(rng, MIDBOSSES.filter((m) => m.tier === s.tier));
+    s.seg = seg("midboss", boss.enemy.id, s.seg.map, 2);
+    s.rng = rng.seed;
+    return storyStep(s, null, ai, changes);
+  } else if (k === "midboss") {
     if (s.tier < LAST_STAGE) {
       // ロッコが来るかは結末の場面で決めてある (その場面で匂わせるため)
       const shop = s.merchantNext ?? rollMerchant(s, rng);
@@ -646,11 +972,18 @@ function feverCost(s: GameState, changes: ChangeView[]) {
 
 function decideOutcome(s: GameState, ev: EventDef): OutcomeId {
   const sc = s.seg.combat?.status;
-  const chosen = s.seg.bPick !== undefined ? V2[ev.id]?.b[s.seg.bPick]?.outcome : undefined;
+  const chosen = s.seg.bPick !== undefined ? bChoice(ev.id, s.seg.bPick)?.outcome : undefined;
   if (chosen) {
     // 戦って負けた・逃げた依頼は失敗。協力を選んでも、裏切るつもりの人物は裏切る
     if (ev.kind === "request" && (sc === "fled" || sc === "lost")) return "fail";
     if (chosen === "cooperate" && ev.npc && s.seg.betrayIntent && (s.npcs[ev.npc]?.affinity ?? 0) < 30) return "betray";
+    if (chosen === "success" && s.seg.wanted && ev.outcomes.fail) {
+      // お尋ね者のミラが検問所で正面から動いた: 成功判定 -10%
+      const rng = { seed: s.rng };
+      const caught = chance(rng, WANTED_RISK);
+      s.rng = rng.seed;
+      if (caught) return "fail";
+    }
     return chosen;
   }
   switch (ev.kind) {
@@ -756,13 +1089,22 @@ function concludeEvent(s: GameState, ev: EventDef, outcome: OutcomeId, changes: 
     s.npcs[ev.npc].relation = outcome === "betray" ? "betrayed" : outcome;
   }
   // 選択 B の上乗せ・置き換えは、失敗・逃走・裏切りのときは使わない
-  const opt = s.seg.bPick !== undefined ? V2[ev.id]?.b[s.seg.bPick] : undefined;
+  const opt = s.seg.bPick !== undefined ? bChoice(ev.id, s.seg.bPick) : undefined;
   const good = !["fail", "flee", "betray"].includes(outcome);
   applyEffects(s, ev, good && opt?.replace ? opt.replace : o.effects, o.label[s.lang], changes, ev.kind !== "alignment");
   if (good && opt?.extra) applyEffects(s, ev, opt.extra, o.label[s.lang], changes, true);
   if (o.onWin && s.seg.combat?.status === "won") applyEffects(s, ev, o.onWin, o.label[s.lang], changes, true);
   // マップの事件を終えるたびに兆しが1つ
   if (V2[ev.id]) gainOmen(s, 1, changes);
+  recordBonds(s, ev, outcome, !!s.seg.threat, s.seg.combat?.status === "won");
+  // 記憶カード: この事件の人物 (正史の人物・事件の人物) と相棒が、結果を覚える
+  if (ev.kind !== "alignment") {
+    const ja = s.lang === "ja";
+    const t = ev.title[s.lang];
+    const lbl = o.label[s.lang] + (s.seg.threat ? (ja ? "（脅されて従った）" : "(협박을 받아 따랐다)") : "");
+    for (const id of [...ev.npcs, ...castOf(ev.id).map((c) => c.id)]) remember(s, id, ja ? `${heroName(s)}と「${t}」: ${lbl}` : `${heroName(s)}와 「${t}」: ${lbl}`);
+    if (allyActive(s)) remember(s, s.companion!.id, ja ? `いっしょに「${t}」: ${lbl}` : `함께 「${t}」: ${lbl}`);
+  }
   if (ev.kind !== "alignment") s.history.push({ day: s.day, map: s.seg.map ?? "", event: ev.id, outcome });
 }
 
@@ -782,7 +1124,8 @@ async function onApproach(s: GameState, i: number, text: string, ai: AiPort, cha
   if (sg.approach === "probe") gainOmen(s, 1, changes);
   if (sg.approach === "wile") {
     if (v?.wile) applyEffects(s, ev, v.wile, text, changes, true);
-    if (ev.npc && s.npcs[ev.npc]) s.npcs[ev.npc].affinity = clamp(s.npcs[ev.npc].affinity + 10, -100, 100);
+    // 策で動くと、その人物が割を食う (深掘り v3: 好感度 -5)
+    if (ev.npc && s.npcs[ev.npc]) s.npcs[ev.npc].affinity = clamp(s.npcs[ev.npc].affinity + WILE_AFFINITY, -100, 100);
     if (sg.betrayIntent) {
       const rng = { seed: s.rng };
       if (chance(rng, 20)) sg.betrayIntent = false;
@@ -799,13 +1142,20 @@ async function onApproach(s: GameState, i: number, text: string, ai: AiPort, cha
 }
 
 /** 事件の戦闘: 策で回り込んだなら先制 (敵は1ラウンド動かない) */
+export const WILE_FIRST_STRIKE_UNTIL = 2;
+/** 策で動いたとき、その事件の人物の好感度 */
+export const WILE_AFFINITY = -5;
+/** お尋ね者のミラが検問所で正面から動いたとき、見破られる確率 (%) */
+export const WANTED_RISK = 10;
 function eventCombatOpts(s: GameState): CombatOpts {
-  return s.seg.approach === "wile" ? { foeSkip: 1 } : {};
+  // 策で回り込んだ先制は序盤 (1〜2段階) だけ。後半の敵は油断しない
+  return s.seg.approach === "wile" && s.tier <= WILE_FIRST_STRIKE_UNTIL ? { foeSkip: 1 } : {};
 }
 
 /** 玉座の間: 兆しが十分なら、封印石へ降りる選択が先に出る */
 function throneSeg(s: GameState): Segment {
-  return seg("throne", "throne", "throne_hall", (s.omens ?? 0) >= OMENS_SEAL ? 2 : 1);
+  // 灰の騎士が残っていれば、ヴォルグの前に立ちはだかる
+  return seg("throne", s.flags.knight_down ? "volg" : "knight", "throne_hall", 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -823,6 +1173,8 @@ function npcBrief(s: GameState, ids: string[], betrayer: string | null) {
       personality: c.personality[s.lang],
       affinity: s.npcs[id]?.affinity ?? 0,
       betrayHint: id === betrayer,
+      memory: memoryBrief(s, id),
+      examples: speechExamples(id, s.lang),
     };
   });
 }
@@ -830,7 +1182,9 @@ function npcBrief(s: GameState, ids: string[], betrayer: string | null) {
 /** 修道院の告解: ミラがなぜ塔の造りを知りたいのかを見せる */
 function confessionBeats(s: GameState, b: SceneBrief) {
   const T = TXT[s.lang];
-  const secret = s.characterId === "rian" && !s.flags.mira_tells_truth;
+  // 相棒のミラは、信頼が厚ければここですべてを話す
+  const trusted = allyActive(s) && s.companion!.id === "mira" && s.companion!.trust >= TRUST_HIGH;
+  const secret = s.characterId === "rian" && !s.flags.mira_tells_truth && !trusted;
   if (secret) {
     b.beats.push(T.miraHalf);
     b.extra.push(T.miraHalfRule);
@@ -874,6 +1228,35 @@ function placeName(s: GameState, id: string | null): string {
   return CAPITAL_PLACES.find((p) => p.id === id)?.name[s.lang] ?? id;
 }
 
+/** 名前を含む文を外す (合流前の視点の描写) */
+function dropName(text: string, name: string): string {
+  const parts = text.split(/(?<=[。．.!?！？])\s*/);
+  const kept = parts.filter((x) => !x.includes(name));
+  return kept.length ? kept.join(s_sep(text)) : text;
+}
+const s_sep = (t: string) => (/[가-힣]/.test(t) ? " " : "");
+
+/** 段階の終わり (中ボスのあと) の場面は野営の夜。信頼が尽きていれば相棒が去る、そうでなければ野営の選択肢を出す */
+function campBrief(s: GameState, b: SceneBrief, changes: ChangeView[]) {
+  if (!allyActive(s) || s.seg.camped) return;
+  const c = s.companion!;
+  if (c.trust <= 0) {
+    b.extra.push(leaveExtra(s));
+    changes.push({ label: TXT[s.lang].allyLeft(allyName(s)), reason: "", tone: "down" });
+    c.left = true;
+    s.seg.camped = true;
+    return;
+  }
+  b.extra.push(campExtra(s));
+  const confess = campConfession(s);
+  if (confess) {
+    b.beats.push(confess);
+    changes.push({ label: CHANGE_TEXT[s.lang].flag(FLAG_NAMES.mira_tells_truth[s.lang]), reason: allyName(s), tone: "up" });
+  }
+  b.fixedChoices = CAMP_CHOICES(s.lang);
+  b.fixedIds = ["camp_talk", "camp_watch"];
+}
+
 /** この場面でコードが決めること (結果・戦闘・固定の選択肢) をまとめる。結果の効果もここで反映する */
 export function buildBrief(s: GameState, choiceText: string | null, changes: ChangeView[]): SceneBrief {
   const T = TXT[s.lang];
@@ -883,15 +1266,86 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
 
   switch (sg.kind) {
     case "opening": {
-      b = blankBrief(s, T.opening, OPENING, PREMISE, placeName(s, "castle_gate"));
-      b.npcs = npcBrief(s, [companionOf(s.characterId)], null);
+      // 二人は別々に始まる: リアンは閉ざされた城門の外、ミラは北の塔の地下
+      const mira = s.characterId === "mira";
+      b = blankBrief(s, mira ? T.openingMira : T.opening, OPENING[s.characterId], PREMISE, placeName(s, mira ? "north_tower" : "castle_gate"));
+      if (s.companion) b.extra.push(aloneExtra(s));
       if (sg.step === 1) {
-        b.enemy = enemyName("pursuer");
-        b.extra.push(s.lang === "ja" ? "どの選択肢を選んでも、この後すぐ宰相の追っ手が襲ってくる（チュートリアルの戦闘）。追っ手の気配を場面に入れること。" : "어느 선택지를 골라도 이 뒤 곧바로 재상의 추격대가 덮쳐 온다(튜토리얼 전투). 추격대의 기척을 장면에 넣을 것.");
+        b.enemy = enemyName(mira ? "tower_guard" : "pursuer");
+        b.extra.push(T.tutorial[s.characterId]);
       } else {
         b.isConclusion = true;
-        b.outcomeLabel = T.escaped;
+        b.outcomeLabel = mira ? T.escapedMira : T.escaped;
         b.outcome = "done";
+      }
+      break;
+    }
+    case "midboss": {
+      // 段階の終わりの中ボス: 1 立ちはだかる → 戦闘 → 2 余韻
+      const mb = midBoss(sg.id)!;
+      const foe = mb.enemy.name[s.lang];
+      b = blankBrief(s, T.midboss(foe), mb.intro, T.midbossGoal(foe), placeName(s, sg.map));
+      b.cast = [{ id: mb.enemy.id, name: foe, story: mb.story[s.lang] }];
+      if (allyActive(s)) b.npcs = npcBrief(s, [s.companion!.id], null);
+      if (sg.step === 1) {
+        b.beats.push(mb.intro[s.lang]);
+        sg.combat = { enemy: mb.enemy.id, status: "none" };
+        b.enemy = foe;
+        b.combatNext = foe;
+      } else {
+        const won = sg.combat?.status === "won";
+        if (won) b.beats.push(mb.after[s.lang]);
+        b.isConclusion = true;
+        b.outcome = won ? "win" : "flee";
+        b.outcomeLabel = won ? T.midbossWin(foe) : T.midbossFled(foe);
+        // 段階の終わりの夜は野営 (中ボスのあと)
+        campBrief(s, b, changes);
+        if (won && !sg.applied) {
+          sg.applied = true;
+          // 勝てば一息つける (体力・精神力 +15) うえに、回復薬を1つ拾う
+          const before = s.hp;
+          s.hp = Math.min(derived(s).maxHp, s.hp + MIDBOSS_HEAL);
+          if (s.hp > before) changes.push({ label: `${STAT_NAMES[s.lang].hp} +${s.hp - before}`, reason: foe, tone: "up" });
+          const mBefore = s.mind;
+          s.mind = Math.min(100, s.mind + MIDBOSS_HEAL);
+          if (s.mind > mBefore) changes.push({ label: `${STAT_NAMES[s.lang].mind} +${s.mind - mBefore}`, reason: foe, tone: "up" });
+          if (allyActive(s)) remember(s, s.companion!.id, s.lang === "ja" ? `いっしょに${foe}を退けた` : `함께 ${foe}을(를) 물리쳤다`);
+          if (isBlackHandBoss(mb.enemy.id)) {
+            s.flags[`down_${mb.enemy.id}`] = true;
+            b.extra.push(T.midbossBlackHand);
+          }
+          const reward = s.tier <= 2 ? "potion" : "hi_potion";
+          if (s.bag.length < BAG_MAX) {
+            s.bag.push(reward);
+            changes.push({ label: CHANGE_TEXT[s.lang].got(item(reward).name[s.lang]), reason: foe, tone: "up" });
+          }
+        }
+      }
+      break;
+    }
+    case "meeting": {
+      // 1段階のマップの終わり: 追い詰められたミラのところへリアンが割って入り、二人で戦う
+      const c = s.companion!;
+      b = blankBrief(s, T.meeting, MEETING, T.meetingGoal, placeName(s, sg.map));
+      if (!c.joined) {
+        const rng = { seed: s.rng };
+        rollPath(s, rng);
+        s.rng = rng.seed;
+        c.joined = true;
+        changes.push({ label: T.allyJoin(allyName(s)), reason: "", tone: "info" });
+      }
+      b.npcs = npcBrief(s, [c.id], null);
+      if (sg.step === 1) {
+        b.extra.push(T.meetingCoop);
+        sg.combat = { enemy: "pursuer", status: "none" };
+        b.enemy = enemyName("pursuer");
+        b.combatNext = enemyName("pursuer");
+      } else {
+        b.beats.push(MEETING_AFTER[s.lang]);
+        if (c.path) b.extra.push(T.memo(allyName(s), c.path.memo));
+        b.isConclusion = true;
+        b.outcome = "done";
+        b.outcomeLabel = T.meetingDone;
       }
       break;
     }
@@ -916,21 +1370,53 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       b.eventId = ev.id;
       b.eventKind = ev.kind;
       b.npcs = npcBrief(s, ev.npcs, sg.betrayIntent ? ev.npc ?? null : null);
+      b.cast = castOf(ev.id).map((m) => ({ ...castBrief(m, s.lang), memory: memoryBrief(s, m.id) }));
+      // 同じ段階の別の事件の人物は、途中の場面 (2〜4) にだけ顔を出せる
+      const cm = sg.cameo && sg.step >= 2 && sg.step <= 4 ? castMember(sg.cameo) : null;
+      if (cm) {
+        b.cameo = castBrief(cm, s.lang);
+        if (!sg.cameoSeen) {
+          // 顔を出した同じ段階の人物も、主人公たちのことを覚える
+          sg.cameoSeen = true;
+          remember(s, cm.id, s.lang === "ja" ? `「${ev.title.ja}」の場で、${heroName(s)}たちとすれ違った` : `「${ev.title.ko}」 자리에서 ${heroName(s)} 일행과 마주쳤다`);
+        }
+      }
       const cmb = ev.combat;
       if (cmb) b.enemy = enemyName(cmb.enemy);
       const status = sg.combat?.status ?? "none";
       const v = V2[ev.id];
       if (ev.kind === "quiet" && sg.step === 1) b.beats.push(QUIET_SIGNS[Math.min(s.tier, 5)][s.lang]);
+      // 合流前 (1段階): 相棒はまだいない。相棒の名が出る描写は外し、その人の視点の描写に替える
+      const alone = beforeMeeting(s);
+      const pov = (x: string) => (alone ? dropName(x, character(s.companion!.id).name[s.lang]) : x);
+      if (alone) {
+        b.extra.push(aloneExtra(s));
+        if (s.characterId === "mira" && sg.step === 1) b.extra.push(T.wantedPoster);
+      }
+      const mx = moodExtra(s);
+      if (mx) b.extra.push(mx);
+      if (s.companion?.left) b.extra.push(goneExtra(s));
       if (v) {
         b.extra.push(T.fiveScenes(sg.step));
-        if (sg.step === 1) b.beats.push(v.hook[s.lang]);
+        if (sg.step === 1) b.beats.push(pov(v.hook[s.lang]));
+        if (sg.step <= 2) {
+          const mh = motiveHide(ev.id, s.lang);
+          if (mh) b.extra.push(mh);
+        }
         if (sg.step === 2 && ev.id === "mo_confession") confessionBeats(s, b);
         if (sg.step === 3) {
-          b.beats.push(v.twist[s.lang]);
+          b.beats.push(pov(v.twist[s.lang]));
+          const mt = motiveTwist(s, ev.id);
+          if (mt) b.beats.push(mt);
+          if (sg.approach === "wile" && ev.npc) b.extra.push(MOTIVE_WILE(s.lang));
+          if (alone) {
+            const extraPov = s.characterId === "mira" ? T.pov[ev.id] : T.povRian[ev.id];
+            if (extraPov) b.beats.push(extraPov);
+          }
           if (v.twistEffect && !sg.twisted) applyEffects(s, ev, v.twistEffect, ev.title[s.lang], changes, false);
           sg.twisted = true;
         }
-        if (sg.step >= sg.total) b.beats.push(v.after[s.lang]);
+        if (sg.step >= sg.total) b.beats.push(pov(v.after[s.lang]));
         if (sg.approach) b.extra.push(T.approachNote[sg.approach]);
       }
 
@@ -939,8 +1425,11 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         break;
       }
       if (v && sg.step === 2 && !sg.approach) {
-        b.fixedChoices = v.a.map((x) => x[s.lang]);
+        // 相棒を前提にした選択肢は、合流前なら替えの文にする
+        b.fixedChoices = v.a.map((x, i) => (alone && ev.id === "bv_fever" && i === 2 && s.characterId === "rian" ? T.feverRian : soloLabel(s, ev.id, "a", i) ?? x[s.lang]));
         b.fixedIds = ["a0", "a1", "a2"];
+        const px = preferExtra(s, b.fixedChoices, "a");
+        if (px) b.extra.push(px);
         break;
       }
       // 正面から行かなかったなら、反転の場面の終わりに戦いになる
@@ -949,8 +1438,12 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         break;
       }
       if (v && sg.step === 4 && sg.bPick === undefined) {
-        b.fixedChoices = v.b.map((x) => x.label[s.lang]);
-        b.fixedIds = v.b.map((_, i) => `b${i}` as FixedChoice);
+        const bs = bChoices(s, ev.id);
+        b.fixedChoices = bs.map((x, i) => soloLabel(s, ev.id, "b", i) ?? x.label[s.lang]);
+        b.fixedIds = bs.map((_, i) => `b${i}` as FixedChoice);
+        if (bs.some((x) => x.hidden)) b.extra.push(HIDDEN_NOTE(s.lang));
+        const px = preferExtra(s, b.fixedChoices, "b");
+        if (px) b.extra.push(px);
         break;
       }
       if (sg.step >= sg.total) {
@@ -986,6 +1479,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       b = blankBrief(s, T.interlude, T.interludePremise, T.backNear, placeName(s, "castle_gate"));
       const before = s.hp;
       s.hp = Math.min(derived(s).maxHp, s.hp + INTERLUDE_REST);
+      allyRest(s, INTERLUDE_REST, INTERLUDE_REST);
       if (s.hp > before) changes.push({ label: `${STAT_NAMES[s.lang].hp} +${s.hp - before}`, reason: T.backNear, tone: "up" });
       b.isConclusion = true;
       b.outcome = "done";
@@ -1000,13 +1494,18 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       s.finale.route = route;
       b = blankBrief(s, T.entry, PREMISE, T.entry, placeName(s, route === "drain" ? "drain" : "castle_gate"));
       b.extra.push(FINALE_ROUTE[s.lang][route]);
-      if (f.gren_betrayed) b.extra.push(s.lang === "ja" ? "グレンが情報を流したため、城門の警備が厚い。" : "그렌이 정보를 흘려 성문 경비가 삼엄하다.");
-      b.npcs = npcBrief(s, route === "baren" ? ["baren"] : [], null);
+      // 再会の席: 地下水路ならドルフ、それ以外は城門
+      const slot = route === "drain" ? "drain" : "gate";
+      const met = pickReunion(s, slot);
+      const rx = reunionExtra(s, slot);
+      if (rx) b.extra.push(rx);
+      if (met?.id === "rou" && met.kind === "helped") f.rebels_join = true;
+      b.npcs = npcBrief(s, [...(route === "baren" || met?.id === "lize" ? ["baren"] : []), ...(met ? [met.id] : [])], null);
       if (route === "pass_fail" || route === "force") {
         sg.combat = { enemy: "gate_guard", status: "none" };
         b.combatNext = enemyName("gate_guard");
-      } else if (route === "drain") {
-        // 地下水路には影の猟犬がうろつく (逃げても先へ進める)
+      } else if (route === "drain" && !(met?.id === "dolf" && met.kind === "helped") && !drainGuided(f)) {
+        // 地下水路には影の猟犬がうろつく (逃げても先へ進める。ドルフの案内があれば避けられる)
         sg.combat = { enemy: "shade_hound", status: "none" };
         b.combatNext = enemyName("shade_hound");
       } else {
@@ -1023,54 +1522,107 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       const f = s.flags;
       b = blankBrief(s, T.tower, PREMISE, T.toTower, placeName(s, "north_tower"));
       b.npcs = npcBrief(s, ["edric"], null);
-      if (f.tower_key || f.baren_ally) {
-        s.finale.tower = "key";
-        f.king_rescued = true;
-        changes.push({ label: CHANGE_TEXT[s.lang].flag(FLAG_NAMES.king_rescued[s.lang]), reason: T.tower, tone: "up" });
-        b.extra.push(s.lang === "ja" ? "鍵で北の塔の扉を開け、地下牢の王を救い出す。戦闘はない。" : "열쇠로 북탑 문을 열고 지하 감옥의 왕을 구해 낸다. 전투는 없다.");
-        b.isConclusion = true;
-        b.outcome = "rescued";
-        b.outcomeLabel = FLAG_NAMES.king_rescued[s.lang];
-      } else {
-        sg.combat = { enemy: "tower_guard", status: "none" };
-        b.combatNext = enemyName("tower_guard");
-        b.extra.push(
-          s.lang === "ja"
-            ? `鍵がないので看守と戦うしかない。${f.tower_layout ? "塔の構造を知っているので、看守の隙をつける。" : ""}`
-            : `열쇠가 없어 간수와 싸울 수밖에 없다. ${f.tower_layout ? "탑의 구조를 알고 있어 간수의 빈틈을 노릴 수 있다." : ""}`,
-        );
+      if (f.tower_key || f.baren_ally) s.finale.tower = "key";
+      sg.combat = { enemy: "ash_knight", status: "none" };
+      b.combatNext = enemyName("ash_knight");
+      b.extra.push(T.towerKnight);
+      if (f.tower_key || f.baren_ally || f.tower_layout) b.extra.push(T.towerKey);
+      const met = pickReunion(s, "tower");
+      const rx = reunionExtra(s, "tower");
+      if (rx) b.extra.push(rx);
+      if (met) b.npcs.push(...npcBrief(s, [met.id], null));
+      if (met?.id === "martha" && met.kind === "helped" && !sg.applied) {
+        sg.applied = true;
+        for (let i = 0; i < 2; i++) if (giveItem(s, "salt_pouch") === "ok") changes.push({ label: CHANGE_TEXT[s.lang].got(item("salt_pouch").name[s.lang]), reason: character("martha").name[s.lang], tone: "up" });
       }
       break;
     }
     case "throne": {
       const f = s.flags;
-      b = blankBrief(s, T.throne, PREMISE, T.throne, placeName(s, "throne_hall"));
-      b.npcs = npcBrief(s, f.king_rescued ? ["volg", "edric"] : ["volg"], null);
       const ja = s.lang === "ja";
-      b.beats.push(T.eclipse);
-      if (sg.total === 2 && sg.step === 1) {
-        // 兆しを集めた者だけが、封印石へ降りる道に気づく
-        b.extra.push(T.sealHint);
+      b = blankBrief(s, T.throne, PREMISE, T.throne, placeName(s, sg.map ?? "throne_hall"));
+      if (sg.id === "knight") {
+        b.npcs = npcBrief(s, ["volg"], null);
+        b.beats.push(T.eclipse);
+        b.extra.push(T.knightThrone);
+        sg.combat = { enemy: "ash_knight", status: "none" };
+        b.combatNext = enemyName("ash_knight");
+        break;
+      }
+      if (sg.id === "volg") {
+        const met = pickReunion(s, "throne");
+        if (met && !sg.applied) {
+          sg.applied = true;
+          if (met.kind === "helped" && met.id === "elsa") f.public_doubt = true;
+          if (met.kind === "helped" && met.id === "sera") f.heir_witness = true;
+          if (met.kind === "helped" && met.id === "zaid") f.spy_confession = true;
+        }
+        // 侍女名簿のアダが証人として立つ。地下礼拝堂のリネが黒手の名簿を自分の口で読み上げる
+        if (f.ada_witness && !f.heir_witness) {
+          f.heir_witness = true;
+          b.extra.push(ja ? "侍女名簿のアダが人々の前に進み出て、レナとリアンのことを証言する。" : "궁녀 명부의 아다가 사람들 앞에 나서서 레나와 리안에 대해 증언한다.");
+        }
+        if (f.rine_witness && !f.public_doubt) {
+          f.public_doubt = true;
+          b.extra.push(ja ? "救貧院育ちのリネが、礼拝堂の祭壇の下にあった黒手の名簿を読み上げる。人々がざわめく。" : "구빈원에서 자란 리네가 예배당 제단 밑에 있던 흑수 명부를 읽어 내려간다. 사람들이 술렁인다.");
+        }
+        // 写しだけ受け取った出生記録は、セラの証言があってはじめて認められる
+        if (f.heir_copy && !f.heir_witness && s.bonds?.sera?.kind === "helped") {
+          f.heir_witness = true;
+          if (met?.id !== "sera") b.extra.push(ja ? "セラの書いた証言の手紙が届き、洗礼の記録の写しが本物だと裏付けられる。" : "세라가 쓴 증언 편지가 도착해, 세례 기록 사본이 진짜임이 뒷받침된다.");
+        }
+        b.npcs = npcBrief(s, [...(f.king_rescued ? ["volg", "edric"] : ["volg"]), ...(met ? [met.id] : [])], null);
+        const rx = reunionExtra(s, "throne");
+        if (rx) b.extra.push(rx);
+        if (s.lastCombat?.enemy === "ash_knight" && s.lastCombat.result === "win" && f.king_rescued) b.beats.push(T.towerWin);
+        b.beats.push(T.eclipse);
+        b.extra.push(
+          strongEvidence(f)
+            ? ja ? "強い証拠（灰の契約書など）を人々の前に突きつける。" : "강한 증거(재의 계약서 등)를 사람들 앞에 내민다."
+            : f.regent_order || f.spy_confession || f.black_roster || f.treaty_proof
+              ? ja ? "証拠は弱く、人々は半信半疑だ。" : "증거가 약해 사람들은 반신반의한다."
+              : ja ? "証拠はない。" : "증거는 없다.",
+        );
+        if (f.king_rescued) b.extra.push(ja ? "救い出した王が姿を現す。" : "구해 낸 왕이 모습을 드러낸다.");
+        if ((f.heir_proof || f.heir_witness) && (f.mira_tells_truth || s.characterId === "mira")) b.extra.push(ja ? "リアンの出生の秘密が明かされる。" : "리안의 출생의 비밀이 밝혀진다.");
+        if (f.rebels_join) b.extra.push(ja ? "ロウの義賊たちが加勢に駆けつける。" : "로우의 의적들이 가세하러 달려온다.");
+        if (f.knights_join) b.extra.push(ja ? "騎士団の生き残りが隣に並ぶ。" : "기사단의 생존자들이 곁에 선다.");
+        if (f.volg_note) b.extra.push(ja ? "娘の部屋の紙片のことを突きつけると、ヴォルグが一瞬ためらう。" : "딸의 방에서 찾은 쪽지 이야기를 꺼내자 볼그가 한순간 망설인다.");
+        else if (f.volg_letter) b.extra.push(ja ? "墓に置かれていた手紙の一節を口にすると、ヴォルグが一瞬ためらう。" : "무덤에 놓여 있던 편지 한 구절을 입에 올리자 볼그가 한순간 망설인다.");
+        b.beats.push(T.volgRise);
+        sg.combat = { enemy: "volg_demon", status: "none" };
+        b.combatNext = enemyName("volg_demon");
+        break;
+      }
+      if (sg.id === "seal") {
+        // ヴォルグを倒した。兆しを集めた者だけが、封印が裂けかけていることに気づく
+        b.npcs = npcBrief(s, f.king_rescued ? ["edric"] : [], null);
+        b.beats.push(f.volg_thanks ? T.volgThanks : T.volgFall, f.king_rescued ? T.sealHint : T.sealBroken);
         b.fixedChoices = [T.sealDown, T.sealFace];
         b.fixedIds = ["seal_down", "seal_face"];
         break;
       }
-      if (f.seal_restored) b.beats.push(T.sealDone);
-      sg.combat = { enemy: "ash_knight", status: "none" };
-      b.combatNext = enemyName("ash_knight");
-      b.extra.push(
-        strongEvidence(f)
-          ? ja ? "強い証拠（密約書など）を人々の前に突きつける。" : "강한 증거(밀약서 등)를 사람들 앞에 내민다."
-          : f.regent_order || f.spy_confession || f.treaty_proof
-            ? ja ? "証拠は弱く、人々は半信半疑だ。" : "증거가 약해 사람들은 반신반의한다."
-            : ja ? "証拠はない。" : "증거는 없다.",
-      );
-      if (f.king_rescued) b.extra.push(ja ? "救い出した王が姿を現す。" : "구해 낸 왕이 모습을 드러낸다.");
-      if (f.heir_proof && (f.mira_tells_truth || s.characterId === "mira")) b.extra.push(ja ? "リアンの出生の秘密が明かされる。" : "리안의 출생의 비밀이 밝혀진다.");
-      if (f.rebels_join) b.extra.push(ja ? "ロウの義賊たちが加勢に駆けつける。" : "로우의 의적들이 가세하러 달려온다.");
-      if (f.knights_join) b.extra.push(ja ? "騎士団の生き残りが隣に並ぶ。" : "기사단의 생존자들이 곁에 선다.");
-      if (f.volg_note) b.extra.push(ja ? "娘の部屋の紙片のことを突きつけると、ヴォルグが一瞬ためらう。" : "딸의 방에서 찾은 쪽지 이야기를 꺼내자 볼그가 한순간 망설인다.");
-      b.extra.push(ja ? "追い詰められたヴォルグが灰の騎士 (灰に憑かれた近衛隊長) をけしかける。灰の王がヴォルグの口を借りて一度だけ語る。場面の終わりで最後の戦いが始まる。" : "궁지에 몰린 볼그가 재의 기사(재에 홀린 근위대장)를 내보낸다. 재의 왕이 볼그의 입을 빌려 한 번 말한다. 장면 끝에서 마지막 싸움이 시작된다.");
+      // sg.id === "azrem": 封印石の部屋。戦う前に体力と精神力が半分戻る
+      b.npcs = [];
+      const foe = f.king_rescued ? "azrem_bound" : "azrem";
+      b.beats.push(f.king_rescued ? T.abyss : T.abyssFull);
+      if (!sg.applied) {
+        sg.applied = true;
+        const max = derived(s).maxHp;
+        const before = { hp: s.hp, mind: s.mind };
+        s.hp = Math.min(max, s.hp + Math.round(max / 2));
+        s.mind = Math.min(100, s.mind + 50);
+        if (allyActive(s)) allyRest(s, Math.round(allyStats(s).maxHp / 2), 50);
+        // 癒やすのは救った王か、そばにいるミラ。どちらもいなければ自分で息を整える
+        const miraHere = s.characterId === "mira" || (allyActive(s) && s.companion!.id === "mira");
+        const who = f.king_rescued ? character("edric").name[s.lang] : miraHere ? character("mira").name[s.lang] : null;
+        const why = who ? T.abyssHeal(who) : T.abyssBreath;
+        b.beats.push(why);
+        const N = STAT_NAMES[s.lang];
+        changes.push({ label: `${N.hp} +${s.hp - before.hp}・${N.mind} +${s.mind - before.mind}`, reason: why, tone: "up" });
+      }
+      sg.combat = { enemy: foe, status: "none" };
+      b.combatNext = enemyName(foe);
       break;
     }
   }
@@ -1168,19 +1720,21 @@ export function needsSummaryUpdate(s: GameState): boolean {
 // ---------------------------------------------------------------------------
 
 const END_REASON: Record<Lang, Record<EndReason, string>> = {
-  ja: { boss_win: "帝国の剣士に勝った", boss_flee: "最後の戦いから逃れた", down: "力尽きて倒れた", entry_fail: "王都に入れなかった", turn_limit: "時間切れで即位式に間に合わなかった" },
-  ko: { boss_win: "제국의 검사를 이겼다", boss_flee: "마지막 싸움에서 빠져나왔다", down: "힘이 다해 쓰러졌다", entry_fail: "왕도에 들어가지 못했다", turn_limit: "시간이 다해 즉위식에 늦었다" },
+  ja: { boss_win: "魔に堕ちたヴォルグを倒した", boss_flee: "最後の戦いから逃れた", down: "力尽きて倒れた", entry_fail: "王都に入れなかった", turn_limit: "時間切れで即位式に間に合わなかった" },
+  ko: { boss_win: "악마화한 볼그를 쓰러뜨렸다", boss_flee: "마지막 싸움에서 빠져나왔다", down: "힘이 다해 쓰러졌다", entry_fail: "왕도에 들어가지 못했다", turn_limit: "시간이 다해 즉위식에 늦었다" },
 };
 
 export async function finishGame(s: GameState, reason: EndReason, ai: AiPort) {
-  const famId = decideFamily(s, reason);
-  const fam = endingFamily(famId);
+  const base = endingFamily(decideFamily(s, reason));
+  // アズレムに勝てば、隠しエンディング「永遠の夜明け」が元の系列の上に重なる
+  const fam = s.flags.azrem_slain ? endingFamily("azrem_slain") : s.flags.azrem_win ? endingFamily("eternal_dawn") : base;
   const brief: EndingBrief = {
     family: fam.id,
     familyTitle: fam.title[s.lang],
     category: fam.category,
-    skeleton: fam.skeleton[s.lang],
+    skeleton: fam === base ? base.skeleton[s.lang] : `${fam.skeleton[s.lang]}\n${base.title[s.lang]}: ${base.skeleton[s.lang]}`,
     reason: END_REASON[s.lang][reason],
+    notes: endingNotes(s),
   };
   const e = await ai.ending(s, brief);
   s.ending = {
@@ -1188,8 +1742,9 @@ export async function finishGame(s: GameState, reason: EndReason, ai: AiPort) {
     familyTitle: fam.title[s.lang],
     category: fam.category,
     title: e.title || fam.title[s.lang],
-    text: e.text + epilogue(s, fam.id),
+    text: e.text + epilogue(s),
     keyChoice: e.key_choice,
+    ...(fam !== base ? { baseFamily: base.id } : {}),
   };
   s.endReason = reason;
   s.ended = true;
@@ -1199,12 +1754,26 @@ export async function finishGame(s: GameState, reason: EndReason, ai: AiPort) {
   s.progress = 100;
 }
 
-/** 兆しによる結末の余韻 (結末の系列は変えない) */
-const GOOD_SEAL = ["dawn_coronation", "kings_return", "hidden_prince"];
-function epilogue(s: GameState, family: string): string {
+/** 結末に必ず入れること: 出会った人物の後日談、ハンスのつるはし */
+function endingNotes(s: GameState): string[] {
   const ja = s.lang === "ja";
-  if (s.flags.seal_restored && GOOD_SEAL.includes(family))
-    return ja ? "\n\n封印は、ふたたび王家の血で結ばれた。北の空から灰が消えていった。" : "\n\n봉인은 다시 왕가의 피로 이어졌다. 북쪽 하늘에서 재가 걷혀 갔다.";
+  const notes: string[] = [];
+  const bonds = bondList(s);
+  if (bonds.length)
+    notes.push(ja ? "結末の終わりに、旅で出会った人物 (meet) ごとに、その後の姿を一文ずつ書く。縁 (helped=恩、wronged=恨み) と出来事 (memo) を踏まえる。" : "결말 끝에 여행에서 만난 인물(meet)마다 그 뒤의 모습을 한 문장씩 쓴다. 인연(helped=은혜, wronged=원한)과 일(memo)을 반영한다.");
+  if (s.flags.boss_win && s.bonds?.elna?.kind === "helped" && s.flags.hans_pickaxe)
+    notes.push(ja ? "廃坑で見つけたハンスのつるはしを、エルナに手渡す場面を入れる。" : "폐광에서 찾은 한스의 곡괭이를 엘나에게 건네는 장면을 넣는다.");
+  // 事件の後を引くフラグの後日談 (一文ずつ)
+  for (const x of aftermathNotes(s)) if (x.includes("ヴォルグ") || x.includes("볼그") ? s.flags.boss_win : true) notes.push(x);
+  return notes;
+}
+
+/** 結末の余韻 (結末の系列は変えない) */
+function epilogue(s: GameState): string {
+  const ja = s.lang === "ja";
+  if (s.flags.azrem_win || s.flags.azrem_slain) return "";
+  if (s.flags.azrem_fled)
+    return ja ? "\n\nアズレムは灰をまとって北へ逃れた。灰の冬が、また始まろうとしている。" : "\n\n아즈렘은 재를 두르고 북쪽으로 달아났다. 재의 겨울이 다시 시작되려 한다.";
   if ((s.omens ?? 0) <= OMENS_FEW) return ja ? "\n\n北の空には、まだ灰が降っている。" : "\n\n북쪽 하늘에는 아직 재가 내린다.";
   return "";
 }

@@ -16,6 +16,7 @@ const nullableString = z.string().nullable();
 
 export const TurnSchema = z.object({
   scene: z.string(),
+  lines: z.array(z.object({ speaker: z.string(), text: z.string(), memory_refs: z.array(z.string()) })),
   mentions: z.array(z.object({ id: z.string(), acting: z.boolean() })),
   state_changes: z.array(
     z.object({
@@ -71,6 +72,7 @@ export async function callTurn(
   lang: Lang,
   model: string,
   messages: Anthropic.MessageParam[],
+  effort: "low" | "medium" = "low",
 ): Promise<{ proposal: TurnProposal; usage: Usage }> {
   const common = {
     max_tokens: 4000,
@@ -82,14 +84,14 @@ export async function callTurn(
     ? await client(env).messages.parse({
         ...common,
         model,
-        output_config: { effort: "low", format: zodOutputFormat(TurnSchema) },
+        output_config: { effort, format: zodOutputFormat(TurnSchema) },
       })
     : await client(env).beta.messages.parse({
         ...common,
         model,
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
-        output_config: { effort: "low", format: betaZodOutputFormat(TurnSchema) },
+        output_config: { effort, format: betaZodOutputFormat(TurnSchema) },
       });
   const usage = toUsage(res.usage);
   if (res.stop_reason === "refusal") throw new AIOutputError("refusal");

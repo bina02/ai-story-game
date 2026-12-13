@@ -15,7 +15,7 @@ const demo: AiPort = { demo: true, model: null, turn: async (s, b) => demoTurn(s
 type Pick = { seg: string; step: number; fixed: Choice["fixed"] };
 
 /** 選択 A をいつも同じ番号で選び、最後まで遊ぶ。選んだ固定の選択と、商人の予告と実際を記録する */
-async function play(seed: number, a = 0, char: "rian" | "mira" = "rian") {
+async function play(seed: number, a = 0, char: "rian" | "mira" = "rian", sturdy = false) {
   let { state } = await startGame(char, "ja", seed, demo);
   const picks: Pick[] = [];
   const merchant: { told: boolean; came: boolean }[] = [];
@@ -40,8 +40,13 @@ async function play(seed: number, a = 0, char: "rian" | "mira" = "rian") {
     if (wasEvent) told = state.merchantNext;
     const before = state;
     state = (await act(state, act1, demo)).state;
+    // 流れだけを確かめるときは倒れないようにする (強さの確認は別)
+    if (sturdy && !state.ended) {
+      state.hp = Math.max(state.hp, 80);
+      state.mind = Math.max(state.mind, 60);
+    }
     // 事件が終わって次へ進んだとき、予告どおりに商人が来たか
-    if (told !== undefined && before.seg.kind === "event" && (state.phase === "shop" || state.tier !== before.tier)) {
+    if (told !== undefined && before.seg.kind === "midboss" && (state.phase === "shop" || state.tier !== before.tier)) {
       merchant.push({ told, came: state.phase === "shop" });
       told = undefined;
     }
@@ -52,7 +57,7 @@ async function play(seed: number, a = 0, char: "rian" | "mira" = "rian") {
 describe("5場面の事件", () => {
   it("選択Aは2場面目、選択Bは4場面目に出る", async () => {
     for (const seed of [1, 2, 3]) {
-      const { picks } = await play(seed);
+      const { picks } = await play(seed, 0, "rian", true);
       const as = picks.filter((p) => p.fixed?.startsWith("a"));
       const bs = picks.filter((p) => p.fixed?.startsWith("b"));
       expect(as.length).toBeGreaterThanOrEqual(3);
@@ -79,13 +84,15 @@ describe("兆しと真相の星", () => {
     expect(probe.state.omens).toBeGreaterThan(front.state.omens);
     for (const s of [front.state, probe.state]) expect(truthStars(s)).toBe(Math.min(5, Math.floor(s.omens / 2)));
   });
-  it(`兆しが${OMENS_SEAL}以上なら玉座の間で封印石へ降りられる`, async () => {
+  it(`ヴォルグを倒し、兆しが${OMENS_SEAL}以上なら封印石へ降りてアズレムと戦える`, async () => {
     let checked = 0;
-    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
-      const r = await play(seed, 1, "mira");
-      if (r.state.endReason === "down" || r.state.finale.route === "pass_fail") continue;
-      if (r.state.omens >= OMENS_SEAL && r.sawSeal) {
-        expect(r.state.flags.seal_restored).toBe(true);
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+      const r = await play(seed, 1, "mira", true);
+      if (r.sawSeal) {
+        expect(r.state.omens).toBeGreaterThanOrEqual(OMENS_SEAL);
+        expect(r.state.flags.boss_win).toBe(true);
+        expect(r.state.flags.azrem_win || r.state.flags.azrem_fled).toBe(true);
+        expect(r.state.endReason).toBe("boss_win");
         checked++;
       }
     }

@@ -5,7 +5,7 @@ import { demoEnding, demoTurn } from "../shared/demo";
 import { act, buildBrief, createInitialState, drawEvent, type AiPort } from "../shared/game";
 import type { StateChange, TurnProposal } from "../shared/proposal";
 import { betrayChance, decideFamily, derived, tryRevive } from "../shared/rules";
-import { equip, giveItem, makeShop } from "../shared/shop";
+import { equip, giveItem, makeShop, sell, sellPrice } from "../shared/shop";
 import { applyChanges, validateProposal } from "../shared/validate";
 
 const demo: AiPort = { demo: true, model: null, turn: async (s, b) => demoTurn(s, b), ending: async (s, b) => demoEnding(s, b) };
@@ -32,22 +32,37 @@ describe("能力値と装備", () => {
       const s = createInitialState("rian", "ja", seed);
       s.tier = 3;
       const shop = makeShop(s, { seed }, "map");
-      expect(shop.stock).toHaveLength(4);
+      expect(shop.stock).toHaveLength(6);
       expect(shop.stock.some((x) => item(x.item).slot === "consumable")).toBe(true);
       expect(shop.stock.some((x) => item(x.item).user === "mira")).toBe(false);
     }
   });
+  it("商店では装備を半額で売れる (装備中なら外れる)。商店の外では売れない", () => {
+    const s = createInitialState("rian", "ja", 1);
+    const w = "iron_sword";
+    s.gear.push(w);
+    expect(equip(s, w)).toBe(true);
+    expect(sell(s, w)).toBeNull();
+    s.shop = makeShop(s, { seed: 1 }, "map");
+    const gold = s.gold;
+    const g = sell(s, w);
+    expect(g).toBe(sellPrice(w));
+    expect(s.gold).toBe(gold + g!);
+    expect(s.equip.weapon).toBeNull();
+    expect(s.gear).not.toContain(w);
+  });
 });
 
 describe("戦闘", () => {
-  it("段階で敵が強くなり、1人プレイは体力 ×0.6", () => {
+  it("段階で敵が強くなり、1人プレイは雑魚の体力 ×0.7・ボスは ×0.6", () => {
     const s = createInitialState("rian", "ja", 1);
     s.tier = 1;
-    expect(startCombat(s, "bandit").maxHp).toBe(18);
+    expect(startCombat(s, "bandit").maxHp).toBe(Math.round(30 * 1.1 * 0.7));
     s.tier = 3;
-    expect(startCombat(s, "bandit").maxHp).toBe(25);
+    expect(startCombat(s, "bandit").maxHp).toBe(Math.round(30 * 1.4 * 0.7));
     s.tier = 5;
-    expect(startCombat(s, "bandit").maxHp).toBe(32);
+    expect(startCombat(s, "bandit").maxHp).toBe(Math.round(30 * 1.8 * 0.7));
+    expect(startCombat(s, "volg_demon").maxHp).toBe(Math.round(130 * 0.6));
   });
   it("ミラの攻撃は精神力を3使う", () => {
     const s = createInitialState("mira", "ja", 7);
@@ -217,12 +232,13 @@ describe("修道院の告解: ミラが塔の造りを知りたい理由", () =>
   });
 });
 
-describe("5つのマップと新しい事件", () => {
-  it("マップは段階ごとに1つ、計5つ。どのマップにも事件が6つ", async () => {
+describe("15のマップと事件", () => {
+  it("マップは段階ごとに3つ、計15。どのマップにも事件が3つ", async () => {
     const { MAPS } = await import("../shared/data/world");
     const { EVENTS } = await import("../shared/data/events");
-    expect(MAPS.map((m) => m.tier)).toEqual([1, 2, 3, 4, 5]);
-    for (const m of MAPS) expect(EVENTS.filter((e) => e.map === m.id)).toHaveLength(6);
+    expect(MAPS.map((m) => m.tier)).toEqual([1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5]);
+    for (const m of MAPS) expect(EVENTS.filter((e) => e.map === m.id)).toHaveLength(3);
+    expect(EVENTS).toHaveLength(45);
   });
   it("貴族の疑いがあれば弱い証拠1つでも強い証拠になる", async () => {
     const { strongEvidence } = await import("../shared/rules");

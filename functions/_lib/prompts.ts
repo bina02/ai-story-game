@@ -11,6 +11,9 @@ import { DEMON_HIDDEN_UNTIL_TIER } from "../../shared/validate";
 import { ALIGN_NAMES, FLAG_NAMES, type Lang } from "../../shared/i18n";
 import type { EndingBrief, SceneBrief } from "../../shared/proposal";
 import { alignZone, derived } from "../../shared/rules";
+import { bondList } from "../../shared/reunion";
+import { mood, MOOD_NAME } from "../../shared/companion";
+import { memoryBrief } from "../../shared/memory";
 import type { GameState } from "../../shared/types";
 
 const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームのゲームマスター（語り手）です。
@@ -32,9 +35,15 @@ const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームのゲーム�
 - npcs の betray_hint=true の人物は、この事件の最後に裏切るかもしれない。露骨にせず、怪しい素振りを少しずつ混ぜる。
 - npcs の affinity はプレイヤーへの好感度（-100〜100）。態度に反映する。
 - extra はこの場面で必ず起きること。
+- cast はこの事件だけの人物（id・名前・身の上）。身の上と食い違うことを書かない。身の上の隠れた部分は反転（step 3）まで明かさない。
+- cameo がある: 同じ段階の別の場所の人物。この事件のあいだに一度だけ、短く顔を出してもよい（出さなくてもよい）。主役にせず、事件の結末を変えず、身の上と食い違うことを書かない。
+- 記憶カード: npcs・cast の memory はその人物の日記帳（番号つき）。人物が知っているのは日記帳とこの場面で起きたことだけ。日記帳にない出来事・人物を「覚えている」ように書かない。
+- lines: scene の中の台詞をすべて、話し手の id（speaker）と台詞（text）に分けて入れる（scene と同じ文）。過去の出来事に触れる台詞は、その日記帳の番号を memory_refs に入れる。触れなければ []。主人公の台詞は speaker="player"。
+- 話し方: npcs の speech と examples（例の台詞）の口調を必ず守る。丁寧語の人物をくだけさせない、くだけた人物を丁寧にしない。
+- 人物は自分の段階（マップの tier）の場所でしか場面に登場させない。ほかの段階の人物は名前を話題に出すだけにする（最終章は除く）。
 - beats はこの場面に必ず入れる描写・台詞。言い回しは人物の話し方に合わせて整えてよいが、意味と、明かしてよい範囲は変えない。
 - hidden_words がある間は、魔の正体はまだ誰も知らない。その語を一切使わず、灰・囁き・冷え・影・黒い石などの「兆し」だけで匂わせる。
-- 相棒（companion）はプレイヤーと一緒に旅をしている。会話してよいが、戦闘では後ろから支えるだけ。
+- 相棒（player.companion）は選ばなかったほうの主人公。1段階のマップの終わりの「出会い」で合流し、その後は一緒に旅をして戦闘でも肩を並べて戦う。with_you=false のあいだ（合流前・去ったあと）は場面に出さない。mood（信頼・ふつう・気まずい）を台詞の温度に反映する。戦闘の数値は書かない。
 
 # 読みやすさ（最重要）
 - 場面は画面下の小さな会話ウィンドウに3行ずつ表示される。短く、すっきり書く。
@@ -52,9 +61,9 @@ const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームのゲーム�
 # 一貫性の規則
 - 事実はコードが管理する。あなたは物語を書き、変化は state_changes で「提案」するだけ。
 - 正史（固定の事実、人物の名前・口調・性格・秘密）は絶対に変えない。人物の一人称と語尾を必ず守る。
-- 名前のある人物は正史の人物だけ。新しい名前の人物は作らない。必要なら名前のない端役（兵士、村人など）を register_npc で登録して使う（1ターン2人まで）。
+- 名前のある人物は正史の人物と、scene_brief の cast・cameo の人物だけ。新しい名前の人物は作らない。必要なら名前のない端役（兵士、村人など）を register_npc で登録して使う（1ターン2人まで）。
 - 場面で言及した人物・場所の id はすべて mentions に入れる。行動・発言したら acting=true。
-- 魔法はミラ（と宮廷魔法使い）だけが使う小さな力。効果の数値は書かない（戦闘の数値はコードが決める）。
+- 魔法は生まれつきの少数（ミラ、宮廷魔法使い、一部の黒手や術師）だけが使う小さな力。効果の数値は書かない（戦闘の数値はコードが決める）。
 - forbidden にあるものは一切出さない。
 - アイテム・装備を新しく作ったり渡したりしない。証拠や鍵などの物語の品は、コードが事件の結果として渡す。
 
@@ -84,7 +93,12 @@ const OUTPUT_RULES: Record<Lang, string> = {
 - 文体の例（この雰囲気で）:
   「雨が石畳を叩いている。松明の明かりが揺れ、城門の影が長く伸びた。」
   「エルナは腕を組んだ。『あんた、本気で言ってるんだね？』」
-  「指輪が掌の中で冷たく光った。これを見せれば、すべてが変わる――あるいは、すべてが終わる。」`,
+  「指輪が掌の中で冷たく光った。これを見せれば、すべてが変わる――あるいは、すべてが終わる。」
+- 場面の手本（長さ・テンポ・台詞の量をこれに合わせる。内容は真似しない）:
+  [導入] 「村の井戸のそばで、エルナが荷車に毛布を積んでいた。あなたに気づくと手を止める。『追っ手なら東へ行ったよ。……あんた、北へ抜けたいんだろ』。荷台の下で、子どもが二人こちらを覗いている。積まれた毛布には、灰色の粉がうっすら付いていた。」
+  [反転] 「エルナが毛布をめくった。底に隠れていたのは子どもではなく、黒い石の詰まった袋だった。『夫がこれを運ばされてた。運ばなきゃ、子どもを連れていくって』。声が震えている。袋の口から、冷たい囁きが漏れた。」
+  [結末] 「関所の灯が遠ざかる。荷台の子どもたちは、もう眠っていた。エルナが小さく頭を下げる。『借りができたね』。振り返ると、北の空がわずかに灰色に濁っていた。」
+- 書き出しは「直前の場面の終わり」の続きにする。同じ説明を繰り返さない。`,
   ko: `# 出力（重要: 韓国語）
 - 出力（scene・choices の text・reason・summary_update・register の name/desc・reveal_fact）はすべて韓国語（한국어）で書く。
   日本語を混ぜないこと。この規則の本文が日本語でも、出力は必ず韓国語。正史も韓国語版を使う。
@@ -94,7 +108,12 @@ const OUTPUT_RULES: Record<Lang, string> = {
 - 文体の例（この雰囲気で）:
   「빗줄기가 돌바닥을 때리고 있다. 횃불이 흔들리며 성문의 그림자가 길게 늘어졌다.」
   「엘나는 팔짱을 꼈다. "너, 진심으로 하는 말이지?"」
-  「반지가 손바닥 안에서 차갑게 빛났다. 이걸 보여주면 모든 것이 바뀐다――아니면, 모든 것이 끝난다.」`,
+  「반지가 손바닥 안에서 차갑게 빛났다. 이걸 보여주면 모든 것이 바뀐다――아니면, 모든 것이 끝난다.」
+- 장면 본보기（길이·속도·대사 양을 여기에 맞춘다. 내용은 따라 하지 않는다）:
+  [도입] 「마을 우물가에서 엘나가 수레에 담요를 싣고 있었다. 당신을 보자 손을 멈춘다. "추격대라면 동쪽으로 갔어. ……북쪽으로 빠지고 싶은 거지?" 짐칸 아래에서 아이 둘이 이쪽을 엿본다. 담요에는 잿빛 가루가 희미하게 묻어 있었다.」
+  [반전] 「엘나가 담요를 들췄다. 바닥에 숨어 있던 건 아이가 아니라 검은 돌이 든 자루였다. "남편이 이걸 나르게 됐어. 안 나르면 애들을 데려가겠다고." 목소리가 떨린다. 자루 입구에서 차가운 속삭임이 새어 나왔다.」
+  [결말] 「검문소 불빛이 멀어진다. 짐칸의 아이들은 벌써 잠들어 있었다. 엘나가 작게 고개를 숙인다. "신세를 졌네." 돌아보니 북쪽 하늘이 희미하게 잿빛으로 흐려 있었다.」
+- 첫 문장은 「직전 장면의 끝」에서 이어서 쓴다. 같은 설명을 되풀이하지 않는다.`,
 };
 
 export function systemRules(lang: Lang): string {
@@ -125,6 +144,21 @@ export function canonText(lang: Lang): string {
   return `# 世界観の正史（読み取り専用）\n${JSON.stringify(canon, null, 1)}`;
 }
 
+function companionInfo(s: GameState) {
+  const id = s.characterId === "rian" ? "mira" : "rian";
+  const c = s.companion;
+  const name = character(id).name[s.lang];
+  if (!c) return name; // 古い状態 (相棒の仕組みより前)
+  return {
+    name,
+    with_you: c.joined && !c.left,
+    ...(c.left ? { left: true } : {}),
+    ...(c.joined && !c.left ? { hp: c.hp, mood: MOOD_NAME[mood(c.trust)][s.lang] } : {}),
+    ...(c.path && c.joined ? { day_before_meeting: c.path.memo } : {}),
+    ...(c.joined && memoryBrief(s, id) ? { memory: memoryBrief(s, id) } : {}),
+  };
+}
+
 function playerInfo(s: GameState) {
   const c = character(s.characterId);
   const d = derived(s);
@@ -132,7 +166,7 @@ function playerInfo(s: GameState) {
   return {
     id: "player",
     character: `${c.name[s.lang]}（${c.role[s.lang]}）。口調: ${c.speech[s.lang]}`,
-    companion: character(s.characterId === "rian" ? "mira" : "rian").name[s.lang],
+    companion: companionInfo(s),
     hp: s.hp,
     mind: s.mind,
     gold: s.gold,
@@ -169,10 +203,12 @@ export function turnInput(s: GameState, b: SceneBrief): string {
       fixed_choices: b.fixedChoices,
       need_combat_choice: b.needsCombatChoice,
       enemy: b.enemy,
-      npcs: b.npcs.map((n) => ({ id: n.id, name: n.name, role: n.role, speech: n.speech, personality: n.personality, affinity: n.affinity, betray_hint: n.betrayHint })),
+      npcs: b.npcs.map((n) => ({ id: n.id, name: n.name, role: n.role, speech: n.speech, personality: n.personality, affinity: n.affinity, betray_hint: n.betrayHint, ...(n.examples ? { examples: n.examples } : {}), ...(n.memory ? { memory: n.memory } : {}) })),
       last_combat: b.lastCombat,
       extra: b.extra,
       beats: b.beats,
+      ...(b.cast?.length ? { cast: b.cast } : {}),
+      ...(b.cameo ? { cameo: b.cameo } : {}),
     },
   };
   const recent = s.recent
@@ -182,11 +218,22 @@ export function turnInput(s: GameState, b: SceneBrief): string {
   const lines = [
     `# これまでの要約\n${s.summary || "（まだない）"}`,
     `# 直近の場面\n${recent || "（まだない）"}`,
+    lastLines(s) ? `# 直前の場面の終わり（ここから続ける）\n${lastLines(s)}` : "",
     `# 現在の状態とこの場面の条件\n${JSON.stringify(current)}`,
     b.choiceText ? `# 今回の入力\nプレイヤーの選択:「${b.choiceText}」\nこの選択の結果から次の場面を書く。` : `# 今回の入力\n条件に沿って次の場面を書く。`,
     s.lang === "ko" ? "（出力はすべて韓国語で）" : "",
   ];
   return lines.filter(Boolean).join("\n\n");
+}
+
+/** 直前の場面の終わり (最後の80文字ほどを、文の切れ目から)。場面のつなぎ目を自然にする */
+export function lastLines(s: GameState): string {
+  const last = (s.recent.at(-1)?.scene ?? "").trim();
+  const chars = [...last];
+  if (chars.length <= 80) return last;
+  const tail = chars.slice(-80).join("");
+  const m = tail.match(/^.*?[。．.！？!?][」』”"]?\s*/s);
+  return (m && m[0].length < tail.length ? tail.slice(m[0].length) : tail).trim();
 }
 
 export function retryNote(problems: string[]): string {
@@ -204,6 +251,8 @@ ${ENDING_LANG[lang]}
 - エンディング系列（family）と骨組み（skeleton）はコードが決めた。結末の大きな方向は変えず、その中でこの物語の選択・訪れた場所・人物との関係・性向を反映して、毎回ちがう場面と後日談を書く。
 - title: この結末の題名（12文字以内）。系列名をそのまま使わず、この物語らしい題名にする。
 - key_choice: 結末を決定づけたプレイヤーの選択を一文で。
+- notes にあることは必ず入れる。
+- player.companion.left=true なら、相棒は旅の途中で去っていて結末にはいない。骨組みの「二人」はプレイヤーひとりに読み替える。
 - 正史を変えない。人物の口調を守る。forbidden にあるものは出さない。
 - 15歳以上向け。残酷な描写（傷・流血・拷問）や性的な描写はしない。倒れた人は「気を失った」と書き、死は描かない。`;
 }
@@ -221,6 +270,7 @@ export function endingInput(s: GameState, b: EndingBrief): string {
       events: s.history,
       npcs,
       finale: s.finale,
+      meet: bondList(s).map(({ name, bond, memo }) => ({ name, bond, memo })),
       choices: s.keyChoices.map((k) => k.text),
     })}`,
     s.lang === "ko" ? "この物語のエンディングを韓国語で書いてください。" : "この物語のエンディングを書いてください。",
