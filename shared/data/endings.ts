@@ -3,7 +3,7 @@
 import type { L } from "../i18n";
 
 export type EndingCategory = "happy" | "dark" | "twist" | "open" | "tragic";
-export type EndingFamilyId = "dawn_coronation" | "dark_crown" | "kings_return" | "hidden_prince" | "exile" | "regent_crowned";
+export type EndingFamilyId = "dawn_coronation" | "dark_crown" | "kings_return" | "hidden_prince" | "exile" | "regent_crowned" | "eternal_dawn";
 
 export type EndingFamily = {
   id: EndingFamilyId;
@@ -11,6 +11,7 @@ export type EndingFamily = {
   title: L;
   category: EndingCategory;
   coopOnly?: boolean;
+  hidden?: boolean; // 隠しエンディング (見るまで図鑑に題名も出さない)
   skeleton: L; // 人が書いた骨組みの文
 };
 
@@ -60,7 +61,18 @@ export const ENDING_FAMILIES: EndingFamily[] = [
     category: "tragic",
     skeleton: n("主人公たちは力尽き、六日目の正午、ヴォルグが王冠を戴く。王国は帝国の影に沈んでいく。", "주인공들은 힘이 다하고, 여섯째 날 정오 볼그가 왕관을 쓴다. 왕국은 제국의 그림자 속으로 가라앉는다."),
   },
+  {
+    id: "eternal_dawn",
+    order: 7,
+    title: n("永遠の夜明け", "영원한 새벽"),
+    category: "happy",
+    hidden: true,
+    skeleton: n("封印石の部屋で灰の王アズレムを打ち倒し、リアンの血で封印が完全に結び直される。日食が終わり、太陽が戻る。三百年続いた灰の冬は、ここで終わった。", "봉인석 방에서 재의 왕 아즈렘을 쓰러뜨리고, 리안의 피로 봉인이 완전히 다시 세워진다. 일식이 끝나고 해가 돌아온다. 300년 이어진 재의 겨울은 여기서 끝났다."),
+  },
 ];
+
+/** 隠しエンディングを見た人の称号 */
+export const ETERNAL_DAWN_TITLE = n("灰を払いし者", "재를 걷어낸 자");
 
 export function endingFamily(id: string): EndingFamily {
   const f = ENDING_FAMILIES.find((x) => x.id === id);

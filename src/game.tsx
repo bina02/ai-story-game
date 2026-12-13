@@ -11,6 +11,7 @@ import type { UIText } from "./i18n";
 import { sound } from "./sound";
 import type { LogEntry } from "./storage";
 import { usePages } from "./dialog";
+import { canBlood } from "../shared/combat";
 
 export function useTypewriter(text: string, speed: number) {
   // 何文字目まで出したかは「どの文のぶんか」と一緒に持つ。
@@ -249,6 +250,8 @@ const ENEMY_ICON: Record<string, string> = {
   gate_guard: "🛡️",
   tower_guard: "⛓️",
   ash_knight: "👹",
+  volg_demon: "😈",
+  azrem: "🌑",
   shade_hound: "🐕‍🦺",
   ash_possessed: "🧟",
   bear: "🐻",
@@ -369,6 +372,27 @@ function useCombatPlayback(s: GameState, t: UIText) {
           float("foe", String(e.dmg), "crit");
           sound.playFx("crit");
           await wait(520);
+        } else if (e.t === "breath") {
+          set({ foe: "lunge", shot: "orb-foe" });
+          sound.playFx("magic");
+          await wait(360);
+          me = Math.max(0, me - e.hp);
+          setDisp({ me, foe });
+          set({ me: "hurt", flash: "red-big", stage: "shake-big" });
+          float("me", `${e.hp}`, "crit");
+          sound.playFx("crit");
+          await wait(600);
+        } else if (e.t === "phase") {
+          set({ foe: "hurt crit", flash: "red-big", stage: "shake-big" });
+          sound.playFx("crit");
+          await wait(700);
+        } else if (e.t === "blood") {
+          me = Math.max(0, me - e.hp);
+          setDisp({ me, foe });
+          set({ me: "revive", flash: "white" });
+          float("me", `-${e.hp}`, "dmg");
+          sound.playFx("magic");
+          await wait(650);
         } else if (e.t === "retreat") {
           set({ foe: "escape" });
           await wait(600);
@@ -471,10 +495,23 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
               {d.magic ? `・${t.spellCost(d.spellCost)}` : ""}
             </small>
           </button>
-          <button className="btn flee" data-se="none" disabled={busy || playing || !!c.result} onClick={() => onAction({ type: "combat", move: "flee" })}>
-            {t.flee}
-            <small>{t.fleeRate(fleeP)}</small>
-          </button>
+          {c.noFlee ? (
+            <button className="btn flee" data-se="none" disabled>
+              {t.flee}
+              <small>{t.noFlee}</small>
+            </button>
+          ) : (
+            <button className="btn flee" data-se="none" disabled={busy || playing || !!c.result} onClick={() => onAction({ type: "combat", move: "flee" })}>
+              {t.flee}
+              <small>{t.fleeRate(fleeP)}</small>
+            </button>
+          )}
+          {canBlood(s) && (
+            <button className="btn blood" data-se="none" disabled={busy || playing} onClick={() => onAction({ type: "combat", move: "blood" })}>
+              {t.blood}
+              <small>{t.bloodNote}</small>
+            </button>
+          )}
           {c.demonic && s.bag.includes("holy_water") && (
             <button className="btn holy" data-se="none" disabled={busy || playing || !!c.result} onClick={() => onAction({ type: "combat", move: "holy" })}>
               {t.holyWater}

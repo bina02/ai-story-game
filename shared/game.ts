@@ -40,6 +40,10 @@ export const RECENT_SCENES = 4;
 export const PRE_CAPITAL_MERCHANT = true;
 /** 即位式の前夜に野営して回復する体力 */
 export const INTERLUDE_REST = 30;
+/** 北の塔: 鍵があれば灰の騎士は手負い (この体力から) */
+export const KNIGHT_KEY_HP = 60;
+/** 北の塔で王を救うと、一行の体力が回復する */
+export const TOWER_HEAL = 30;
 /** マップの最後の段階 (後半) と王都の段階 */
 export const LAST_STAGE = 5;
 export const CAPITAL_TIER = 6;
@@ -87,10 +91,17 @@ const TXT = {
       wile: "プレイヤーは策や説得で動いた。相手の心を動かす描写を入れる。",
     } as Record<string, string>,
     eclipse: "正午が近づき、太陽が少しずつ欠けていく。灰が濃くなる。",
-    sealHint: "これまで集めた兆しから、玉座の間の床下、北の塔の地下へ続く封印石への道に気づく。",
+    sealHint: "倒れたヴォルグの体から灰が剥がれ、床下へ吸い込まれていく。玉座の間の床が震え、北の塔の地下から灰が噴き上がる。器を失った灰の王が、弱った封印を内側から裂こうとしている。兆しを集めてきたあなたにだけ、それがわかる。",
     sealDown: "封印石へ降りる",
-    sealFace: "玉座の間で立ち向かう",
-    sealDone: "封印石に王家の血を捧げ、揺らいでいた封印をつなぎ直した。灰の騎士の動きが鈍る。",
+    sealFace: "玉座の間に残る",
+    volgFall: "灰が剥がれ、ヴォルグは人の姿に戻って崩れ落ちる。最後に妻と娘の名を呼び、静かに息を引き取る（死の描写はしない）。",
+    volgRise: "ヴォルグが王冠をかぶろうとした瞬間、一行が立ちはだかる。ヴォルグは左手の手袋を外す。灰の印から灰が広がり、その体を覆っていく。場面の終わりで最後の戦いが始まる。",
+    knightThrone: "北の塔へ行かなかったので、灰の騎士 (灰に憑かれた近衛隊長) がヴォルグの前に立ちはだかる。場面の終わりで戦いが始まる。",
+    towerKnight: "北の塔の地下、王が囚われた封印石の部屋の前を、灰の騎士 (灰に憑かれた近衛隊長) が守っている。場面の終わりで戦いが始まる。",
+    towerKey: "鍵で裏口から入り、騎士が気づく前に斬りかかれる。",
+    towerWin: "灰の騎士を倒し、地下牢の王を救い出した。王がリアンの手を取ると、温かな光が一行の傷を癒やす。",
+    abyss: "封印石の部屋。灰の王アズレムが封印を裂いて姿を現す。場面の終わりで、逃げ場のない戦いが始まる。",
+    abyssHeal: (who: string) => `${who}の光が一行を包み、体力と精神力が戻ってくる。`,
     merchantHint: "この場面の終わり近くに、流れの商人ロッコが近くまで来ている気配をさりげなく入れる（遠くの荷車の軋み、聞き覚えのある鈴の音、道端の新しい轍、噂話など）。ロッコ本人はまだ登場させない。",
     miraHalf: "ミラ「北の塔に、どうしても助けたい方がいるんです」——それ以上は言わず、唇を結んだ。",
     miraHalfRule: "ミラは王が生きていることをまだリアンに明かしていない。この場面でも明かさない（「助けたい方がいる」までにとどめる）。",
@@ -128,10 +139,17 @@ const TXT = {
       wile: "플레이어는 꾀나 설득으로 움직였다. 상대의 마음을 움직이는 묘사를 넣는다.",
     } as Record<string, string>,
     eclipse: "정오가 다가오며 해가 조금씩 이지러진다. 재가 짙어진다.",
-    sealHint: "지금까지 모은 징후로, 왕좌의 간 아래 북탑 지하로 이어지는 봉인석의 길을 알아챈다.",
+    sealHint: "쓰러진 볼그의 몸에서 재가 벗겨져 바닥 아래로 빨려 들어간다. 왕좌의 간 바닥이 떨리고, 북탑 지하에서 재가 솟구친다. 그릇을 잃은 재의 왕이 약해진 봉인을 안에서 찢으려 한다. 징후를 모아 온 당신만이 그것을 알아챈다.",
     sealDown: "봉인석으로 내려간다",
-    sealFace: "왕좌의 간에서 맞선다",
-    sealDone: "봉인석에 왕가의 피를 바쳐 흔들리던 봉인을 다시 이었다. 재의 기사의 움직임이 둔해진다.",
+    sealFace: "왕좌의 간에 남는다",
+    volgFall: "재가 벗겨지며 볼그는 사람의 모습으로 돌아와 쓰러진다. 마지막으로 아내와 딸의 이름을 부르고 조용히 숨을 거둔다(죽음 묘사는 하지 않는다).",
+    volgRise: "볼그가 왕관을 쓰려는 순간 일행이 막아선다. 볼그가 왼손 장갑을 벗는다. 재의 인장에서 재가 번져 몸을 덮어 간다. 장면 끝에서 마지막 싸움이 시작된다.",
+    knightThrone: "북탑에 가지 않았기 때문에 재의 기사(재에 홀린 근위대장)가 볼그 앞을 막아선다. 장면 끝에서 싸움이 시작된다.",
+    towerKnight: "북탑 지하, 왕이 갇힌 봉인석 방 앞을 재의 기사(재에 홀린 근위대장)가 지키고 있다. 장면 끝에서 싸움이 시작된다.",
+    towerKey: "열쇠로 뒷문을 열고 들어가, 기사가 알아채기 전에 먼저 벨 수 있다.",
+    towerWin: "재의 기사를 쓰러뜨리고 지하 감옥의 왕을 구해 냈다. 왕이 리안의 손을 잡자 따뜻한 빛이 일행의 상처를 낫게 한다.",
+    abyss: "봉인석 방. 재의 왕 아즈렘이 봉인을 찢고 모습을 드러낸다. 장면 끝에서 도망칠 곳 없는 싸움이 시작된다.",
+    abyssHeal: (who: string) => `${who}의 빛이 일행을 감싸고, 체력과 정신력이 돌아온다.`,
     merchantHint: "이 장면 끝 무렵에 떠돌이 상인 로코가 근처까지 와 있다는 기척을 은근히 넣는다(멀리서 들리는 짐수레 삐걱임, 귀에 익은 방울 소리, 길가의 새 바퀴 자국, 소문 등). 로코 본인은 아직 등장시키지 않는다.",
     miraHalf: "미라 「북탑에, 꼭 구하고 싶은 분이 계세요」 — 그 이상은 말하지 않고 입술을 다물었다.",
     miraHalfRule: "미라는 왕이 살아 있다는 것을 아직 리안에게 밝히지 않았다. 이 장면에서도 밝히지 않는다(「구하고 싶은 분이 있다」까지만).",
@@ -260,7 +278,7 @@ export async function act(prev: GameState, action: Action, ai: AiPort): Promise<
     case "continue": {
       const combatDone = s.phase === "combat" && !!s.combat?.result;
       if (!(s.phase === "story" && s.choices.length === 0) && !combatDone) fail();
-      if (combatDone) afterCombat(s);
+      if (combatDone) afterCombat(s, changes);
       scene = await onContinue(s, ai, changes);
       break;
     }
@@ -333,9 +351,13 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
         s.seg = throneSeg(s);
         return storyStep(s, c.text, ai, changes);
       case "seal_down":
-      case "seal_face":
-        if (c.fixed === "seal_down") s.flags.seal_restored = true;
+        s.seg = seg("throne", "azrem", "north_tower", 1);
         return storyStep(s, c.text, ai, changes);
+      case "seal_face":
+        // 玉座の間に残る: アズレムのことは知らないまま結末へ
+        s.endReason = "boss_win";
+        s.pending = "ending";
+        return "";
       case "a0":
       case "a1":
       case "a2":
@@ -411,10 +433,15 @@ function beginCombat(s: GameState, enemyId: string, opts?: CombatOpts) {
 function finaleCombatOpts(s: GameState, enemyId: string): CombatOpts {
   const f = s.flags;
   if (enemyId === "gate_guard") return { hpMult: f.gren_betrayed ? 1.2 : 1 };
-  if (enemyId === "tower_guard") return { hpMult: f.tower_layout ? 0.7 : 1 };
-  if (enemyId === "ash_knight")
+  if (enemyId === "ash_knight") {
+    if (s.seg.kind !== "tower") return {};
+    // 鍵があれば裏口から先制、騎士は手負い (体力 60/80)。塔の構造を知っていれば先制だけ
+    if (f.tower_key || f.baren_ally) return { foeSkip: 1, hpMult: KNIGHT_KEY_HP / enemyDef(enemyId).hp };
+    return f.tower_layout ? { foeSkip: 1 } : {};
+  }
+  if (enemyId === "volg_demon")
     return {
-      hpMult: (f.rebels_join ? 0.75 : 1) * (f.knights_join ? 0.85 : 1),
+      hpMult: (f.rebels_join ? 0.85 : 1) * (f.knights_join ? 0.9 : 1),
       defMod: (s.omens ?? 0) >= OMENS_WEAKNESS ? -2 : 0, // 兆しを集めて弱点を知っている
       foeSkip: f.volg_note ? 1 : 0, // 娘の紙片を見たヴォルグが一瞬ためらう
       bell: !!f.silver_bell,
@@ -422,8 +449,14 @@ function finaleCombatOpts(s: GameState, enemyId: string): CombatOpts {
   return {};
 }
 
+/** 隠しボス (封印が解けたアズレム) に挑めるか */
+export function azremEligible(s: GameState): boolean {
+  const f = s.flags;
+  return (s.omens ?? 0) >= OMENS_SEAL && !!f.seal_lore && s.alignment > -60 && !f.black_pact;
+}
+
 /** 戦闘が終わった後 (「次へ」を押したとき) の処理 */
-function afterCombat(s: GameState) {
+function afterCombat(s: GameState, changes: ChangeView[]) {
   const c = s.combat!;
   const result = c.result!;
   s.lastCombat = { enemy: c.enemy, result, rounds: c.round, revived: s.revived };
@@ -433,6 +466,15 @@ function afterCombat(s: GameState) {
   const sc = s.seg.combat;
   if (sc) sc.status = result === "win" ? "won" : result === "flee" ? "fled" : "lost";
 
+  // 隠しボスは負けても倒れても結末は変わらない (アズレムは北へ逃げ、灰の冬が始まる)
+  if (c.enemy === "azrem") {
+    if (result === "win") Object.assign(s.flags, { azrem_win: true, seal_restored: true });
+    else s.flags.azrem_fled = true;
+    s.hp = Math.max(1, s.hp);
+    s.endReason = "boss_win";
+    s.pending = "ending";
+    return;
+  }
   if (result === "lose" && !c.duel) {
     s.endReason = "down";
     s.pending = "ending";
@@ -449,15 +491,37 @@ function afterCombat(s: GameState) {
       }
       return;
     case "tower":
-      if (result === "win") s.flags.king_rescued = true;
+      if (result === "win") {
+        s.flags.king_rescued = true;
+        s.flags.knight_down = true;
+        const before = s.hp;
+        s.hp = Math.min(derived(s).maxHp, s.hp + TOWER_HEAL);
+        changes.push({ label: CHANGE_TEXT[s.lang].flag(FLAG_NAMES.king_rescued[s.lang]), reason: "", tone: "up" });
+        if (s.hp > before) changes.push({ label: `${STAT_NAMES[s.lang].hp} +${s.hp - before}`, reason: FLAG_NAMES.king_rescued[s.lang], tone: "up" });
+      }
       s.finale.tower = "fight";
       s.seg = throneSeg(s);
       s.pending = "story";
       return;
     case "throne":
-      if (result === "win") s.flags.boss_win = true;
-      s.endReason = result === "win" ? "boss_win" : "boss_flee";
-      s.pending = "ending";
+      if (result !== "win") {
+        s.endReason = "boss_flee";
+        s.pending = "ending";
+        return;
+      }
+      if (c.enemy === "ash_knight") {
+        s.flags.knight_down = true;
+        s.seg = throneSeg(s);
+      } else {
+        s.flags.boss_win = true;
+        if (!azremEligible(s)) {
+          s.endReason = "boss_win";
+          s.pending = "ending";
+          return;
+        }
+        s.seg = seg("throne", "seal", "throne_hall", 1);
+      }
+      s.pending = "story";
       return;
   }
   s.pending = "story";
@@ -799,13 +863,16 @@ async function onApproach(s: GameState, i: number, text: string, ai: AiPort, cha
 }
 
 /** 事件の戦闘: 策で回り込んだなら先制 (敵は1ラウンド動かない) */
+export const WILE_FIRST_STRIKE_UNTIL = 2;
 function eventCombatOpts(s: GameState): CombatOpts {
-  return s.seg.approach === "wile" ? { foeSkip: 1 } : {};
+  // 策で回り込んだ先制は序盤 (1〜2段階) だけ。後半の敵は油断しない
+  return s.seg.approach === "wile" && s.tier <= WILE_FIRST_STRIKE_UNTIL ? { foeSkip: 1 } : {};
 }
 
 /** 玉座の間: 兆しが十分なら、封印石へ降りる選択が先に出る */
 function throneSeg(s: GameState): Segment {
-  return seg("throne", "throne", "throne_hall", (s.omens ?? 0) >= OMENS_SEAL ? 2 : 1);
+  // 灰の騎士が残っていれば、ヴォルグの前に立ちはだかる
+  return seg("throne", s.flags.knight_down ? "volg" : "knight", "throne_hall", 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -1023,54 +1090,70 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       const f = s.flags;
       b = blankBrief(s, T.tower, PREMISE, T.toTower, placeName(s, "north_tower"));
       b.npcs = npcBrief(s, ["edric"], null);
-      if (f.tower_key || f.baren_ally) {
-        s.finale.tower = "key";
-        f.king_rescued = true;
-        changes.push({ label: CHANGE_TEXT[s.lang].flag(FLAG_NAMES.king_rescued[s.lang]), reason: T.tower, tone: "up" });
-        b.extra.push(s.lang === "ja" ? "鍵で北の塔の扉を開け、地下牢の王を救い出す。戦闘はない。" : "열쇠로 북탑 문을 열고 지하 감옥의 왕을 구해 낸다. 전투는 없다.");
-        b.isConclusion = true;
-        b.outcome = "rescued";
-        b.outcomeLabel = FLAG_NAMES.king_rescued[s.lang];
-      } else {
-        sg.combat = { enemy: "tower_guard", status: "none" };
-        b.combatNext = enemyName("tower_guard");
-        b.extra.push(
-          s.lang === "ja"
-            ? `鍵がないので看守と戦うしかない。${f.tower_layout ? "塔の構造を知っているので、看守の隙をつける。" : ""}`
-            : `열쇠가 없어 간수와 싸울 수밖에 없다. ${f.tower_layout ? "탑의 구조를 알고 있어 간수의 빈틈을 노릴 수 있다." : ""}`,
-        );
-      }
+      if (f.tower_key || f.baren_ally) s.finale.tower = "key";
+      sg.combat = { enemy: "ash_knight", status: "none" };
+      b.combatNext = enemyName("ash_knight");
+      b.extra.push(T.towerKnight);
+      if (f.tower_key || f.baren_ally || f.tower_layout) b.extra.push(T.towerKey);
       break;
     }
     case "throne": {
       const f = s.flags;
-      b = blankBrief(s, T.throne, PREMISE, T.throne, placeName(s, "throne_hall"));
-      b.npcs = npcBrief(s, f.king_rescued ? ["volg", "edric"] : ["volg"], null);
       const ja = s.lang === "ja";
-      b.beats.push(T.eclipse);
-      if (sg.total === 2 && sg.step === 1) {
-        // 兆しを集めた者だけが、封印石へ降りる道に気づく
-        b.extra.push(T.sealHint);
+      b = blankBrief(s, T.throne, PREMISE, T.throne, placeName(s, sg.map ?? "throne_hall"));
+      if (sg.id === "knight") {
+        b.npcs = npcBrief(s, ["volg"], null);
+        b.beats.push(T.eclipse);
+        b.extra.push(T.knightThrone);
+        sg.combat = { enemy: "ash_knight", status: "none" };
+        b.combatNext = enemyName("ash_knight");
+        break;
+      }
+      if (sg.id === "volg") {
+        b.npcs = npcBrief(s, f.king_rescued ? ["volg", "edric"] : ["volg"], null);
+        if (s.lastCombat?.enemy === "ash_knight" && s.lastCombat.result === "win" && f.king_rescued) b.beats.push(T.towerWin);
+        b.beats.push(T.eclipse);
+        b.extra.push(
+          strongEvidence(f)
+            ? ja ? "強い証拠（灰の契約書など）を人々の前に突きつける。" : "강한 증거(재의 계약서 등)를 사람들 앞에 내민다."
+            : f.regent_order || f.spy_confession || f.treaty_proof
+              ? ja ? "証拠は弱く、人々は半信半疑だ。" : "증거가 약해 사람들은 반신반의한다."
+              : ja ? "証拠はない。" : "증거는 없다.",
+        );
+        if (f.king_rescued) b.extra.push(ja ? "救い出した王が姿を現す。" : "구해 낸 왕이 모습을 드러낸다.");
+        if (f.heir_proof && (f.mira_tells_truth || s.characterId === "mira")) b.extra.push(ja ? "リアンの出生の秘密が明かされる。" : "리안의 출생의 비밀이 밝혀진다.");
+        if (f.rebels_join) b.extra.push(ja ? "ロウの義賊たちが加勢に駆けつける。" : "로우의 의적들이 가세하러 달려온다.");
+        if (f.knights_join) b.extra.push(ja ? "騎士団の生き残りが隣に並ぶ。" : "기사단의 생존자들이 곁에 선다.");
+        if (f.volg_note) b.extra.push(ja ? "娘の部屋の紙片のことを突きつけると、ヴォルグが一瞬ためらう。" : "딸의 방에서 찾은 쪽지 이야기를 꺼내자 볼그가 한순간 망설인다.");
+        b.beats.push(T.volgRise);
+        sg.combat = { enemy: "volg_demon", status: "none" };
+        b.combatNext = enemyName("volg_demon");
+        break;
+      }
+      if (sg.id === "seal") {
+        // ヴォルグを倒した。兆しを集めた者だけが、封印が裂けかけていることに気づく
+        b.npcs = npcBrief(s, f.king_rescued ? ["edric"] : [], null);
+        b.beats.push(T.volgFall, T.sealHint);
         b.fixedChoices = [T.sealDown, T.sealFace];
         b.fixedIds = ["seal_down", "seal_face"];
         break;
       }
-      if (f.seal_restored) b.beats.push(T.sealDone);
-      sg.combat = { enemy: "ash_knight", status: "none" };
-      b.combatNext = enemyName("ash_knight");
-      b.extra.push(
-        strongEvidence(f)
-          ? ja ? "強い証拠（密約書など）を人々の前に突きつける。" : "강한 증거(밀약서 등)를 사람들 앞에 내민다."
-          : f.regent_order || f.spy_confession || f.treaty_proof
-            ? ja ? "証拠は弱く、人々は半信半疑だ。" : "증거가 약해 사람들은 반신반의한다."
-            : ja ? "証拠はない。" : "증거는 없다.",
-      );
-      if (f.king_rescued) b.extra.push(ja ? "救い出した王が姿を現す。" : "구해 낸 왕이 모습을 드러낸다.");
-      if (f.heir_proof && (f.mira_tells_truth || s.characterId === "mira")) b.extra.push(ja ? "リアンの出生の秘密が明かされる。" : "리안의 출생의 비밀이 밝혀진다.");
-      if (f.rebels_join) b.extra.push(ja ? "ロウの義賊たちが加勢に駆けつける。" : "로우의 의적들이 가세하러 달려온다.");
-      if (f.knights_join) b.extra.push(ja ? "騎士団の生き残りが隣に並ぶ。" : "기사단의 생존자들이 곁에 선다.");
-      if (f.volg_note) b.extra.push(ja ? "娘の部屋の紙片のことを突きつけると、ヴォルグが一瞬ためらう。" : "딸의 방에서 찾은 쪽지 이야기를 꺼내자 볼그가 한순간 망설인다.");
-      b.extra.push(ja ? "追い詰められたヴォルグが灰の騎士 (灰に憑かれた近衛隊長) をけしかける。灰の王がヴォルグの口を借りて一度だけ語る。場面の終わりで最後の戦いが始まる。" : "궁지에 몰린 볼그가 재의 기사(재에 홀린 근위대장)를 내보낸다. 재의 왕이 볼그의 입을 빌려 한 번 말한다. 장면 끝에서 마지막 싸움이 시작된다.");
+      // sg.id === "azrem": 封印石の部屋。戦う前に体力と精神力が半分戻る
+      b.npcs = [];
+      b.beats.push(T.abyss);
+      if (!sg.applied) {
+        sg.applied = true;
+        const max = derived(s).maxHp;
+        const before = { hp: s.hp, mind: s.mind };
+        s.hp = Math.min(max, s.hp + Math.round(max / 2));
+        s.mind = Math.min(100, s.mind + 50);
+        const who = f.king_rescued ? character("edric").name[s.lang] : character("mira").name[s.lang];
+        b.beats.push(T.abyssHeal(who));
+        const N = STAT_NAMES[s.lang];
+        changes.push({ label: `${N.hp} +${s.hp - before.hp}・${N.mind} +${s.mind - before.mind}`, reason: T.abyssHeal(who), tone: "up" });
+      }
+      sg.combat = { enemy: "azrem", status: "none" };
+      b.combatNext = enemyName("azrem");
       break;
     }
   }
@@ -1168,18 +1251,19 @@ export function needsSummaryUpdate(s: GameState): boolean {
 // ---------------------------------------------------------------------------
 
 const END_REASON: Record<Lang, Record<EndReason, string>> = {
-  ja: { boss_win: "帝国の剣士に勝った", boss_flee: "最後の戦いから逃れた", down: "力尽きて倒れた", entry_fail: "王都に入れなかった", turn_limit: "時間切れで即位式に間に合わなかった" },
-  ko: { boss_win: "제국의 검사를 이겼다", boss_flee: "마지막 싸움에서 빠져나왔다", down: "힘이 다해 쓰러졌다", entry_fail: "왕도에 들어가지 못했다", turn_limit: "시간이 다해 즉위식에 늦었다" },
+  ja: { boss_win: "魔に堕ちたヴォルグを倒した", boss_flee: "最後の戦いから逃れた", down: "力尽きて倒れた", entry_fail: "王都に入れなかった", turn_limit: "時間切れで即位式に間に合わなかった" },
+  ko: { boss_win: "악마화한 볼그를 쓰러뜨렸다", boss_flee: "마지막 싸움에서 빠져나왔다", down: "힘이 다해 쓰러졌다", entry_fail: "왕도에 들어가지 못했다", turn_limit: "시간이 다해 즉위식에 늦었다" },
 };
 
 export async function finishGame(s: GameState, reason: EndReason, ai: AiPort) {
-  const famId = decideFamily(s, reason);
-  const fam = endingFamily(famId);
+  const base = endingFamily(decideFamily(s, reason));
+  // アズレムに勝てば、隠しエンディング「永遠の夜明け」が元の系列の上に重なる
+  const fam = s.flags.azrem_win ? endingFamily("eternal_dawn") : base;
   const brief: EndingBrief = {
     family: fam.id,
     familyTitle: fam.title[s.lang],
     category: fam.category,
-    skeleton: fam.skeleton[s.lang],
+    skeleton: fam === base ? base.skeleton[s.lang] : `${fam.skeleton[s.lang]}\n${base.title[s.lang]}: ${base.skeleton[s.lang]}`,
     reason: END_REASON[s.lang][reason],
   };
   const e = await ai.ending(s, brief);
@@ -1188,8 +1272,9 @@ export async function finishGame(s: GameState, reason: EndReason, ai: AiPort) {
     familyTitle: fam.title[s.lang],
     category: fam.category,
     title: e.title || fam.title[s.lang],
-    text: e.text + epilogue(s, fam.id),
+    text: e.text + epilogue(s),
     keyChoice: e.key_choice,
+    ...(fam !== base ? { baseFamily: base.id } : {}),
   };
   s.endReason = reason;
   s.ended = true;
@@ -1199,12 +1284,12 @@ export async function finishGame(s: GameState, reason: EndReason, ai: AiPort) {
   s.progress = 100;
 }
 
-/** 兆しによる結末の余韻 (結末の系列は変えない) */
-const GOOD_SEAL = ["dawn_coronation", "kings_return", "hidden_prince"];
-function epilogue(s: GameState, family: string): string {
+/** 結末の余韻 (結末の系列は変えない) */
+function epilogue(s: GameState): string {
   const ja = s.lang === "ja";
-  if (s.flags.seal_restored && GOOD_SEAL.includes(family))
-    return ja ? "\n\n封印は、ふたたび王家の血で結ばれた。北の空から灰が消えていった。" : "\n\n봉인은 다시 왕가의 피로 이어졌다. 북쪽 하늘에서 재가 걷혀 갔다.";
+  if (s.flags.azrem_win) return "";
+  if (s.flags.azrem_fled)
+    return ja ? "\n\nアズレムは灰をまとって北へ逃れた。灰の冬が、また始まろうとしている。" : "\n\n아즈렘은 재를 두르고 북쪽으로 달아났다. 재의 겨울이 다시 시작되려 한다.";
   if ((s.omens ?? 0) <= OMENS_FEW) return ja ? "\n\n北の空には、まだ灰が降っている。" : "\n\n북쪽 하늘에는 아직 재가 내린다.";
   return "";
 }

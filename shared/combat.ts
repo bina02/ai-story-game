@@ -1,6 +1,6 @@
 // ターン制の戦闘。選択肢は攻撃と逃走だけで、判定はすべてコードが行う (AI は呼ばない)。
 
-import { enemy as enemyDef, SOLO_ATK, SOLO_HP, TIERS } from "./data/enemies";
+import { enemy as enemyDef, SOLO_ATK, SOLO_ATK_BOSS, SOLO_HP, SOLO_HP_BOSS, TIERS } from "./data/enemies";
 import { character } from "./data/world";
 import type { Lang } from "./i18n";
 import { chance, int } from "./rng";
@@ -8,6 +8,18 @@ import { clamp, derived, mindLoss, tryRevive, type ReviveKind } from "./rules";
 import type { CombatFx, CombatMove, CombatState, GameState } from "./types";
 
 export const MAX_ROUNDS = 10;
+/** アズレムの「灰の息」 */
+export const BREATH_HP = 8;
+export const BREATH_MIND = 10;
+/** リアンの「王家の血で封印をつなぐ」: 体力を払い、敵の防御を 0 にする */
+export const BLOOD_COST = 15;
+export const BLOOD_ROUNDS = 2;
+
+/** この戦闘でリアンが王家の血の行動を使えるか */
+export function canBlood(s: GameState): boolean {
+  const c = s.combat;
+  return !!c && !c.result && s.characterId === "rian" && c.enemy === "azrem" && c.phase === 2 && s.hp > BLOOD_COST;
+}
 
 const LOG = {
   ja: {
@@ -23,6 +35,10 @@ const LOG = {
     holy: (e: string, d: number) => `聖水を浴びた${e}が身をよじる！（${d}ダメージ）`,
     salt: (e: string) => `塩袋がはじけ、${e}の一撃を押し返した！`,
     foeWait: (e: string) => `${e}は一瞬ためらい、動かない。`,
+    breath: (e: string, hp: number, mind: number) => `${e}の「灰の息」が吹きつける！（体力 -${hp}・精神力 -${mind}）`,
+    breathSalt: "塩袋がはじけ、灰の息を押し返した！",
+    blood: (hp: number) => `王家の血を封印石へ注ぎ、封印をつなぐ。（体力 -${hp}）灰の王の守りが崩れた！`,
+    noFlee: "逃げ場はない。",
     gold: (g: number) => `金貨 +${g}`,
     fleeOk: "うまく逃げ切った。",
     fleeSmoke: "煙玉で姿をくらました！",
@@ -51,6 +67,10 @@ const LOG = {
     holy: (e: string, d: number) => `성수를 뒤집어쓴 ${e}이(가) 몸부림친다! (${d} 피해)`,
     salt: (e: string) => `소금 주머니가 터지며 ${e}의 일격을 밀어냈다!`,
     foeWait: (e: string) => `${e}이(가) 한순간 망설이며 움직이지 않는다.`,
+    breath: (e: string, hp: number, mind: number) => `${e}의 「재의 숨결」이 몰아친다! (체력 -${hp}·정신력 -${mind})`,
+    breathSalt: "소금 주머니가 터지며 재의 숨결을 밀어냈다!",
+    blood: (hp: number) => `왕가의 피를 봉인석에 흘려 봉인을 잇는다. (체력 -${hp}) 재의 왕의 방어가 무너졌다!`,
+    noFlee: "도망칠 곳이 없다.",
     gold: (g: number) => `금화 +${g}`,
     fleeOk: "무사히 도망쳤다.",
     fleeSmoke: "연막탄으로 모습을 감췄다!",
@@ -75,19 +95,21 @@ export function startCombat(s: GameState, enemyId: string, opts: CombatOpts = {}
   const e = enemyDef(enemyId);
   const tier = TIERS[s.tier];
   const power = e.noScale ? 1 : tier.power;
-  const hp = opts.fixedHp ?? Math.max(5, Math.round(e.hp * power * SOLO_HP * (opts.hpMult ?? 1)));
+  const soloHp = e.solo?.[0] ?? (e.boss ? SOLO_HP_BOSS : SOLO_HP);
+  const soloAtk = e.solo?.[1] ?? (e.boss ? SOLO_ATK_BOSS : SOLO_ATK);
+  const hp = opts.fixedHp ?? Math.max(5, Math.round(e.hp * power * soloHp * (opts.hpMult ?? 1)));
   const c: CombatState = {
     enemy: enemyId,
     hp,
     maxHp: hp,
-    atk: [Math.max(1, Math.round(e.atk[0] * power * SOLO_ATK)), Math.max(1, Math.round(e.atk[1] * power * SOLO_ATK))],
+    atk: [Math.max(1, Math.round(e.atk[0] * power * soloAtk)), Math.max(1, Math.round(e.atk[1] * power * soloAtk))],
     def: Math.max(0, e.def + (opts.defMod ?? 0)),
     hit: e.hit,
     crit: e.crit,
     flee: e.flee + (opts.fleeBonus ?? 0),
     gold: e.gold ? Math.round(e.gold * tier.gold) : 0,
     round: 1,
-    maxRounds: MAX_ROUNDS,
+    maxRounds: e.maxRounds ?? MAX_ROUNDS,
     log: [LOG[s.lang].start(e.name[s.lang])],
     result: null,
     duel: !!e.duel,
@@ -95,7 +117,9 @@ export function startCombat(s: GameState, enemyId: string, opts: CombatOpts = {}
     smoke: s.buffs.smoke,
     whet: s.buffs.whet,
     demonic: !!e.demonic,
-    salt: !!e.demonic && !!s.buffs.salt,
+    salt: !!e.demonic && !e.breath && !!s.buffs.salt,
+    saltBreath: !!e.breath && !!s.buffs.salt,
+    noFlee: !!e.noFlee,
     foeSkip: opts.foeSkip ?? 0,
     bell: !!opts.bell,
   };
@@ -109,6 +133,7 @@ export function startCombat(s: GameState, enemyId: string, opts: CombatOpts = {}
 
 /** 1ラウンド進める。戻り値はこのラウンドのログ */
 export function combatRound(s: GameState, move: CombatMove): string[] {
+  // eslint-disable-next-line no-param-reassign
   const c = s.combat;
   if (!c || c.result) return [];
   const T = LOG[s.lang];
@@ -133,10 +158,40 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
     return true;
   };
 
+  // ボスの第2段階
+  const checkPhase = () => {
+    const p2 = enemyDef(c.enemy).phase2;
+    if (!p2 || c.phase || c.hp <= 0 || c.hp > c.maxHp * p2.at) return;
+    c.phase = 2;
+    c.atk = [c.atk[0] + (p2.atk ?? 0), c.atk[1] + (p2.atk ?? 0)];
+    c.def = Math.max(0, c.def + (p2.def ?? 0));
+    lines.push(p2.line[s.lang]);
+    fx.push({ t: "phase" });
+  };
+
   const enemyTurn = (): boolean => {
     if (c.round <= (c.foeSkip ?? 0)) {
       lines.push(T.foeWait(foe));
       fx.push({ t: "wait" });
+      return false;
+    }
+    const ed = enemyDef(c.enemy);
+    if (ed.breath && c.round % ed.breath === 0) {
+      // 灰の息: 命中判定なし
+      if (c.saltBreath) {
+        c.saltBreath = false;
+        lines.push(T.breathSalt);
+        fx.push({ t: "block" });
+        return false;
+      }
+      const hp = BREATH_HP;
+      const mind = BREATH_MIND;
+      s.hp = Math.max(0, s.hp - hp);
+      s.mind = Math.max(0, s.mind - mind);
+      lines.push(T.breath(foe, hp, mind));
+      fx.push({ t: "breath", hp, mind });
+      if (s.hp <= 0) return down("hp");
+      if (s.mind <= 0) return down("mind");
       return false;
     }
     if (c.salt) {
@@ -173,7 +228,19 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
     return false;
   };
 
-  if (move === "holy") {
+  // 王家の血で封印をつなぐ: 体力を払って守りを崩し、そのまま斬りかかる (このラウンドと次のラウンドは防御 0)
+  if (move === "blood") {
+    if (!canBlood(s)) return [];
+    s.hp -= BLOOD_COST;
+    c.exposed = BLOOD_ROUNDS;
+    lines.push(T.blood(BLOOD_COST));
+    fx.push({ t: "blood", hp: BLOOD_COST });
+    move = "attack";
+  }
+  if (move === "flee" && c.noFlee) {
+    lines.push(T.noFlee);
+    enemyTurn();
+  } else if (move === "holy") {
     const i = s.bag.indexOf("holy_water");
     if (i >= 0 && c.demonic) {
       s.bag.splice(i, 1);
@@ -181,6 +248,7 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
       c.hp = Math.max(0, c.hp - dmg);
       lines.push(T.holy(foe, dmg));
       fx.push({ t: "holy", dmg });
+      checkPhase();
       if (c.hp <= 0) {
         lines.push(enemyDef(c.enemy).faints ? T.faint(foe) : T.win(foe));
         fx.push({ t: "win" });
@@ -211,7 +279,9 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
     if (d.magic) s.mind = Math.max(0, s.mind - mindLoss(s, d.spellCost));
     if (chance(rng, d.hit)) {
       const base = int(rng, d.atk[0], d.atk[1]);
-      let dmg = Math.max(1, (d.magic ? base - Math.floor(c.def / 2) : base - c.def) + (c.demonic ? d.holy : 0));
+      const def = c.exposed ? 0 : c.def;
+      const half = d.magic && !enemyDef(c.enemy).wardMagic;
+      let dmg = Math.max(1, (half ? base - Math.floor(def / 2) : base - def) + (c.demonic ? d.holy : 0));
       const crit = chance(rng, d.crit);
       if (crit) dmg = Math.max(2, dmg * 2);
       if (crit) lines.push(T.crit);
@@ -222,6 +292,8 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
       lines.push(T.miss(me));
       fx.push({ t: "atk", who: "me", hit: false, dmg: 0, crit: false, magic: d.magic });
     }
+    if (c.exposed) c.exposed--;
+    checkPhase();
     if (c.hp <= 0) {
       lines.push(enemyDef(c.enemy).faints ? T.faint(foe) : T.win(foe));
       fx.push({ t: "win" });

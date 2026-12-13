@@ -40,14 +40,15 @@ describe("能力値と装備", () => {
 });
 
 describe("戦闘", () => {
-  it("段階で敵が強くなり、1人プレイは体力 ×0.6", () => {
+  it("段階で敵が強くなり、1人プレイは雑魚の体力 ×0.7・ボスは ×0.6", () => {
     const s = createInitialState("rian", "ja", 1);
     s.tier = 1;
-    expect(startCombat(s, "bandit").maxHp).toBe(18);
+    expect(startCombat(s, "bandit").maxHp).toBe(Math.round(30 * 1.1 * 0.7));
     s.tier = 3;
-    expect(startCombat(s, "bandit").maxHp).toBe(25);
+    expect(startCombat(s, "bandit").maxHp).toBe(Math.round(30 * 1.4 * 0.7));
     s.tier = 5;
-    expect(startCombat(s, "bandit").maxHp).toBe(32);
+    expect(startCombat(s, "bandit").maxHp).toBe(Math.round(30 * 1.8 * 0.7));
+    expect(startCombat(s, "volg_demon").maxHp).toBe(Math.round(130 * 0.6));
   });
   it("ミラの攻撃は精神力を3使う", () => {
     const s = createInitialState("mira", "ja", 7);

@@ -19,6 +19,13 @@ export type EnemyDef = {
   magic?: boolean; // 魔法攻撃: プレイヤーの防御力を半分だけ適用
   demonic?: boolean; // 悪魔の系統 (光・聖剣・王家の血がよく効く)
   faints?: boolean; // 倒しても死なず気を失う
+  /** 体力が最大の at (割合) 以下になると第2段階: 攻撃 +atk、防御 +def */
+  phase2?: { at: number; atk?: number; def?: number; line: L };
+  noFlee?: boolean; // 逃げられない
+  breath?: number; // このラウンドごとに「灰の息」(命中判定なし、体力 -8・精神力 -10)
+  maxRounds?: number; // 決着がつかず退くまでのラウンド数 (既定 10)
+  solo?: [number, number];
+  wardMagic?: boolean; // 魔法でも防御の半分を無視できない // 1人プレイの補正 [体力, 攻撃] を個別に決める
 };
 
 const n = (ja: string, ko: string): L => ({ ja, ko });
@@ -36,23 +43,37 @@ export const ENEMIES: EnemyDef[] = [
   { id: "tower_guard", name: n("北の塔の看守", "북탑의 간수"), hp: 45, atk: [8, 12], def: 3, hit: 70, flee: 50, gold: 0, crit: 5, attack: n("棍棒", "곤봉") },
   { id: "shade_hound", name: n("影の猟犬", "그림자 들개"), hp: 28, atk: [6, 9], def: 0, hit: 75, flee: 55, gold: 10, crit: 5, attack: n("影の牙", "그림자 송곳니"), demonic: true },
   { id: "ash_possessed", name: n("灰に憑かれた者", "재에 홀린 자"), hp: 35, atk: [7, 11], def: 1, hit: 65, flee: 60, gold: 15, crit: 5, attack: n("つるはし", "곡괭이"), demonic: true, faints: true },
-  { id: "ash_knight", name: n("灰の騎士", "재의 기사"), hp: 120, atk: [12, 17], def: 5, hit: 75, flee: 30, gold: 0, crit: 10, attack: n("灰の剣", "재의 검"), boss: true, noScale: true, demonic: true },
+  // 北の塔の中ボス。塔へ行かなければ玉座の間でヴォルグの前に立ちはだかる
+  { id: "ash_knight", name: n("灰の騎士", "재의 기사"), hp: 80, atk: [10, 14], def: 4, hit: 70, flee: 40, gold: 0, crit: 10, attack: n("灰の剣", "재의 검"), boss: true, noScale: true, demonic: true },
+  // 最終ボス
+  {
+    id: "volg_demon", name: n("魔に堕ちたヴォルグ", "악마화한 볼그"), hp: 130, atk: [12, 17], def: 5, hit: 75, flee: 30, gold: 0, crit: 10, attack: n("灰の手", "재의 손"), boss: true, noScale: true, demonic: true,
+    phase2: { at: 60 / 130, atk: 2, def: -1, line: n("影が立ち上がり、ヴォルグに重なる。「……器よ、まだ倒れるな」灰の王の声が、ヴォルグの口から響いた。", "그림자가 일어서 볼그와 겹친다. \"……그릇이여, 아직 쓰러지지 마라.\" 재의 왕의 목소리가 볼그의 입에서 울렸다.") },
+  },
+  // 隠しボス: 封印が解けた灰の王
+  {
+    id: "azrem", name: n("封印が解けたアズレム", "봉인이 풀린 아즈렘"), hp: 200, atk: [14, 19], def: 6, hit: 80, flee: 0, gold: 0, crit: 10, attack: n("灰の爪", "재의 발톱"), boss: true, noScale: true, demonic: true,
+    noFlee: true, breath: 3, maxRounds: 20, solo: [0.7, 0.8], wardMagic: true,
+    phase2: { at: 0.5, atk: 2, line: n("灰が冠の形に固まる。「灰の王冠」――アズレムの力が増した。", "재가 왕관 모양으로 굳는다. 「재의 왕관」―― 아즈렘의 힘이 커졌다.") },
+  },
 ];
 
 /** 段階ごとの倍率と商人の等級確率。tier 6 = 王都 (最終章) */
 export const TIERS: Record<1 | 2 | 3 | 4 | 5 | 6, { power: number; gold: number; shop: [number, number, number, number] }> = {
-  1: { power: 1.0, gold: 1.0, shop: [70, 25, 5, 0] },
-  2: { power: 1.2, gold: 1.25, shop: [55, 33, 10, 2] },
+  1: { power: 1.1, gold: 1.0, shop: [70, 25, 5, 0] },
+  2: { power: 1.3, gold: 1.25, shop: [55, 33, 10, 2] },
   3: { power: 1.4, gold: 1.5, shop: [45, 37, 15, 3] },
   4: { power: 1.6, gold: 1.75, shop: [30, 40, 24, 6] },
   5: { power: 1.8, gold: 2.0, shop: [20, 40, 30, 10] },
   6: { power: 1.8, gold: 2.0, shop: [20, 40, 30, 10] },
 };
 
-/** 1人プレイは敵の体力を ×0.6 (一人で戦うので) */
-export const SOLO_HP = 0.6;
-/** 1人プレイは敵の攻撃力も ×0.7 (2人なら反撃が二人に分かれるため。プレイテストで調整) */
-export const SOLO_ATK = 0.7;
+/** 1人プレイの補正: 雑魚の体力と攻撃力 (2人なら反撃が二人に分かれるため。プレイテストで「簡単すぎる」と言われて上げた) */
+export const SOLO_HP = 0.7;
+export const SOLO_ATK = 0.85;
+/** 1人プレイの補正: ボス (灰の騎士・ヴォルグ・アズレム) */
+export const SOLO_HP_BOSS = 0.6;
+export const SOLO_ATK_BOSS = 0.7;
 
 export function enemy(id: string): EnemyDef {
   const e = ENEMIES.find((x) => x.id === id);

@@ -192,9 +192,9 @@ export function computeProgress(s: GameState): number {
 export function truthStars(s: Pick<GameState, "omens">): number {
   return Math.min(5, Math.floor((s.omens ?? 0) / 2));
 }
-/** 兆しがこれだけあれば、灰の騎士の弱点を知っている (防御 -2) */
+/** 兆しがこれだけあれば、魔に堕ちたヴォルグの弱点を知っている (防御 -2) */
 export const OMENS_WEAKNESS = 4;
-/** 兆しがこれだけあれば、封印石へ降りる道が開く */
+/** 兆しがこれだけあれば、ヴォルグを倒した後に封印石へ降りる道が開く (隠しボス) */
 export const OMENS_SEAL = 8;
 /** 兆しがこれ以下なら、結末に「まだ灰が降る」余韻が付く */
 export const OMENS_FEW = 3;

@@ -56,9 +56,12 @@ export type CombatFx =
   | { t: "retreat" }
   | { t: "block" }
   | { t: "wait" }
-  | { t: "holy"; dmg: number };
+  | { t: "holy"; dmg: number }
+  | { t: "breath"; hp: number; mind: number }
+  | { t: "phase" }
+  | { t: "blood"; hp: number };
 
-export type CombatMove = "attack" | "flee" | "holy";
+export type CombatMove = "attack" | "flee" | "holy" | "blood";
 
 export type CombatState = {
   enemy: string;
@@ -83,6 +86,10 @@ export type CombatState = {
   salt?: boolean; // 塩袋: 最初の攻撃を防ぐ
   foeSkip?: number; // 敵が動かないラウンド数 (先制・ヴォルグのためらい)
   bell?: boolean; // 銀の鈴: 1ラウンド目の敵の命中 -20
+  phase?: 2; // ボスの第2段階に入った
+  saltBreath?: boolean; // 塩袋: アズレムの「灰の息」を一度防ぐ
+  exposed?: number; // 王家の血で封印をつないだ: 残りラウンドのあいだ敵の防御 0
+  noFlee?: boolean; // 逃げられない
 };
 
 export type NpcRel = { affinity: number; met: boolean; relation: "cooperate" | "refuse" | "betrayed" | null };
@@ -103,6 +110,7 @@ export type EndingView = {
   title: string;
   text: string;
   keyChoice: string;
+  baseFamily?: EndingFamilyId; // 隠しエンディングのとき、その下にある元の系列
 };
 
 export type GameState = {
