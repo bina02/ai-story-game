@@ -5,7 +5,7 @@ import { demoEnding, demoTurn } from "../shared/demo";
 import { act, buildBrief, createInitialState, drawEvent, type AiPort } from "../shared/game";
 import type { StateChange, TurnProposal } from "../shared/proposal";
 import { betrayChance, decideFamily, derived, tryRevive } from "../shared/rules";
-import { equip, giveItem, makeShop } from "../shared/shop";
+import { equip, giveItem, makeShop, sell, sellPrice } from "../shared/shop";
 import { applyChanges, validateProposal } from "../shared/validate";
 
 const demo: AiPort = { demo: true, model: null, turn: async (s, b) => demoTurn(s, b), ending: async (s, b) => demoEnding(s, b) };
@@ -32,10 +32,24 @@ describe("能力値と装備", () => {
       const s = createInitialState("rian", "ja", seed);
       s.tier = 3;
       const shop = makeShop(s, { seed }, "map");
-      expect(shop.stock).toHaveLength(4);
+      expect(shop.stock).toHaveLength(6);
       expect(shop.stock.some((x) => item(x.item).slot === "consumable")).toBe(true);
       expect(shop.stock.some((x) => item(x.item).user === "mira")).toBe(false);
     }
+  });
+  it("商店では装備を半額で売れる (装備中なら外れる)。商店の外では売れない", () => {
+    const s = createInitialState("rian", "ja", 1);
+    const w = "iron_sword";
+    s.gear.push(w);
+    expect(equip(s, w)).toBe(true);
+    expect(sell(s, w)).toBeNull();
+    s.shop = makeShop(s, { seed: 1 }, "map");
+    const gold = s.gold;
+    const g = sell(s, w);
+    expect(g).toBe(sellPrice(w));
+    expect(s.gold).toBe(gold + g!);
+    expect(s.equip.weapon).toBeNull();
+    expect(s.gear).not.toContain(w);
   });
 });
 

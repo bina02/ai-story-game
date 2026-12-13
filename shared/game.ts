@@ -65,7 +65,7 @@ import { castBrief, castMember, castOf, rollCameo } from "./cast";
 import { heroName, memoryBrief, remember, speechExamples, spreadRumors } from "./memory";
 import { aftermathNotes, bChoice, bChoices, canShake, CRYSTAL_HP, drainGuided, gateAftermath, HIDDEN_NOTE, MOTIVE_WILE, motiveHide, motiveTwist } from "./deep";
 import { bondList, pickReunion, recordBonds, reunionAt, reunionExtra } from "./reunion";
-import { buy, equip, giveItem, makeDarkShop, makeShop, rollMerchant, useItem } from "./shop";
+import { buy, equip, giveItem, makeDarkShop, makeShop, rollMerchant, sell, useItem } from "./shop";
 import type { Action, ChangeView, Choice, EndReason, FixedChoice, GameState, Segment, TurnView } from "./types";
 import { applyChanges, validateProposal, wantsChoices } from "./validate";
 
@@ -399,6 +399,13 @@ export async function act(prev: GameState, action: Action, ai: AiPort): Promise<
       const r = buy(s, action.itemId);
       if (r !== "ok") throw new ActionError(r);
       changes.push({ label: CHANGE_TEXT[s.lang].got(item(action.itemId).name[s.lang]), reason: "", tone: "up" });
+      break;
+    }
+    case "sell": {
+      if (s.phase !== "shop") fail();
+      const g = sell(s, action.itemId);
+      if (g === null) fail();
+      changes.push({ label: `${STAT_NAMES[s.lang].gold} +${g}`, reason: item(action.itemId).name[s.lang], tone: "up" });
       break;
     }
     case "leave_shop": {

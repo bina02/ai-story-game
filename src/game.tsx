@@ -13,6 +13,7 @@ import type { LogEntry } from "./storage";
 import { usePages } from "./dialog";
 import { canBlood, canPlead } from "../shared/combat";
 import { allyActive, allyGear, allyStats, canGive, mood, MOOD_FACE, MOOD_NAME } from "../shared/companion";
+import { sellPrice } from "../shared/shop";
 
 export function useTypewriter(text: string, speed: number) {
   // 何文字目まで出したかは「どの文のぶんか」と一緒に持つ。
@@ -663,6 +664,26 @@ function ShopView({ t, s, busy, changes, onAction }: { t: UIText; s: GameState; 
           );
         })}
       </ul>
+      {s.gear.length > 0 && (
+        <>
+          <h3>{t.sellTitle}</h3>
+          <ul className="stock">
+            {s.gear.map((id) => {
+              const it = item(id);
+              const on = Object.values(s.equip).includes(id);
+              return (
+                <li key={`sell-${id}`}>
+                  <ItemLine it={it} lang={s.lang} t={t} />
+                  <button className="btn buy" data-se="none" disabled={busy} onClick={() => onAction({ type: "sell", itemId: id })}>
+                    {`${t.sell} ${sellPrice(id)}G`}
+                    {on && <small>{t.equipped}</small>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
       <button className="btn primary" disabled={busy} onClick={() => onAction({ type: "leave_shop" })}>{t.leave}</button>
     </section>
   );

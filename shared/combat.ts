@@ -126,6 +126,9 @@ const LOG = {
 
 export type CombatOpts = { hpMult?: number; hpAdd?: number; fleeBonus?: number; fixedHp?: number; defMod?: number; foeSkip?: number; foeFirst?: boolean; bell?: boolean };
 
+/** 敵を倒したときの金貨の倍率 (商店をもっと使えるように 1.0 → 1.6) */
+export const KILL_GOLD = 1.6;
+
 /** 戦闘を始める。段階の倍率と1人プレイの補正をかけ、準備型の消耗品を使う */
 export function startCombat(s: GameState, enemyId: string, opts: CombatOpts = {}): CombatState {
   const e = enemyDef(enemyId);
@@ -145,7 +148,7 @@ export function startCombat(s: GameState, enemyId: string, opts: CombatOpts = {}
     hit: e.hit,
     crit: e.crit,
     flee: e.flee + (opts.fleeBonus ?? 0),
-    gold: e.gold ? Math.round(e.gold * tier.gold) : 0,
+    gold: e.gold ? Math.round(e.gold * tier.gold * KILL_GOLD) : 0,
     round: 1,
     maxRounds: e.maxRounds ?? MAX_ROUNDS,
     log: [LOG[s.lang].start(e.name[s.lang])],

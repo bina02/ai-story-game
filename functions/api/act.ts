@@ -7,7 +7,7 @@ import { makeAi } from "../_lib/game";
 import { error, json } from "../_lib/http";
 import { signState, verifyState } from "../_lib/sign";
 
-const TYPES = new Set(["choose", "continue", "combat", "map", "buy", "leave_shop", "equip", "use"]);
+const TYPES = new Set(["choose", "continue", "combat", "map", "buy", "sell", "leave_shop", "equip", "use", "give"]);
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   let body: { state?: GameState; sig?: string; action?: Action; model?: string };

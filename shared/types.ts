@@ -225,6 +225,7 @@ export type Action =
   | { type: "continue" }
   | { type: "combat"; move: CombatMove }
   | { type: "buy"; itemId: string }
+  | { type: "sell"; itemId: string }
   | { type: "leave_shop" }
   | { type: "equip"; itemId: string }
   | { type: "use"; itemId: string }

@@ -32,7 +32,11 @@ function price(s: GameState, it: ItemDef, half: boolean) {
   return Math.max(1, Math.round(it.price * (half ? 0.5 : 1) * (1 - disc / 100)));
 }
 
-/** 品物4つ (1つは必ず消耗品)。等級は段階ごとの確率で決まる */
+/** 店に並ぶ品物の数と、そのうち必ず入る消耗品の数 */
+export const SHOP_SIZE = 6;
+export const SHOP_CONSUMABLES = 2;
+
+/** 品物6つ (2つは必ず消耗品)。等級は段階ごとの確率で決まる */
 export function makeShop(s: GameState, rng: Rng, then: ShopState["then"]): ShopState {
   const probs = TIERS[s.tier].shop;
   const stock: string[] = [];
@@ -42,13 +46,13 @@ export function makeShop(s: GameState, rng: Rng, then: ShopState["then"]): ShopS
   };
   const rarity = () => weighted(rng, RARITIES.map((r, i) => ({ item: r, weight: probs[i] }))) ?? "common";
   const cons = ITEMS.filter((x) => x.inShop && x.slot === "consumable");
-  for (let tries = 0; stock.length < 1 && tries < 10; tries++) {
+  for (let tries = 0; stock.length < SHOP_CONSUMABLES && tries < 20; tries++) {
     const r = rarity();
     const it = pickOf(cons.filter((x) => x.rarity === r)) ?? pickOf(cons.filter((x) => x.rarity === "common"));
     if (it) stock.push(it.id);
   }
   const gear = ITEMS.filter((x) => x.inShop && x.slot !== "consumable" && stockable(s, x));
-  for (let tries = 0; stock.length < 4 && tries < 30; tries++) {
+  for (let tries = 0; stock.length < SHOP_SIZE && tries < 40; tries++) {
     const r = rarity();
     const it = pickOf([...gear, ...cons].filter((x) => x.rarity === r));
     if (it) stock.push(it.id);
@@ -100,6 +104,26 @@ export function buy(s: GameState, id: string): BuyResult {
   const c = s.companion;
   if (c && item(id).user === c.id) giveToAlly(s, id);
   return "ok";
+}
+
+/** 売り値: 値段の半分 (売っていない品は等級の目安から) */
+const RARITY_VALUE: Record<Rarity, number> = { common: 30, rare: 70, epic: 150, legendary: 300 };
+export function sellPrice(id: string): number {
+  const it = item(id);
+  return Math.max(5, Math.round((it.price || RARITY_VALUE[it.rarity]) * 0.5));
+}
+
+/** 持ち物の装備を売る (装備中なら外れる)。消耗品と相棒に渡した装備は売れない */
+export function sell(s: GameState, id: string): number | null {
+  const it = item(id);
+  if (!s.shop || it.slot === "consumable" || !s.gear.includes(id)) return null;
+  const slot = it.slot as "weapon" | "armor" | "accessory";
+  if (s.equip[slot] === id) s.equip[slot] = null;
+  s.gear.splice(s.gear.indexOf(id), 1);
+  const g = sellPrice(id);
+  s.gold += g;
+  s.hp = Math.min(s.hp, derived(s).maxHp);
+  return g;
 }
 
 /** 装備する (同じ欄の装備は持ち物に戻る)。体力の上限が変わったら合わせる */
