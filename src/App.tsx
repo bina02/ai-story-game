@@ -5,9 +5,11 @@ import { WORLDS } from "../shared/world";
 import { ApiError, chooseAction, startGame } from "./api";
 import { initialLang, UI, type UIText } from "./i18n";
 import { DEFAULT_SCENE_MODEL, isSceneModel, SCENE_MODELS, yenPerPlay } from "../shared/models";
+import { chapterOf, endingBgm, loadSoundSettings, sound, storyBgm, type SeId, type SoundSettings } from "./sound";
+import { CREDITS } from "./credits";
 import { addToDex, loadDex, loadLog, loadSave, writeLog, writeSave, type DexEntry, type LogEntry } from "./storage";
 
-type Screen = "title" | "select" | "story" | "ending" | "dex" | "settings";
+type Screen = "title" | "select" | "story" | "ending" | "dex" | "settings" | "credits";
 
 const world = (lang: Lang) => WORLDS.fallen_kingdom[lang];
 const saveLang = (s: ServerResponse | null | undefined): Lang => s?.state.lang ?? "ja";
@@ -40,6 +42,45 @@ export default function App() {
   });
   useEffect(() => localStorage.setItem("asg.model", model), [model]);
   const t = UI[lang];
+  const [soundSettings, setSoundSettingsState] = useState<SoundSettings>(() => loadSoundSettings());
+  const setSoundSettings = (s: SoundSettings) => {
+    setSoundSettingsState(s);
+    sound.setSettings(s);
+  };
+  // 物語の場面が出たときに鳴らす効果音 (数値の上下など)
+  const [pendingSe, setPendingSe] = useState<SeId[]>([]);
+
+  // 最初のタップで音を解禁。ボタンを押したら効果音 (data-se で種類を指定、"none" で鳴らさない)
+  useEffect(() => {
+    const unlock = () => sound.unlock();
+    const onClick = (e: MouseEvent) => {
+      const b = (e.target as Element | null)?.closest?.("button");
+      if (!b || b.disabled) return;
+      const se = b.dataset.se ?? "tap";
+      if (se !== "none") sound.playSe(se as SeId);
+    };
+    window.addEventListener("pointerdown", unlock, true);
+    window.addEventListener("keydown", unlock, true);
+    window.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("pointerdown", unlock, true);
+      window.removeEventListener("keydown", unlock, true);
+      window.removeEventListener("click", onClick, true);
+    };
+  }, []);
+
+  // 画面と物語の状況に合わせて BGM を切り替える
+  const bgm =
+    screen === "ending" && save?.view.ending
+      ? endingBgm(save.view.ending.category)
+      : screen === "story"
+        ? save?.state && !save.view.ending
+          ? storyBgm(save.state)
+          : save?.view.ending
+            ? "ch5"
+            : "ch1"
+        : "title";
+  useEffect(() => sound.playBgm(bgm), [bgm]);
 
   useEffect(() => {
     localStorage.setItem("asg.lang", lang);
@@ -55,7 +96,17 @@ export default function App() {
 
   const canContinue = !!save && !save.state.ended;
 
-  function persist(next: ServerResponse, choiceText: string | null) {
+  function persist(next: ServerResponse, choiceText: string | null, prev: ServerResponse | null) {
+    const ses: SeId[] = [];
+    if (next.view.scene) ses.push(!prev || chapterOf(prev.state) !== chapterOf(next.state) ? "chapter" : "page");
+    if (prev) {
+      const a = prev.state.stats;
+      const b = next.state.stats;
+      if (b.hp < a.hp || b.mental < a.mental || b.money < a.money) ses.push("down");
+      else if (b.hp > a.hp || b.mental > a.mental) ses.push("up");
+      if (b.money > a.money) ses.push("coin");
+    }
+    setPendingSe(ses);
     setSave(next);
     writeSave(next);
     if (next.view.scene) {
@@ -77,7 +128,7 @@ export default function App() {
     setScreen("story");
     try {
       const res = await startGame(characterId, lang, model);
-      persist(res, null);
+      persist(res, null, null);
       if (res.view.ending) setScreen("ending");
     } catch (e) {
       setErr(errorText(e, t));
@@ -94,7 +145,7 @@ export default function App() {
     setErr(null);
     try {
       const res = await chooseAction(save, choiceId, model);
-      persist(res, text);
+      persist(res, text, save);
     } catch (e) {
       setErr(errorText(e, t));
     } finally {
@@ -114,6 +165,7 @@ export default function App() {
           onContinue={() => setScreen(save?.view.ending ? "ending" : "story")}
           onDex={() => setScreen("dex")}
           onSettings={() => setScreen("settings")}
+          onCredits={() => setScreen("credits")}
         />
       )}
       {screen === "select" && (
@@ -127,6 +179,8 @@ export default function App() {
           busy={busy}
           error={err}
           textSpeed={textSpeed}
+          pendingSe={pendingSe}
+          clearPendingSe={() => setPendingSe([])}
           onChoose={choose}
           onEnding={() => setScreen("ending")}
           onTitle={() => setScreen("title")}
@@ -148,9 +202,13 @@ export default function App() {
           setFontSize={setFontSize}
           textSpeed={textSpeed}
           setTextSpeed={setTextSpeed}
+          sound={soundSettings}
+          setSound={setSoundSettings}
+          onCredits={() => setScreen("credits")}
           onBack={() => setScreen("title")}
         />
       )}
+      {screen === "credits" && <CreditsScreen t={t} lang={lang} onBack={() => setScreen("title")} />}
     </div>
   );
 }
@@ -164,6 +222,7 @@ function TitleScreen(props: {
   onContinue: () => void;
   onDex: () => void;
   onSettings: () => void;
+  onCredits: () => void;
 }) {
   const { t } = props;
   return (
@@ -179,6 +238,7 @@ function TitleScreen(props: {
         <button className="btn" onClick={props.onContinue} disabled={!props.canContinue}>{t.continue}</button>
         <button className="btn" onClick={props.onDex}>{t.dex}</button>
         <button className="btn ghost" onClick={props.onSettings}>{t.settings}</button>
+        <button className="link credits-link" onClick={props.onCredits}>{t.credits}</button>
       </nav>
     </main>
   );
@@ -190,7 +250,7 @@ function SelectScreen(props: { t: UIText; lang: Lang; error: string | null; onPi
   return (
     <main className="screen">
       <header className="bar">
-        <button className="link" onClick={props.onBack}>{t.back}</button>
+        <button className="link" data-se="back" onClick={props.onBack}>{t.back}</button>
         <span>{t.pickCharacter}</span>
         <span />
       </header>
@@ -201,7 +261,7 @@ function SelectScreen(props: { t: UIText; lang: Lang; error: string | null; onPi
         {w.playable.map((id) => {
           const c = w.characters.find((x) => x.id === id)!;
           return (
-            <button key={id} className="card" onClick={() => props.onPick(id)}>
+            <button key={id} data-se="choice" className="card" onClick={() => props.onPick(id)}>
               <div className="portrait" aria-hidden>{c.name.slice(0, 1)}</div>
               <div>
                 <h2>{c.name}<small>{c.age}</small></h2>
@@ -244,6 +304,8 @@ function StoryScreen(props: {
   busy: boolean;
   error: string | null;
   textSpeed: number;
+  pendingSe: SeId[];
+  clearPendingSe: () => void;
   onChoose: (id: string, text: string) => void;
   onEnding: () => void;
   onTitle: () => void;
@@ -259,6 +321,19 @@ function StoryScreen(props: {
     topRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [scene]);
 
+  // 場面が出た瞬間にページ/章の音、文字を出し終えたら数値の上下の音
+  const { pendingSe, clearPendingSe } = props;
+  const sceneSe = pendingSe.find((x) => x === "page" || x === "chapter");
+  useEffect(() => {
+    if (!busy && sceneSe) sound.playSe(sceneSe);
+  }, [busy, scene, sceneSe]);
+  useEffect(() => {
+    if (busy || !tw.done || pendingSe.length === 0) return;
+    const rest = pendingSe.filter((x) => x !== "page" && x !== "chapter");
+    clearPendingSe();
+    rest.forEach((x, i) => setTimeout(() => sound.playSe(x), i * 180));
+  }, [busy, tw.done, pendingSe, clearPendingSe]);
+
   const s = save?.state;
   const ending = save?.view.ending;
   const finalChoice = s?.endAfterChoice && !s.ended;
@@ -267,7 +342,7 @@ function StoryScreen(props: {
     <main className="screen story">
       <div ref={topRef} />
       <header className="status">
-        <button className="link" onClick={props.onTitle} aria-label={t.toTitleAria}>≡</button>
+        <button className="link" data-se="back" onClick={props.onTitle} aria-label={t.toTitleAria}>≡</button>
         {s ? (
           <>
             <Stat lang={gl} k="hp" v={s.stats.hp} />
@@ -328,7 +403,7 @@ function StoryScreen(props: {
             <div className="choices">
               {finalChoice && <p className="final">{t.finalChoice}</p>}
               {s.choices.map((c) => (
-                <button key={c.id} className={`choice tag-${c.tag}`} onClick={() => props.onChoose(c.id, c.text)}>
+                <button key={c.id} data-se="choice" className={`choice tag-${c.tag}`} onClick={() => props.onChoose(c.id, c.text)}>
                   {c.text}
                 </button>
               ))}
@@ -358,6 +433,9 @@ function Stat({ lang, k, v }: { lang: Lang; k: StatKey; v: number }) {
 function EndingScreen(props: { t: UIText; save: ServerResponse; isNew: boolean; onTitle: () => void; onDex: () => void }) {
   const e = props.save.view.ending!;
   const { t } = props;
+  useEffect(() => {
+    sound.playSe(endingBgm(e.category) === "good" ? "endGood" : "endBad");
+  }, [e.category]);
   return (
     <main className="screen ending">
       <p className="eyebrow">{t.categories[e.category] ?? e.category}</p>
@@ -387,7 +465,7 @@ function DexScreen({ t, lang, onBack }: { t: UIText; lang: Lang; onBack: () => v
   return (
     <main className="screen">
       <header className="bar">
-        <button className="link" onClick={open ? () => setOpen(null) : onBack}>{t.back}</button>
+        <button className="link" data-se="back" onClick={open ? () => setOpen(null) : onBack}>{t.back}</button>
         <span>{t.dex}</span>
         <span>{dex.length}</span>
       </header>
@@ -430,13 +508,16 @@ function SettingsScreen(props: {
   setFontSize: (n: number) => void;
   textSpeed: number;
   setTextSpeed: (n: number) => void;
+  sound: SoundSettings;
+  setSound: (s: SoundSettings) => void;
+  onCredits: () => void;
   onBack: () => void;
 }) {
-  const { t } = props;
+  const { t, sound: snd, setSound } = props;
   return (
     <main className="screen">
       <header className="bar">
-        <button className="link" onClick={props.onBack}>{t.back}</button>
+        <button className="link" data-se="back" onClick={props.onBack}>{t.back}</button>
         <span>{t.settings}</span>
         <span />
       </header>
@@ -471,7 +552,25 @@ function SettingsScreen(props: {
           <option value={0}>{t.speeds[3]}</option>
         </select>
       </label>
+      <VolumeRow
+        label={t.bgmVolume}
+        value={snd.bgm}
+        muted={snd.bgmMuted}
+        muteLabel={t.mute}
+        onValue={(v) => setSound({ ...snd, bgm: v, bgmMuted: false })}
+        onMuted={(m) => setSound({ ...snd, bgmMuted: m })}
+      />
+      <VolumeRow
+        label={t.seVolume}
+        value={snd.se}
+        muted={snd.seMuted}
+        muteLabel={t.mute}
+        onValue={(v) => setSound({ ...snd, se: v, seMuted: false })}
+        onMuted={(m) => setSound({ ...snd, seMuted: m })}
+        onRelease={() => sound.playSe("tap")}
+      />
       <p className="note">{t.accountNote}</p>
+      <button className="btn ghost" onClick={props.onCredits}>{t.credits}</button>
     </main>
   );
 }
@@ -486,4 +585,82 @@ function errorText(e: unknown, t: UIText): string {
 
 function formatYen(v: number): string {
   return v < 10 ? v.toFixed(1) : String(Math.round(v));
+}
+
+function VolumeRow(props: {
+  label: string;
+  value: number;
+  muted: boolean;
+  muteLabel: string;
+  onValue: (v: number) => void;
+  onMuted: (m: boolean) => void;
+  onRelease?: () => void;
+}) {
+  return (
+    <div className="setting">
+      <span>
+        {props.label}: {props.muted ? "—" : props.value}
+      </span>
+      <div className="volume">
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={props.value}
+          aria-label={props.label}
+          onChange={(e) => props.onValue(Number(e.target.value))}
+          onPointerUp={props.onRelease}
+          onKeyUp={props.onRelease}
+          className={props.muted ? "muted" : ""}
+        />
+        <button
+          className={`mute ${props.muted ? "on" : ""}`}
+          data-se="none"
+          aria-pressed={props.muted}
+          onClick={() => props.onMuted(!props.muted)}
+        >
+          {props.muted ? "🔇" : "🔊"} {props.muteLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CreditsScreen({ t, lang, onBack }: { t: UIText; lang: Lang; onBack: () => void }) {
+  return (
+    <main className="screen credits">
+      <header className="bar">
+        <button className="link" data-se="back" onClick={onBack}>{t.back}</button>
+        <span>{t.credits}</span>
+        <span />
+      </header>
+      {CREDITS.map((sec) => (
+        <section key={sec.role.ja}>
+          <h2>{sec.role[lang]}</h2>
+          <p className="credit-name">
+            {sec.url ? (
+              <a href={sec.url} target="_blank" rel="noreferrer">{sec.name}</a>
+            ) : (
+              sec.name
+            )}
+          </p>
+          {sec.license && (
+            <p className="note">
+              <a href={sec.license.url} target="_blank" rel="noreferrer">{sec.license.name}</a>
+              {sec.license.name.startsWith("CC BY") && ` — ${t.creditsChanged}`}
+            </p>
+          )}
+          {sec.items && (
+            <ul>
+              {sec.items.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+      <p className="note">{t.creditsNote}</p>
+    </main>
+  );
 }
