@@ -28,3 +28,9 @@ export function yenPerPlay(m: SceneModel): number {
   const perTurnUsd = (5000 * m.inputPerM + 800 * m.outputPerM) / 1_000_000;
   return perTurnUsd * 25 * 150;
 }
+
+/** 画面から届いたモデル名を一覧で確かめる。一覧にないものは既定値 (fallback も一覧になければ Haiku)。 */
+export function resolveSceneModel(requested: unknown, fallback?: string): string {
+  if (isSceneModel(requested)) return requested;
+  return isSceneModel(fallback) ? fallback : DEFAULT_SCENE_MODEL;
+}
