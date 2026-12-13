@@ -34,7 +34,7 @@ function logUsage(kind: string, u: Usage) {
 }
 
 async function propose(env: Env, state: GameState, choiceText: string | null): Promise<TurnProposal> {
-  if (isDemo(env)) return mockTurn(state);
+  if (isDemo(env)) return mockTurn(state, choiceText);
   const world = getWorld(state.worldId);
   const input = turnInput(state, world, choiceText);
 
@@ -91,7 +91,7 @@ export async function generateEnding(
   reason: string,
 ): Promise<EndingView> {
   if (isDemo(env)) {
-    const m = mockEnding(state);
+    const m = mockEnding(state, finalChoice);
     return { title: m.title, category: m.category, text: m.text, keyChoice: m.key_choice };
   }
   const world = getWorld(state.worldId);
