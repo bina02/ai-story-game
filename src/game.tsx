@@ -13,25 +13,27 @@ import type { LogEntry } from "./storage";
 import { usePages } from "./dialog";
 
 export function useTypewriter(text: string, speed: number) {
-  const [n, setN] = useState(0);
+  // 何文字目まで出したかは「どの文のぶんか」と一緒に持つ。
+  // 文が変わった最初の描画で、前の文字数のまま新しい文が全部見えてしまうのを防ぐ
+  const [st, setSt] = useState({ text, n: 0 });
+  const instant = !text || speed <= 0;
+  const n = instant ? text.length : st.text === text ? st.n : 0;
   useEffect(() => {
-    setN(0);
-    if (!text || speed <= 0) {
-      setN(text.length);
-      return;
-    }
+    if (instant) return;
+    setSt({ text, n: 0 });
     const id = setInterval(() => {
-      setN((v) => {
-        if (v >= text.length) {
+      setSt((v) => {
+        if (v.text !== text) return { text, n: 1 };
+        if (v.n >= text.length) {
           clearInterval(id);
           return v;
         }
-        return v + 1;
+        return { text, n: v.n + 1 };
       });
     }, speed);
     return () => clearInterval(id);
-  }, [text, speed]);
-  return { shown: text.slice(0, n), done: n >= text.length, skip: () => setN(text.length) };
+  }, [text, speed, instant]);
+  return { shown: text.slice(0, n), done: n >= text.length, skip: () => setSt({ text, n: text.length }) };
 }
 
 type GameProps = {
@@ -164,8 +166,10 @@ function StoryView(props: GameProps) {
   const scene = s.recent.at(-1)?.scene ?? "";
   const measureRef = useRef<HTMLParagraphElement>(null);
   const pages = usePages(scene, s.lang, measureRef);
-  const [page, setPage] = useState(0);
-  useEffect(() => setPage(0), [scene]);
+  // 何ページ目かも場面と一緒に持つ (場面が変わった最初の描画から1ページ目を出す)
+  const [pg, setPg] = useState({ scene, page: 0 });
+  const page = pg.scene === scene ? pg.page : 0;
+  const setPage = (p: number) => setPg({ scene, page: p });
   const cur = Math.min(page, pages.length - 1);
   const tw = useTypewriter(pages[cur] ?? "", props.textSpeed);
   const last = cur >= pages.length - 1;
