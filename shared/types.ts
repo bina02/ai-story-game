@@ -42,6 +42,16 @@ export type Segment = {
   applied: boolean; // 事件の結果の効果を反映済み
 };
 
+/** 1ラウンドで起きたこと (画面の演出用) */
+export type CombatFx =
+  | { t: "atk"; who: "me" | "foe"; hit: boolean; dmg: number; crit: boolean; magic: boolean }
+  | { t: "flee"; ok: boolean; smoke: boolean }
+  | { t: "down" }
+  | { t: "revive" }
+  | { t: "win" }
+  | { t: "yield" }
+  | { t: "retreat" };
+
 export type CombatState = {
   enemy: string;
   hp: number;
@@ -60,6 +70,7 @@ export type CombatState = {
   boss: boolean;
   smoke: boolean; // 煙玉 (最初の逃走は必ず成功)
   whet: boolean; // 研ぎ石 (攻撃力 +3)
+  fx?: CombatFx[]; // 直前のラウンドの出来事
 };
 
 export type NpcRel = { affinity: number; met: boolean; relation: "cooperate" | "refuse" | "betrayed" | null };

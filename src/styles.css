@@ -149,14 +149,6 @@ html[lang="ko"] body { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyu
 
 /* 戦闘 */
 .combat { display: flex; flex-direction: column; gap: 14px; animation: fade 0.3s; }
-.enemy { display: flex; gap: 14px; align-items: center; padding: 14px; border-radius: 12px; background: var(--panel); border: 1px solid #5a2a24; }
-.enemy.boss { border-color: var(--gold); box-shadow: 0 0 18px #d8b46a33; }
-.enemy-portrait { flex: 0 0 64px; height: 64px; border-radius: 12px; display: grid; place-items: center; font-size: 28px; background: linear-gradient(135deg, #3a1f1a, #1f1a16); color: var(--red); border: 1px solid #5a2a24; }
-.enemy-info { flex: 1; display: flex; flex-direction: column; gap: 6px; }
-.enemy-info h2 { margin: 0; font-size: 20px; }
-.enemy-info small { color: var(--muted); font-family: system-ui, sans-serif; }
-.enemy-hp { height: 8px; }
-.enemy-hp span { background: var(--red); }
 .combat-log { list-style: none; padding: 10px 12px; margin: 0; min-height: 130px; background: #191512; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; line-height: 1.8; }
 .combat-log li { color: var(--muted); }
 .combat-log li.new { color: var(--text); animation: fade 0.3s; }
@@ -209,3 +201,98 @@ html[lang="ko"] body { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyu
 .game > .btn, .combat-result .btn, .shop > .btn { width: 100%; margin-top: 8px; }
 .slot { display: flex; flex-direction: column; gap: 2px; }
 .slot-name { margin-right: 8px; }
+
+/* 戦闘の舞台 */
+.stage { position: relative; height: 270px; border-radius: 14px; overflow: hidden; border: 1px solid #4a2c24;
+  background: radial-gradient(120% 70% at 70% 30%, #3a2a22 0%, #1d1713 55%, #120e0c 100%); }
+.stage::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 38%;
+  background: linear-gradient(180deg, transparent, #0c0908 90%); pointer-events: none; }
+.stage.boss { border-color: var(--gold); box-shadow: 0 0 20px #d8b46a33 inset; }
+.stage-round { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font: 12px system-ui, sans-serif; color: var(--muted); z-index: 3; }
+.plate { position: absolute; z-index: 3; width: 46%; padding: 6px 10px; border-radius: 10px; background: #0f0c0bcc; border: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 4px; font-family: system-ui, sans-serif; }
+.plate strong { font-size: 14px; }
+.plate small { color: var(--muted); font-size: 11px; }
+.plate .meter { height: 7px; }
+.plate .meter span { transition: width 0.45s ease-out; }
+.plate-foe { top: 28px; left: 10px; }
+.plate-foe .meter span { background: var(--red); }
+.plate-me { bottom: 12px; right: 10px; }
+.fighter { position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: center; }
+.fighter.foe { top: 34px; right: 14%; }
+.fighter.me { bottom: 22px; left: 12%; }
+.sprite { display: grid; place-items: center; border-radius: 50%; line-height: 1; user-select: none; }
+.sprite-foe { width: 92px; height: 92px; font-size: 56px; background: radial-gradient(circle at 40% 35%, #5a2a24, #2a1512 70%); border: 2px solid #7a3a30;
+  animation: bob 2.4s ease-in-out infinite; }
+.sprite-foe.boss { width: 112px; height: 112px; font-size: 68px; border-color: var(--gold); box-shadow: 0 0 24px #d8b46a55; }
+.sprite-me { width: 78px; height: 78px; font-size: 34px; font-weight: 700; color: #fff; border: 2px solid var(--gold);
+  animation: bob 2.8s ease-in-out infinite reverse; }
+.sprite-rian { background: radial-gradient(circle at 40% 35%, #4a6a8a, #1e2a38 70%); }
+.sprite-mira { background: radial-gradient(circle at 40% 35%, #7a4a8a, #2a1838 70%); }
+.shadow { width: 70%; height: 10px; margin-top: 4px; border-radius: 50%; background: #000a; filter: blur(2px); }
+@keyframes bob { 50% { transform: translateY(-4px); } }
+
+/* 動き */
+.fighter.me.lunge { animation: lunge-me 0.34s ease-out; }
+.fighter.foe.lunge { animation: lunge-foe 0.34s ease-out; }
+@keyframes lunge-me { 40% { transform: translate(60px, -36px) scale(1.08); } }
+@keyframes lunge-foe { 40% { transform: translate(-60px, 36px) scale(1.08); } }
+.fighter.hurt .sprite { animation: hurt 0.4s steps(2, jump-none) 1; }
+.fighter.hurt { animation: knock 0.35s ease-out; }
+.fighter.foe.hurt.crit { animation: knock 0.45s ease-out; }
+.fighter.foe.hurt.crit .sprite { animation: hurt 0.5s steps(3, jump-none) 1; }
+@keyframes hurt { 0%, 100% { filter: none; } 50% { filter: brightness(3) saturate(0); } }
+@keyframes knock { 30% { transform: translateX(10px); } 60% { transform: translateX(-6px); } }
+.fighter.dodge { animation: dodge 0.45s ease-out; }
+@keyframes dodge { 40% { transform: translateX(-26px) skewX(-8deg); opacity: 0.6; } }
+.fighter.me.escape { animation: escape-me 0.6s ease-in forwards; }
+.fighter.foe.escape { animation: escape-foe 0.6s ease-in forwards; }
+@keyframes escape-me { to { transform: translateX(-180px); opacity: 0; } }
+@keyframes escape-foe { to { transform: translateX(180px); opacity: 0; } }
+.fighter.stumble { animation: stumble 0.5s ease-out; }
+@keyframes stumble { 30% { transform: translateX(-30px) rotate(-8deg); } 60% { transform: translateX(-10px) rotate(4deg); } }
+.fighter.down { animation: down 0.6s ease-in forwards; }
+@keyframes down { to { transform: translateY(10px) rotate(-12deg); filter: grayscale(1) brightness(0.5); opacity: 0.6; } }
+.fighter.revive .sprite { animation: revive 0.7s ease-out; }
+@keyframes revive { 0% { filter: grayscale(1) brightness(0.5); } 50% { box-shadow: 0 0 30px 10px #7fb48a; filter: brightness(1.6); } }
+.fighter.defeat { animation: defeat 0.7s ease-in forwards; }
+@keyframes defeat { 30% { filter: brightness(3); } to { transform: translateY(20px) scale(0.6); opacity: 0; filter: brightness(0.3); } }
+.stage.shake { animation: shake 0.3s; }
+.stage.shake-big { animation: shake 0.45s 1, zoom 0.45s 1; }
+@keyframes shake { 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, -1px); } }
+@keyframes zoom { 30% { scale: 1.04; } }
+
+/* 攻撃の効果 */
+.shot { position: absolute; z-index: 4; pointer-events: none; }
+.shot-slash { top: 40px; right: 12%; width: 110px; height: 110px; }
+.shot-slash::before, .shot-slash::after { content: ""; position: absolute; left: -10%; top: 50%; width: 120%; height: 4px; border-radius: 4px;
+  background: linear-gradient(90deg, transparent, #fff, #ffe9a8, transparent); box-shadow: 0 0 12px #fff; transform: rotate(-35deg) scaleX(0); animation: slash 0.28s ease-out forwards; }
+.shot-slash::after { transform: rotate(35deg) scaleX(0); animation-delay: 0.08s; }
+@keyframes slash { 60% { transform: rotate(var(--r, -35deg)) scaleX(1); opacity: 1; } to { transform: rotate(var(--r, -35deg)) scaleX(1); opacity: 0; } }
+.shot-slash::after { --r: 35deg; }
+.shot-orb { left: calc(12% + 22px); bottom: 50px; width: 34px; height: 34px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, #c9a6ff 40%, #7a4aff00 70%); box-shadow: 0 0 24px 8px #b38cff; animation: orb 0.36s ease-in forwards; }
+@keyframes orb { to { transform: translate(min(52vw, 210px), -150px) scale(1.6); } }
+.shot-dust, .shot-smoke { left: 8%; bottom: 20px; width: 120px; height: 80px; border-radius: 50%;
+  background: radial-gradient(circle, #c8bca8aa, #c8bca800 70%); animation: puff 0.6s ease-out forwards; }
+.shot-smoke { width: 100%; left: 0; height: 100%; bottom: 0; background: radial-gradient(circle at 25% 75%, #ddd, #8888 40%, #0000 75%); }
+@keyframes puff { from { transform: scale(0.3); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+.flash { position: absolute; inset: 0; z-index: 5; pointer-events: none; animation: flash 0.35s ease-out forwards; }
+.flash-white { background: #fff; }
+.flash-red { background: radial-gradient(circle, transparent 40%, #c0302099 100%); }
+.flash-red-big { background: radial-gradient(circle, #c0302033 20%, #c03020cc 100%); }
+@keyframes flash { from { opacity: 0.85; } to { opacity: 0; } }
+
+/* 浮かぶ数字 */
+.float { position: absolute; top: -6px; left: 50%; z-index: 6; white-space: nowrap; font: 800 26px system-ui, sans-serif;
+  color: #fff; text-shadow: 0 2px 0 #000, 0 0 8px #000; transform: translateX(-50%); animation: float 0.95s ease-out forwards; pointer-events: none; }
+.float-crit { font-size: 34px; color: #ffd54a; text-shadow: 0 2px 0 #7a3a00, 0 0 14px #ff8a00; animation-name: float-crit; }
+.float-miss { font-size: 20px; color: #bbb; }
+.float-info { font-size: 20px; color: var(--blue); }
+.float-heal { font-size: 22px; color: var(--green); }
+@keyframes float { 0% { opacity: 0; transform: translate(-50%, 10px) scale(0.6); } 20% { opacity: 1; transform: translate(-50%, -10px) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -52px) scale(1); } }
+@keyframes float-crit { 0% { opacity: 0; transform: translate(-50%, 10px) scale(0.4) rotate(-8deg); } 25% { opacity: 1; transform: translate(-50%, -14px) scale(1.35) rotate(3deg); } 100% { opacity: 0; transform: translate(-50%, -60px) scale(1.1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .stage *, .stage { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; }
+}

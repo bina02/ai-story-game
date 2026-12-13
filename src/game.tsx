@@ -2,12 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 import { enemy as enemyDef } from "../shared/data/enemies";
 import { item, itemEffect, type ItemDef } from "../shared/data/items";
-import { MAPS } from "../shared/data/world";
+import { character, MAPS } from "../shared/data/world";
 import { ALIGN_NAMES, STAT_NAMES, type Lang } from "../shared/i18n";
 import { SCENE_MODELS } from "../shared/models";
 import { alignZone, derived, truthStars } from "../shared/rules";
 import type { Action, ChangeView, GameState, ServerResponse } from "../shared/types";
 import type { UIText } from "./i18n";
+import { sound } from "./sound";
 import type { LogEntry } from "./storage";
 
 export function useTypewriter(text: string, speed: number) {
@@ -199,33 +200,199 @@ function StoryView(props: GameProps) {
   );
 }
 
+const ENEMY_ICON: Record<string, string> = {
+  wolves: "🐺",
+  bandit: "🪓",
+  pursuer: "🏹",
+  mercenary: "⚔️",
+  spy: "🗡️",
+  rou_duel: "🤺",
+  gate_guard: "🛡️",
+  tower_guard: "⛓️",
+  imperial_blade: "👹",
+};
+
+type Side = "me" | "foe";
+type Float = { id: number; side: Side; text: string; kind: "dmg" | "crit" | "miss" | "info" | "heal" };
+type Anim = { me: string; foe: string; stage: string; flash: string; shot: string };
+const IDLE: Anim = { me: "", foe: "", stage: "", flash: "", shot: "" };
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** 戦闘ラウンドの出来事 (state.combat.fx) を順に演出する */
+function useCombatPlayback(s: GameState, t: UIText) {
+  const c = s.combat!;
+  const sig = `${c.enemy}:${c.round}:${c.hp}:${s.hp}:${c.result ?? ""}:${c.log.length}`;
+  const prev = useRef<{ sig: string; meHp: number; foeHp: number } | null>(null);
+  const [anim, setAnim] = useState<Anim>(IDLE);
+  const [floats, setFloats] = useState<Float[]>([]);
+  const [disp, setDisp] = useState({ me: s.hp, foe: c.hp });
+  const [playing, setPlaying] = useState(false);
+  const fid = useRef(0);
+
+  useEffect(() => {
+    const before = prev.current;
+    prev.current = { sig, meHp: s.hp, foeHp: c.hp };
+    const fx = c.fx ?? [];
+    // 初めて表示したとき (再読み込み・戦闘開始) は演出しない
+    if (!before || before.sig === sig || fx.length === 0) {
+      setDisp({ me: s.hp, foe: c.hp });
+      return;
+    }
+    let alive = true;
+    let me = before.meHp;
+    let foe = before.foeHp;
+    const float = (side: Side, text: string, kind: Float["kind"]) => {
+      const id = ++fid.current;
+      setFloats((f) => [...f.slice(-5), { id, side, text, kind }]);
+    };
+    const set = (a: Partial<Anim>) => alive && setAnim((x) => ({ ...x, ...a }));
+    setDisp({ me, foe });
+    setPlaying(true);
+    (async () => {
+      for (const e of fx) {
+        if (!alive) return;
+        set(IDLE);
+        await wait(30);
+        if (e.t === "atk" && e.who === "me") {
+          set({ me: "lunge", shot: e.magic ? "orb" : "slash" });
+          sound.playFx(e.magic ? "magic" : "slash");
+          await wait(e.magic ? 360 : 220);
+          if (e.hit) {
+            foe = Math.max(0, foe - e.dmg);
+            setDisp({ me, foe });
+            set({ foe: e.crit ? "hurt crit" : "hurt", flash: e.crit ? "white" : "", stage: e.crit ? "shake-big" : "" });
+            float("foe", e.crit ? `${e.dmg} ${t.fx.crit}` : String(e.dmg), e.crit ? "crit" : "dmg");
+            sound.playFx(e.crit ? "crit" : "hit");
+          } else {
+            set({ foe: "dodge" });
+            float("foe", t.fx.miss, "miss");
+            sound.playFx("miss");
+          }
+          await wait(520);
+        } else if (e.t === "atk") {
+          set({ foe: "lunge" });
+          await wait(220);
+          if (e.hit) {
+            me = Math.max(0, me - e.dmg);
+            setDisp({ me, foe });
+            set({ me: "hurt", flash: e.crit ? "red-big" : "red", stage: e.crit ? "shake-big" : "shake" });
+            float("me", e.crit ? `${e.dmg} ${t.fx.crit}` : String(e.dmg), e.crit ? "crit" : "dmg");
+            sound.playFx(e.crit ? "crit" : "hit");
+          } else {
+            set({ me: "dodge" });
+            float("me", t.fx.miss, "miss");
+            sound.playFx("miss");
+          }
+          await wait(520);
+        } else if (e.t === "flee") {
+          sound.playFx("flee");
+          if (e.ok) {
+            set({ me: "escape", shot: e.smoke ? "smoke" : "dust" });
+            float("me", e.smoke ? t.fx.smoke : t.fx.escape, "info");
+          } else {
+            set({ me: "stumble" });
+            float("me", t.fx.fail, "miss");
+          }
+          await wait(600);
+        } else if (e.t === "down" || e.t === "yield") {
+          set({ me: "down" });
+          if (e.t === "down") float("me", t.fx.down, "miss");
+          await wait(600);
+        } else if (e.t === "revive") {
+          set({ me: "revive" });
+          float("me", t.fx.revive, "heal");
+          await wait(700);
+        } else if (e.t === "win") {
+          set({ foe: "defeat" });
+          sound.playFx("win");
+          await wait(700);
+        } else if (e.t === "retreat") {
+          set({ foe: "escape" });
+          await wait(600);
+        }
+      }
+      if (!alive) return;
+      // 最後の姿勢は残す (倒れた・逃げた・倒した)
+      setAnim((x) => ({ ...IDLE, me: /down|escape/.test(x.me) ? x.me : "", foe: /defeat|escape/.test(x.foe) ? x.foe : "" }));
+      setDisp({ me: s.hp, foe: c.hp });
+      setPlaying(false);
+    })();
+    return () => {
+      alive = false;
+      setPlaying(false);
+      setDisp({ me: s.hp, foe: c.hp });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig]);
+
+  return { anim, floats, disp, playing };
+}
+
 function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; busy: boolean; lines: string[]; onAction: (a: Action) => void }) {
   const c = s.combat!;
   const e = enemyDef(c.enemy);
   const d = derived(s);
   const fleeP = c.smoke ? 100 : Math.max(5, Math.min(95, c.flee + d.flee));
   const N = STAT_NAMES[s.lang];
-  const recent = c.log.slice(-5);
+  const { anim, floats, disp, playing } = useCombatPlayback(s, t);
+  // 演出が終わるまで、新しい記録と結果は出さない
+  const shown = playing ? c.log.slice(0, c.log.length - lines.length) : c.log;
+  const recent = shown.slice(-5);
+  const meName = character(s.characterId).name[s.lang];
+  const pct = (a: number, b: number) => `${Math.max(0, Math.min(100, (a / b) * 100))}%`;
+  const fl = (side: Side) =>
+    floats
+      .filter((f) => f.side === side)
+      .map((f) => (
+        <span key={f.id} className={`float float-${f.kind}`}>
+          {f.text}
+        </span>
+      ));
   return (
     <section className="combat">
-      <div className={`enemy${c.boss ? " boss" : ""}`}>
-        <div className="enemy-portrait" aria-hidden>{e.name[s.lang].slice(0, 1)}</div>
-        <div className="enemy-info">
-          <h2>{e.name[s.lang]}</h2>
+      <div className={`stage ${anim.stage}${c.boss ? " boss" : ""}`} key={c.enemy}>
+        <div className="stage-round">{t.round(Math.min(c.round, c.maxRounds))}/{c.maxRounds}</div>
+        <div className="plate plate-foe">
+          <strong>{e.name[s.lang]}</strong>
           <span className="meter enemy-hp">
-            <span style={{ width: `${(c.hp / c.maxHp) * 100}%` }} />
+            <span style={{ width: pct(disp.foe, c.maxHp) }} />
           </span>
           <small>
-            {N.hp} {c.hp}/{c.maxHp}・{t.round(Math.min(c.round, c.maxRounds))}/{c.maxRounds}
+            {N.hp} {disp.foe}/{c.maxHp}
           </small>
         </div>
+        <div className={`fighter foe ${anim.foe}`}>
+          <div className={`sprite sprite-foe${c.boss ? " boss" : ""}`} aria-hidden>
+            {ENEMY_ICON[c.enemy] ?? e.name[s.lang].slice(0, 1)}
+          </div>
+          <div className="shadow" />
+          {fl("foe")}
+        </div>
+        <div className={`fighter me ${anim.me}`}>
+          <div className={`sprite sprite-me sprite-${s.characterId}`} aria-hidden>
+            {meName.slice(0, 1)}
+          </div>
+          <div className="shadow" />
+          {fl("me")}
+        </div>
+        <div className="plate plate-me">
+          <strong>{meName}</strong>
+          <span className="meter hp">
+            <span style={{ width: pct(disp.me, 100) }} />
+          </span>
+          <small>
+            {N.hp} {disp.me}/100{d.magic ? `・${N.mind} ${s.mind}` : ""}
+          </small>
+        </div>
+        {anim.shot && <div className={`shot shot-${anim.shot}`} key={`${anim.shot}-${floats.length}`} />}
+        {anim.flash && <div className={`flash flash-${anim.flash}`} key={`f-${floats.length}`} />}
       </div>
       <ul className="combat-log" aria-live="polite">
         {recent.map((l, i) => (
-          <li key={`${c.round}-${i}`} className={lines.includes(l) && i >= recent.length - lines.length ? "new" : ""}>{l}</li>
+          <li key={`${c.round}-${i}`} className={!playing && lines.includes(l) && i >= recent.length - lines.length ? "new" : ""}>{l}</li>
         ))}
       </ul>
-      {c.result ? (
+      {c.result && !playing ? (
         <div className="combat-result">
           <p className={`result result-${c.result}`}>
             {c.result === "win" ? t.win : c.result === "flee" ? t.fled : c.duel ? t.duelLose : t.lose}
@@ -234,14 +401,14 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
         </div>
       ) : (
         <div className="combat-buttons">
-          <button className="btn attack" data-se="choice" disabled={busy} onClick={() => onAction({ type: "combat", move: "attack" })}>
+          <button className="btn attack" data-se="none" disabled={busy || playing || !!c.result} onClick={() => onAction({ type: "combat", move: "attack" })}>
             {d.magic ? t.attackMagic : t.attack}
             <small>
               {t.hitRate(d.hit)}
               {d.magic ? `・${t.spellCost(d.spellCost)}` : ""}
             </small>
           </button>
-          <button className="btn flee" disabled={busy} onClick={() => onAction({ type: "combat", move: "flee" })}>
+          <button className="btn flee" data-se="none" disabled={busy || playing || !!c.result} onClick={() => onAction({ type: "combat", move: "flee" })}>
             {t.flee}
             <small>{t.fleeRate(fleeP)}</small>
           </button>
