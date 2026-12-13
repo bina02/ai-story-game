@@ -1,4 +1,4 @@
-import { DEFAULT_SCENE_MODEL, isSceneModel } from "../../shared/models";
+import { resolveSceneModel } from "../../shared/models";
 
 export type Env = {
   /** Claude API キー。Cloudflare の Secret に入れる。未設定ならデモモード。 */
@@ -17,8 +17,7 @@ export function stateSecret(env: Env): string {
 
 /** 画面から届いたモデル名を一覧で確かめる。一覧にないものは既定 (wrangler.toml の SCENE_MODEL) を使う。 */
 export function sceneModel(env: Env, requested: unknown): string {
-  if (isSceneModel(requested)) return requested;
-  return isSceneModel(env.SCENE_MODEL) ? env.SCENE_MODEL : DEFAULT_SCENE_MODEL;
+  return resolveSceneModel(requested, env.SCENE_MODEL);
 }
 
 export const isDemo = (env: Env) => !env.ANTHROPIC_API_KEY;
