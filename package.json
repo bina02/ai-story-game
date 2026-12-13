@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "npm run build && wrangler dev --port 8788",
+    "preview": "npm run build && wrangler pages dev dist",
     "test": "vitest run",
     "typecheck": "tsc -b"
   },
