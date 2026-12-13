@@ -177,6 +177,19 @@ function StoryView(props: GameProps) {
       setPage(cur + 1);
     }
   };
+  // 大きなボタン・選択肢・持ち物の窓以外なら、画面のどこをタップしても次へ進む
+  const tapRef = useRef(tap);
+  tapRef.current = tap;
+  useEffect(() => {
+    if (finished) return;
+    const onClick = (e: MouseEvent) => {
+      const el = e.target as Element | null;
+      if (el?.closest?.("button, a, input, select, label, .overlay")) return;
+      tapRef.current();
+    };
+    window.addEventListener("click", onClick);
+    return () => window.removeEventListener("click", onClick);
+  }, [finished]);
   const label = s.pending === "combat" ? t.fight : s.pending === "ending" ? t.toEnding : t.next;
   return (
     <>
@@ -207,7 +220,7 @@ function StoryView(props: GameProps) {
           </button>
         )}
       </section>
-      <section className={`dialog${finished ? " done" : ""}`} onClick={tap} aria-live="polite">
+      <section className={`dialog${finished ? " done" : ""}`} aria-live="polite">
         <p className="dialog-text">{tw.shown}</p>
         <p className="dialog-text dialog-measure" ref={measureRef} aria-hidden="true" />
         <span className="dialog-foot">

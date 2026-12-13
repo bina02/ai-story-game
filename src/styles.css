@@ -317,3 +317,4 @@ html[lang="ko"] body { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyu
 .dialog-next { color: var(--gold); font-size: 14px; animation: nudge 0.9s ease-in-out infinite; }
 @keyframes nudge { 50% { transform: translateY(3px); } }
 .phase-story .error { position: fixed; left: 12px; right: 12px; bottom: calc(var(--dialog-h) + 24px + env(safe-area-inset-bottom)); z-index: 6; }
+.phase-story:has(.dialog:not(.done)) { cursor: pointer; min-height: 100dvh; }
