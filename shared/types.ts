@@ -43,7 +43,14 @@ export type Segment = {
   approach?: "front" | "probe" | "wile"; // 選択 A
   bPick?: number; // 選択 B (v2 の b の何番目か)
   twisted?: boolean; // 反転の効果を反映済み
+  threat?: boolean; // この事件で人物を脅した (悪の選択をした)
 };
+
+/** 最終章の再会: マップで出会った人物との縁 */
+export type BondKind = "helped" | "wronged" | "none";
+export type Bond = { kind: BondKind; memo: string; event: string };
+export type ReunionSlot = "gate" | "drain" | "tower" | "throne";
+export type Reunion = { id: string; kind: "helped" | "wronged" };
 
 /** 1ラウンドで起きたこと (画面の演出用) */
 export type CombatFx =
@@ -90,6 +97,7 @@ export type CombatState = {
   saltBreath?: boolean; // 塩袋: アズレムの「灰の息」を一度防ぐ
   exposed?: number; // 王家の血で封印をつないだ: 残りラウンドのあいだ敵の防御 0
   noFlee?: boolean; // 逃げられない
+  foeFirst?: boolean; // 敵の先制 (1ラウンド目、こちらより先に動く)
 };
 
 export type NpcRel = { affinity: number; met: boolean; relation: "cooperate" | "refuse" | "betrayed" | null };
@@ -158,7 +166,12 @@ export type GameState = {
   keyChoices: { turn: number; text: string }[];
   knows: string[];
   progress: number; // 0〜100
-  finale: { route: "baren" | "drain" | "pass" | "pass_fail" | "force" | null; tower: "key" | "fight" | "skipped" | null };
+  finale: {
+    route: "baren" | "drain" | "pass" | "pass_fail" | "force" | null;
+    tower: "key" | "fight" | "skipped" | null;
+    reunion?: Partial<Record<ReunionSlot, Reunion | null>>; // 席ごとに出た人物 (決めたら変えない)
+  };
+  bonds?: Record<string, Bond>; // 出会った人物との縁 (事件が終わるたびに記録)
   endReason: EndReason | null;
   ending: EndingView | null;
   ended: boolean;

@@ -71,4 +71,6 @@ export type EndingBrief = {
   category: string;
   skeleton: string;
   reason: string;
+  /** 結末に必ず入れること (再会した人物の後日談など) */
+  notes?: string[];
 };

@@ -32,6 +32,7 @@ import {
   tryRevive,
 } from "./rules";
 import { QUIET_SIGNS, V2 } from "./data/eventsV2";
+import { bondList, pickReunion, recordBonds, reunionAt, reunionExtra } from "./reunion";
 import { buy, equip, giveItem, makeDarkShop, makeShop, rollMerchant, useItem } from "./shop";
 import type { Action, ChangeView, Choice, EndReason, FixedChoice, GameState, Segment, TurnView } from "./types";
 import { applyChanges, validateProposal, wantsChoices } from "./validate";
@@ -162,14 +163,14 @@ const TXT = {
 const FINALE_ROUTE: Record<Lang, Record<string, string>> = {
   ja: {
     baren: "救われた娘の礼に、バレンが城門の小扉を開けて迎え入れる。戦闘はない。",
-    drain: "地下水路を通って、ひそかに城壁の内側へ忍び込む。戦闘はない。",
+    drain: "地下水路を通って、ひそかに城壁の内側へ忍び込む。",
     pass: "通行証を見せて検問を通る。精神力が保たれていたので怪しまれずに通れた。戦闘はない。",
     pass_fail: "通行証を見せたが、疲れ切った様子を怪しまれ、城門の衛兵に囲まれる。この場面のあと戦闘になる。",
     force: "入る手立てがなく、城門を正面から突破するしかない。この場面のあと城門の衛兵との戦闘になる。",
   },
   ko: {
     baren: "구출된 딸의 보답으로 바렌이 성문 쪽문을 열어 맞아들인다. 전투는 없다.",
-    drain: "지하 수로를 지나 몰래 성벽 안으로 숨어든다. 전투는 없다.",
+    drain: "지하 수로를 지나 몰래 성벽 안으로 숨어든다.",
     pass: "통행증을 보여 검문을 통과한다. 정신력이 유지되어 의심받지 않았다. 전투는 없다.",
     pass_fail: "통행증을 보였지만 지친 기색을 의심받아 성문 경비병에게 둘러싸인다. 이 장면 뒤 전투가 된다.",
     force: "들어갈 방법이 없어 성문을 정면으로 돌파할 수밖에 없다. 이 장면 뒤 성문 경비병과 전투가 된다.",
@@ -341,6 +342,8 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
     const d = (c.moral === "good" ? 1 : -1) * (c.moralSize === "big" ? 10 : 5);
     changeAlignment(s, d, TXT[s.lang].moralReason(c.text), changes);
   }
+  // 事件の中で悪い手段を選んだら、その事件の人物は脅されたと覚えている
+  if (c.moral === "evil" && s.seg.kind === "event") s.seg.threat = true;
   if (c.fixed) {
     switch (c.fixed) {
       case "to_tower":
@@ -430,19 +433,32 @@ function beginCombat(s: GameState, enemyId: string, opts?: CombatOpts) {
   s.pending = null;
 }
 
-function finaleCombatOpts(s: GameState, enemyId: string): CombatOpts {
+export function finaleCombatOpts(s: GameState, enemyId: string): CombatOpts {
   const f = s.flags;
-  if (enemyId === "gate_guard") return { hpMult: f.gren_betrayed ? 1.2 : 1 };
+  if (enemyId === "gate_guard") {
+    // 城門の再会: 恩なら衛兵が減る・先制、恨みなら衛兵が増える
+    const r = reunionAt(s, "gate");
+    if (!r) return {};
+    const help = r.kind === "helped";
+    if (r.id === "gren") return help ? { foeSkip: 1 } : { hpAdd: 15 };
+    if (r.id === "lize") return help ? {} : { hpAdd: 15 };
+    return help ? { hpAdd: -20 } : {};
+  }
+  if (enemyId === "shade_hound") return reunionAt(s, "drain")?.kind === "wronged" ? { foeFirst: true } : {};
   if (enemyId === "ash_knight") {
     if (s.seg.kind !== "tower") return {};
     // 鍵があれば裏口から先制、騎士は手負い (体力 60/80)。塔の構造を知っていれば先制だけ
-    if (f.tower_key || f.baren_ally) return { foeSkip: 1, hpMult: KNIGHT_KEY_HP / enemyDef(enemyId).hp };
-    return f.tower_layout ? { foeSkip: 1 } : {};
+    const o: CombatOpts = f.tower_key || f.baren_ally ? { foeSkip: 1, hpMult: KNIGHT_KEY_HP / enemyDef(enemyId).hp } : f.tower_layout ? { foeSkip: 1 } : {};
+    const r = reunionAt(s, "tower");
+    if (r?.id === "oscar") return r.kind === "helped" ? { ...o, hpAdd: -10 } : { ...o, foeSkip: 0, foeFirst: true };
+    if (r?.id === "anselm") return { ...o, foeSkip: 1 };
+    return o;
   }
   if (enemyId === "volg_demon")
     return {
       hpMult: (f.rebels_join ? 0.85 : 1) * (f.knights_join ? 0.9 : 1),
-      defMod: (s.omens ?? 0) >= OMENS_WEAKNESS ? -2 : 0, // 兆しを集めて弱点を知っている
+      // 兆しを集めて弱点を知っている (-2)、玉座の間の再会で助けがある (-1)
+      defMod: ((s.omens ?? 0) >= OMENS_WEAKNESS ? -2 : 0) + (reunionAt(s, "throne")?.kind === "helped" && ["elsa", "rou"].includes(reunionAt(s, "throne")!.id) ? -1 : 0),
       foeSkip: f.volg_note ? 1 : 0, // 娘の紙片を見たヴォルグが一瞬ためらう
       bell: !!f.silver_bell,
     };
@@ -827,6 +843,7 @@ function concludeEvent(s: GameState, ev: EventDef, outcome: OutcomeId, changes: 
   if (o.onWin && s.seg.combat?.status === "won") applyEffects(s, ev, o.onWin, o.label[s.lang], changes, true);
   // マップの事件を終えるたびに兆しが1つ
   if (V2[ev.id]) gainOmen(s, 1, changes);
+  recordBonds(s, ev, outcome, !!s.seg.threat, s.seg.combat?.status === "won");
   if (ev.kind !== "alignment") s.history.push({ day: s.day, map: s.seg.map ?? "", event: ev.id, outcome });
 }
 
@@ -1067,13 +1084,18 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       s.finale.route = route;
       b = blankBrief(s, T.entry, PREMISE, T.entry, placeName(s, route === "drain" ? "drain" : "castle_gate"));
       b.extra.push(FINALE_ROUTE[s.lang][route]);
-      if (f.gren_betrayed) b.extra.push(s.lang === "ja" ? "グレンが情報を流したため、城門の警備が厚い。" : "그렌이 정보를 흘려 성문 경비가 삼엄하다.");
-      b.npcs = npcBrief(s, route === "baren" ? ["baren"] : [], null);
+      // 再会の席: 地下水路ならドルフ、それ以外は城門
+      const slot = route === "drain" ? "drain" : "gate";
+      const met = pickReunion(s, slot);
+      const rx = reunionExtra(s, slot);
+      if (rx) b.extra.push(rx);
+      if (met?.id === "rou" && met.kind === "helped") f.rebels_join = true;
+      b.npcs = npcBrief(s, [...(route === "baren" || met?.id === "lize" ? ["baren"] : []), ...(met ? [met.id] : [])], null);
       if (route === "pass_fail" || route === "force") {
         sg.combat = { enemy: "gate_guard", status: "none" };
         b.combatNext = enemyName("gate_guard");
-      } else if (route === "drain") {
-        // 地下水路には影の猟犬がうろつく (逃げても先へ進める)
+      } else if (route === "drain" && !(met?.id === "dolf" && met.kind === "helped")) {
+        // 地下水路には影の猟犬がうろつく (逃げても先へ進める。ドルフの案内があれば避けられる)
         sg.combat = { enemy: "shade_hound", status: "none" };
         b.combatNext = enemyName("shade_hound");
       } else {
@@ -1095,6 +1117,14 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       b.combatNext = enemyName("ash_knight");
       b.extra.push(T.towerKnight);
       if (f.tower_key || f.baren_ally || f.tower_layout) b.extra.push(T.towerKey);
+      const met = pickReunion(s, "tower");
+      const rx = reunionExtra(s, "tower");
+      if (rx) b.extra.push(rx);
+      if (met) b.npcs.push(...npcBrief(s, [met.id], null));
+      if (met?.id === "martha" && met.kind === "helped" && !sg.applied) {
+        sg.applied = true;
+        for (let i = 0; i < 2; i++) if (giveItem(s, "salt_pouch") === "ok") changes.push({ label: CHANGE_TEXT[s.lang].got(item("salt_pouch").name[s.lang]), reason: character("martha").name[s.lang], tone: "up" });
+      }
       break;
     }
     case "throne": {
@@ -1110,7 +1140,16 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         break;
       }
       if (sg.id === "volg") {
-        b.npcs = npcBrief(s, f.king_rescued ? ["volg", "edric"] : ["volg"], null);
+        const met = pickReunion(s, "throne");
+        if (met && !sg.applied) {
+          sg.applied = true;
+          if (met.kind === "helped" && met.id === "elsa") f.public_doubt = true;
+          if (met.kind === "helped" && met.id === "sera") f.heir_witness = true;
+          if (met.kind === "helped" && met.id === "zaid") f.spy_confession = true;
+        }
+        b.npcs = npcBrief(s, [...(f.king_rescued ? ["volg", "edric"] : ["volg"]), ...(met ? [met.id] : [])], null);
+        const rx = reunionExtra(s, "throne");
+        if (rx) b.extra.push(rx);
         if (s.lastCombat?.enemy === "ash_knight" && s.lastCombat.result === "win" && f.king_rescued) b.beats.push(T.towerWin);
         b.beats.push(T.eclipse);
         b.extra.push(
@@ -1265,6 +1304,7 @@ export async function finishGame(s: GameState, reason: EndReason, ai: AiPort) {
     category: fam.category,
     skeleton: fam === base ? base.skeleton[s.lang] : `${fam.skeleton[s.lang]}\n${base.title[s.lang]}: ${base.skeleton[s.lang]}`,
     reason: END_REASON[s.lang][reason],
+    notes: endingNotes(s),
   };
   const e = await ai.ending(s, brief);
   s.ending = {
@@ -1282,6 +1322,18 @@ export async function finishGame(s: GameState, reason: EndReason, ai: AiPort) {
   s.pending = null;
   s.choices = [];
   s.progress = 100;
+}
+
+/** 結末に必ず入れること: 出会った人物の後日談、ハンスのつるはし */
+function endingNotes(s: GameState): string[] {
+  const ja = s.lang === "ja";
+  const notes: string[] = [];
+  const bonds = bondList(s);
+  if (bonds.length)
+    notes.push(ja ? "結末の終わりに、旅で出会った人物 (meet) ごとに、その後の姿を一文ずつ書く。縁 (helped=恩、wronged=恨み) と出来事 (memo) を踏まえる。" : "결말 끝에 여행에서 만난 인물(meet)마다 그 뒤의 모습을 한 문장씩 쓴다. 인연(helped=은혜, wronged=원한)과 일(memo)을 반영한다.");
+  if (s.flags.boss_win && s.bonds?.elna?.kind === "helped" && s.flags.hans_pickaxe)
+    notes.push(ja ? "廃坑で見つけたハンスのつるはしを、エルナに手渡す場面を入れる。" : "폐광에서 찾은 한스의 곡괭이를 엘나에게 건네는 장면을 넣는다.");
+  return notes;
 }
 
 /** 結末の余韻 (結末の系列は変えない) */

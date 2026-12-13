@@ -39,6 +39,7 @@ const LOG = {
     breathSalt: "塩袋がはじけ、灰の息を押し返した！",
     blood: (hp: number) => `王家の血を封印石へ注ぎ、封印をつなぐ。（体力 -${hp}）灰の王の守りが崩れた！`,
     noFlee: "逃げ場はない。",
+    foeFirst: (e: string) => `${e}が先に仕掛けてきた！`,
     gold: (g: number) => `金貨 +${g}`,
     fleeOk: "うまく逃げ切った。",
     fleeSmoke: "煙玉で姿をくらました！",
@@ -71,6 +72,7 @@ const LOG = {
     breathSalt: "소금 주머니가 터지며 재의 숨결을 밀어냈다!",
     blood: (hp: number) => `왕가의 피를 봉인석에 흘려 봉인을 잇는다. (체력 -${hp}) 재의 왕의 방어가 무너졌다!`,
     noFlee: "도망칠 곳이 없다.",
+    foeFirst: (e: string) => `${e}이(가) 먼저 덤벼들었다!`,
     gold: (g: number) => `금화 +${g}`,
     fleeOk: "무사히 도망쳤다.",
     fleeSmoke: "연막탄으로 모습을 감췄다!",
@@ -88,7 +90,7 @@ const LOG = {
   },
 } satisfies Record<Lang, unknown>;
 
-export type CombatOpts = { hpMult?: number; fleeBonus?: number; fixedHp?: number; defMod?: number; foeSkip?: number; bell?: boolean };
+export type CombatOpts = { hpMult?: number; hpAdd?: number; fleeBonus?: number; fixedHp?: number; defMod?: number; foeSkip?: number; foeFirst?: boolean; bell?: boolean };
 
 /** 戦闘を始める。段階の倍率と1人プレイの補正をかけ、準備型の消耗品を使う */
 export function startCombat(s: GameState, enemyId: string, opts: CombatOpts = {}): CombatState {
@@ -97,7 +99,7 @@ export function startCombat(s: GameState, enemyId: string, opts: CombatOpts = {}
   const power = e.noScale ? 1 : tier.power;
   const soloHp = e.solo?.[0] ?? (e.boss ? SOLO_HP_BOSS : SOLO_HP);
   const soloAtk = e.solo?.[1] ?? (e.boss ? SOLO_ATK_BOSS : SOLO_ATK);
-  const hp = opts.fixedHp ?? Math.max(5, Math.round(e.hp * power * soloHp * (opts.hpMult ?? 1)));
+  const hp = opts.fixedHp ?? Math.max(5, Math.round(e.hp * power * soloHp * (opts.hpMult ?? 1)) + (opts.hpAdd ?? 0));
   const c: CombatState = {
     enemy: enemyId,
     hp,
@@ -120,6 +122,7 @@ export function startCombat(s: GameState, enemyId: string, opts: CombatOpts = {}
     salt: !!e.demonic && !e.breath && !!s.buffs.salt,
     saltBreath: !!e.breath && !!s.buffs.salt,
     noFlee: !!e.noFlee,
+    foeFirst: !!opts.foeFirst,
     foeSkip: opts.foeSkip ?? 0,
     bell: !!opts.bell,
   };
@@ -228,6 +231,17 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
     return false;
   };
 
+  // 敵の先制: 1ラウンド目だけ、こちらより先に動く
+  if (c.foeFirst && c.round === 1) {
+    c.foeFirst = false;
+    lines.push(T.foeFirst(foe));
+    if (enemyTurn()) {
+      s.rng = rng.seed;
+      c.log = [...c.log, ...lines].slice(-12);
+      c.fx = fx;
+      return lines;
+    }
+  }
   // 王家の血で封印をつなぐ: 体力を払って守りを崩し、そのまま斬りかかる (このラウンドと次のラウンドは防御 0)
   if (move === "blood") {
     if (!canBlood(s)) return [];

@@ -11,6 +11,7 @@ import { DEMON_HIDDEN_UNTIL_TIER } from "../../shared/validate";
 import { ALIGN_NAMES, FLAG_NAMES, type Lang } from "../../shared/i18n";
 import type { EndingBrief, SceneBrief } from "../../shared/proposal";
 import { alignZone, derived } from "../../shared/rules";
+import { bondList } from "../../shared/reunion";
 import type { GameState } from "../../shared/types";
 
 const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームのゲームマスター（語り手）です。
@@ -204,6 +205,7 @@ ${ENDING_LANG[lang]}
 - エンディング系列（family）と骨組み（skeleton）はコードが決めた。結末の大きな方向は変えず、その中でこの物語の選択・訪れた場所・人物との関係・性向を反映して、毎回ちがう場面と後日談を書く。
 - title: この結末の題名（12文字以内）。系列名をそのまま使わず、この物語らしい題名にする。
 - key_choice: 結末を決定づけたプレイヤーの選択を一文で。
+- notes にあることは必ず入れる。
 - 正史を変えない。人物の口調を守る。forbidden にあるものは出さない。
 - 15歳以上向け。残酷な描写（傷・流血・拷問）や性的な描写はしない。倒れた人は「気を失った」と書き、死は描かない。`;
 }
@@ -221,6 +223,7 @@ export function endingInput(s: GameState, b: EndingBrief): string {
       events: s.history,
       npcs,
       finale: s.finale,
+      meet: bondList(s).map(({ name, bond, memo }) => ({ name, bond, memo })),
       choices: s.keyChoices.map((k) => k.text),
     })}`,
     s.lang === "ko" ? "この物語のエンディングを韓国語で書いてください。" : "この物語のエンディングを書いてください。",

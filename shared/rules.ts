@@ -150,7 +150,8 @@ export function decideFamily(s: GameState, reason: EndReason): EndingFamilyId {
   const f = s.flags;
   if (s.alignment <= -60 && (f.black_pact || f.heir_proof)) return "dark_crown";
   if (f.king_rescued && strongEvidence(f)) return "kings_return";
-  if (!f.king_rescued && f.heir_proof && (f.mira_tells_truth || s.characterId === "mira")) return "hidden_prince";
+  // セラの証言 (最終章の再会) は出生記録の代わりになる
+  if (!f.king_rescued && (f.heir_proof || f.heir_witness) && (f.mira_tells_truth || s.characterId === "mira")) return "hidden_prince";
   return "exile";
 }
 
