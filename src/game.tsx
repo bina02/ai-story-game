@@ -14,6 +14,10 @@ import { usePages } from "./dialog";
 import { canBlood, canPlead } from "../shared/combat";
 import { allyActive, allyGear, allyStats, canGive, mood, MOOD_FACE, MOOD_NAME } from "../shared/companion";
 import { sellPrice } from "../shared/shop";
+import { castOf } from "../shared/cast";
+import { eventDef } from "../shared/data/events";
+import { placeOf } from "../shared/data/places";
+import { Backdrop, IMG, Portrait, TravelCard, useImage } from "./scene";
 
 export function useTypewriter(text: string, speed: number) {
   // 何文字目まで出したかは「どの文のぶんか」と一緒に持つ。
@@ -62,8 +66,12 @@ export function GameScreen(props: GameProps) {
     topRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [lastScene, s.phase]);
 
+  const place = placeOf(s);
   return (
     <main className={`screen game phase-${s.phase}`}>
+      <Backdrop place={place} dim={s.phase !== "story"} />
+      {s.phase === "story" && !showLog && !props.busy && <Portrait id={sceneCharacter(s)} />}
+      <TravelCard place={place} day={s.day} lang={s.lang} />
       <div ref={topRef} />
       <StatusBar t={t} s={s} onTitle={props.onTitle} onBag={() => setBagOpen(true)} onLog={() => setShowLog((v) => !v)} showLog={showLog} />
       {save.view.demo && <p className="demo">{t.demo}</p>}
@@ -168,6 +176,20 @@ function Changes({ changes }: { changes: ChangeView[] }) {
   );
 }
 
+/** 場面に立たせる人物 (事件の人物、出会いなら相棒) */
+function sceneCharacter(s: GameState): string | null {
+  const g = s.seg;
+  if (g.kind === "event") {
+    try {
+      return castOf(g.id)[0]?.id ?? eventDef(g.id).npc ?? eventDef(g.id).npcs[0] ?? null;
+    } catch {
+      return null;
+    }
+  }
+  if (g.kind === "meeting") return s.companion?.id ?? null;
+  return null;
+}
+
 function StoryView(props: GameProps) {
   const { save, t } = props;
   const s = save.state;
@@ -246,6 +268,14 @@ function StoryView(props: GameProps) {
     </>
   );
 }
+
+/** ボス戦だけの専用背景 (public/img/battle/) */
+const BATTLE_BG: Record<string, string> = {
+  ash_knight: "tower_depths",
+  volg_demon: "throne_eclipse",
+  azrem_bound: "sealstone",
+  azrem: "sealstone_broken",
+};
 
 const ENEMY_ICON: Record<string, string> = {
   wolves: "🐺",
@@ -494,6 +524,14 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
   const fleeP = c.smoke ? 100 : Math.max(5, Math.min(95, c.flee + d.flee));
   const N = STAT_NAMES[s.lang];
   const { anim, floats, disp, playing } = useCombatPlayback(s, t);
+  const foeImg = useImage(
+    c.enemy === "volg_demon" && c.phase === 2 ? IMG.enemy("volg_demon_p2") : null,
+    c.enemy === "rou_duel" ? IMG.char("rou") : IMG.enemy(c.enemy),
+  );
+  const meImg = useImage(IMG.char(s.characterId));
+  const allyImg = useImage(s.companion ? IMG.char(s.companion.id) : null);
+  const place = placeOf(s);
+  const stageBg = useImage(BATTLE_BG[c.enemy] ? IMG.battle(BATTLE_BG[c.enemy]) : null, place ? IMG.bg(place) : null);
   // 演出が終わるまで、新しい記録と結果は出さない
   const shown = playing ? c.log.slice(0, c.log.length - lines.length) : c.log;
   const recent = shown.slice(-5);
@@ -509,7 +547,7 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
       ));
   return (
     <section className="combat">
-      <div className={`stage ${anim.stage}${c.boss ? " boss" : ""}`} key={c.enemy}>
+      <div className={`stage ${anim.stage}${c.boss ? " boss" : ""}${stageBg ? " has-bg" : ""}`} key={c.enemy} style={stageBg ? { backgroundImage: `url(${stageBg})` } : undefined}>
         <div className="stage-round">{t.round(Math.min(c.round, c.maxRounds))}/{c.maxRounds}</div>
         <div className="plate plate-foe">
           <strong>{e.name[s.lang]}</strong>
@@ -522,14 +560,14 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
         </div>
         <div className={`fighter foe ${anim.foe}`}>
           <div className={`sprite sprite-foe${c.boss ? " boss" : ""}`} aria-hidden>
-            {ENEMY_ICON[c.enemy] ?? e.name[s.lang].slice(0, 1)}
+            {foeImg ? <img className="sprite-img" src={foeImg} alt="" /> : ENEMY_ICON[c.enemy] ?? e.name[s.lang].slice(0, 1)}
           </div>
           <div className="shadow" />
           {fl("foe")}
         </div>
         <div className={`fighter me ${anim.me}`}>
           <div className={`sprite sprite-me sprite-${s.characterId}`} aria-hidden>
-            {meName.slice(0, 1)}
+            {meImg ? <img className="sprite-img" src={meImg} alt="" /> : meName.slice(0, 1)}
           </div>
           <div className="shadow" />
           {fl("me")}
@@ -537,7 +575,7 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
         {c.ally && s.companion && (
           <div className={`fighter ally ${c.allyDown && !playing ? "down" : anim.ally}`}>
             <div className={`sprite sprite-me sprite-ally sprite-${s.companion.id}`} aria-hidden>
-              {character(s.companion.id).name[s.lang].slice(0, 1)}
+              {allyImg ? <img className="sprite-img" src={allyImg} alt="" /> : character(s.companion.id).name[s.lang].slice(0, 1)}
             </div>
             <div className="shadow" />
             {fl("ally")}
