@@ -9,7 +9,7 @@ export type ChoiceAction = "attack" | "move" | "talk" | "observe" | "use";
 export type Moral = "good" | "neutral" | "evil";
 
 /** コードが用意する選択肢 (AI の選択肢の代わりに出す) */
-export type FixedChoice = "to_tower" | "to_throne" | "zaid_accept" | "zaid_refuse";
+export type FixedChoice = "to_tower" | "to_throne" | "decide0" | "decide1" | "decide2";
 
 export type Choice = {
   id: string;
@@ -23,7 +23,7 @@ export type Choice = {
   fixed?: FixedChoice;
 };
 
-export type Phase = "story" | "combat" | "map" | "shop" | "ended";
+export type Phase = "story" | "combat" | "shop" | "ended";
 /** 選択肢がないとき「次へ」ボタンが何をするか */
 export type Pending = "combat" | "advance" | "story" | "ending" | null;
 
@@ -41,6 +41,16 @@ export type Segment = {
   queuedEvent: string | null; // 性向イベントの後に起きるマップの事件
   applied: boolean; // 事件の結果の効果を反映済み
 };
+
+/** 1ラウンドで起きたこと (画面の演出用) */
+export type CombatFx =
+  | { t: "atk"; who: "me" | "foe"; hit: boolean; dmg: number; crit: boolean; magic: boolean }
+  | { t: "flee"; ok: boolean; smoke: boolean }
+  | { t: "down" }
+  | { t: "revive" }
+  | { t: "win" }
+  | { t: "yield" }
+  | { t: "retreat" };
 
 export type CombatState = {
   enemy: string;
@@ -60,6 +70,7 @@ export type CombatState = {
   boss: boolean;
   smoke: boolean; // 煙玉 (最初の逃走は必ず成功)
   whet: boolean; // 研ぎ石 (攻撃力 +3)
+  fx?: CombatFx[]; // 直前のラウンドの出来事
 };
 
 export type NpcRel = { affinity: number; met: boolean; relation: "cooperate" | "refuse" | "betrayed" | null };
@@ -90,7 +101,7 @@ export type GameState = {
   rng: number;
   turn: number; // 書いた物語の場面の数 (戦闘ラウンド・商店は数えない)
   day: number; // 1〜6
-  tier: 1 | 2 | 3 | 4; // 4 = 王都
+  tier: 1 | 2 | 3 | 4 | 5 | 6; // 1〜5 = マップの段階、6 = 王都
   phase: Phase;
   pending: Pending;
   seg: Segment;
@@ -112,6 +123,8 @@ export type GameState = {
   seenEvents: string[];
   history: { day: number; map: string; event: string; outcome: OutcomeId | null }[];
   merchantMiss: number;
+  /** マップに着いた直後 (次の場面で到着の経緯を描く) */
+  arrived?: boolean;
   shop: ShopState | null;
   combat: CombatState | null;
   lastCombat: { enemy: string; result: "win" | "flee" | "lose"; rounds: number; revived: string | null } | null;
@@ -147,7 +160,6 @@ export type Action =
   | { type: "choose"; choiceId: string }
   | { type: "continue" }
   | { type: "combat"; move: "attack" | "flee" }
-  | { type: "map"; mapId: string }
   | { type: "buy"; itemId: string }
   | { type: "leave_shop" }
   | { type: "equip"; itemId: string }

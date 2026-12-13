@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { demoEnding, demoTurn } from "../shared/demo";
-import { act, startGame, type AiPort } from "../shared/game";
 import { MAPS } from "../shared/data/world";
+import { act, startGame, type AiPort } from "../shared/game";
 import { item } from "../shared/data/items";
 import type { Action, GameState } from "../shared/types";
 import type { Lang } from "../shared/i18n";
@@ -25,9 +25,6 @@ export async function autoplay(char: "rian" | "mira", lang: Lang, seed: number, 
     if (state.phase === "combat") {
       a = state.combat!.result ? { type: "continue" } : { type: "combat", move: style === "flee" ? "flee" : "attack" };
       // 体力が少なければ…戦闘中は使えないので攻撃を続ける
-    } else if (state.phase === "map") {
-      const m = MAPS.find((x) => x.tier === state.tier && !state.visited.includes(x.id))!;
-      a = { type: "map", mapId: (seed & 1 ? [...MAPS].reverse().find((x) => x.tier === state.tier) : m)!.id };
     } else if (state.phase === "shop") {
       const rank = (id: string) => (item(id).slot === "weapon" ? 0 : item(id).slot === "armor" ? 1 : item(id).heal ? 2 : 3);
       const afford = state.shop!.stock
@@ -70,10 +67,24 @@ describe("デモで最初から最後まで遊べる", () => {
           expect(state.ending).not.toBeNull();
           expect(state.progress).toBe(100);
           expect(state.turn).toBeLessThanOrEqual(30);
-          expect(phases).toContain("map");
+          expect(phases).not.toContain("map");
           expect(phases).toContain("combat");
-          if (state.endReason !== "down") expect(state.visited).toHaveLength(3);
+          if (state.endReason !== "down") expect(state.visited).toHaveLength(5);
         });
+});
+
+describe("行き先は運命で決まる", () => {
+  it("段階ごとに1つずつ、どちらのマップにも行くことがある", async () => {
+    const counts: Record<string, number> = {};
+    for (let seed = 1; seed <= 60; seed++) {
+      const { state } = await autoplay(seed % 2 ? "rian" : "mira", "ko", seed);
+      state.visited.forEach((id, i) => {
+        expect(MAPS.find((m) => m.id === id)!.tier).toBe(i + 1);
+        counts[id] = (counts[id] ?? 0) + 1;
+      });
+    }
+    for (const m of MAPS) expect(counts[m.id] ?? 0).toBeGreaterThan(5);
+  });
 });
 
 describe("遊び方で結末が変わる", () => {

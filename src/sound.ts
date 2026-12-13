@@ -10,6 +10,7 @@ export type BgmId = (typeof BGM_IDS)[number];
 
 export const SE_IDS = ["tap", "choice", "back", "page", "chapter", "up", "down", "coin", "endGood", "endBad"] as const;
 export type SeId = (typeof SE_IDS)[number];
+export type FxSound = "slash" | "magic" | "hit" | "crit" | "miss" | "flee" | "win";
 
 const bgmUrl = (id: BgmId) => `/audio/bgm/${id}.mp3`;
 const seUrl = (id: SeId) => `/audio/se/${id}.mp3`;
@@ -156,6 +157,76 @@ class SoundManager {
       src.connect(this.seBus);
       src.start();
     });
+  }
+
+  /** 戦闘の効果音 (音源ファイルなしで合成する) */
+  playFx(kind: FxSound) {
+    const ctx = this.ctx;
+    if (!ctx || !this.seBus || this.settings.seMuted || this.settings.se === 0) return;
+    const out = this.seBus;
+    const t0 = ctx.currentTime;
+    const env = (g: GainNode, peak: number, dur: number, at = t0) => {
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(peak, at + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    };
+    const noise = (dur: number, peak: number, from: number, to: number, at = t0) => {
+      const len = Math.ceil(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const f = ctx.createBiquadFilter();
+      f.type = "bandpass";
+      f.Q.value = 1.2;
+      f.frequency.setValueAtTime(from, at);
+      f.frequency.exponentialRampToValueAtTime(to, at + dur);
+      const g = ctx.createGain();
+      env(g, peak, dur, at);
+      src.connect(f).connect(g).connect(out);
+      src.start(at);
+      src.stop(at + dur + 0.02);
+    };
+    const tone = (type: OscillatorType, from: number, to: number, dur: number, peak: number, at = t0) => {
+      const o = ctx.createOscillator();
+      o.type = type;
+      o.frequency.setValueAtTime(from, at);
+      o.frequency.exponentialRampToValueAtTime(to, at + dur);
+      const g = ctx.createGain();
+      env(g, peak, dur, at);
+      o.connect(g).connect(out);
+      o.start(at);
+      o.stop(at + dur + 0.02);
+    };
+    switch (kind) {
+      case "slash":
+        noise(0.16, 0.5, 6000, 1200);
+        break;
+      case "magic":
+        tone("sine", 500, 1400, 0.3, 0.25);
+        tone("triangle", 750, 2100, 0.3, 0.12, t0 + 0.04);
+        break;
+      case "hit":
+        tone("sine", 160, 50, 0.18, 0.7);
+        noise(0.1, 0.35, 2500, 400);
+        break;
+      case "crit":
+        tone("square", 220, 55, 0.3, 0.35);
+        noise(0.22, 0.6, 4000, 300);
+        tone("sine", 1200, 1800, 0.15, 0.15, t0 + 0.05);
+        break;
+      case "miss":
+        noise(0.22, 0.25, 800, 3000);
+        break;
+      case "flee":
+        noise(0.35, 0.25, 600, 2500);
+        tone("triangle", 400, 900, 0.25, 0.08);
+        break;
+      case "win":
+        [523, 659, 784].forEach((f, i) => tone("triangle", f, f, 0.25, 0.18, t0 + i * 0.09));
+        break;
+    }
   }
 
   setSettings(s: SoundSettings) {

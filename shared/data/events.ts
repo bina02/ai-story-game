@@ -21,7 +21,13 @@ export type Effect = {
   darkShop?: boolean; // レア〜エピック装備2つを半額で買える
 };
 
-export type Outcome = { label: L; effects: Effect };
+export type Outcome = { label: L; effects: Effect; onWin?: Effect /* その事件の戦闘に勝ったときだけ */ };
+
+/** 場面の途中でプレイヤーが結末を選ぶ事件 (固定の選択肢) */
+export type Decision = {
+  step: number; // この場面の終わりに選択肢を出す
+  options: { outcome: OutcomeId; label: L; fight?: boolean /* 選ぶと ev.combat の敵と戦う */ }[];
+};
 
 export type Cond = { flags?: string[]; notFlags?: string[]; dayMin?: number };
 
@@ -39,6 +45,7 @@ export type EventDef = {
   npcs: string[]; // 出てくる固定人物
   combat?: { enemy: string; start: "start" | "choice" | "betrayal" | "refuse" };
   outcomes: Partial<Record<OutcomeId, Outcome>>;
+  decision?: Decision;
 };
 
 const n = (ja: string, ko: string): L => ({ ja, ko });
@@ -109,6 +116,52 @@ export const EVENTS: EventDef[] = [
       fail: { label: n("手紙は届かなかった", "편지는 전해지지 않았다"), effects: {} },
     },
   },
+  {
+    id: "bv_fever",
+    map: "border_village",
+    kind: "request",
+    title: n("熱病の子", "열병 걸린 아이"),
+    premise: n("避難民の子どもが熱病で苦しんでいる。この村では薬は貴重だ。エルナが心配そうに見守っている。", "피난민 아이가 열병으로 앓고 있다. 이 마을에서 약은 귀하다. 엘나가 걱정스럽게 지켜보고 있다."),
+    goal: n("子どもを助ける", "아이를 살린다"),
+    weight: 2,
+    npc: "elna",
+    npcs: ["elna"],
+    decision: {
+      step: 2,
+      options: [
+        { outcome: "success", label: n("できる手を尽くして熱を下げる", "할 수 있는 걸 다해 열을 내린다") },
+        { outcome: "fail", label: n("先を急ぐ。ここで足を止められない", "갈 길이 급하다. 여기서 지체할 수 없다") },
+      ],
+    },
+    outcomes: {
+      success: { label: n("子どもの熱が下がった", "아이의 열이 내렸다"), effects: { alignment: 10, kindAffinity: 5 } },
+      fail: { label: n("子どもを置いて村を出た", "아이를 두고 마을을 떠났다"), effects: { mind: -5 } },
+    },
+  },
+  {
+    id: "bv_smuggle",
+    map: "border_village",
+    kind: "character",
+    title: n("グレンの荷", "그렌의 짐"),
+    premise: n("グレンが「検問所の向こうへ箱を一つ運んでくれれば金貨六十枚」と持ちかける。中身は帝国製の武器らしい。", "그렌이 \"검문소 너머로 상자 하나만 옮겨 주면 금화 육십 닢\"이라고 제안한다. 내용물은 제국제 무기인 듯하다."),
+    goal: n("箱をどうするか決める", "상자를 어떻게 할지 정한다"),
+    weight: 2,
+    npc: "gren",
+    npcs: ["gren"],
+    combat: { enemy: "pursuer", start: "betrayal" },
+    decision: {
+      step: 2,
+      options: [
+        { outcome: "cooperate", label: n("黙って箱を運ぶ", "말없이 상자를 옮긴다") },
+        { outcome: "refuse", label: n("箱を開けて中を確かめる", "상자를 열어 안을 확인한다") },
+      ],
+    },
+    outcomes: {
+      cooperate: { label: n("箱を届け、金貨を受け取った", "상자를 전하고 금화를 받았다"), effects: { gold: 60, alignment: -10 } },
+      refuse: { label: n("箱の中に宰相の封印入りの武器目録を見つけた", "상자 속에서 재상의 봉인이 찍힌 무기 목록을 찾았다"), effects: { flags: ["regent_order"], alignment: 5 } },
+      betray: { label: n("箱は罠だった。追っ手が待ち伏せていた", "상자는 미끼였다. 추격대가 기다리고 있었다"), effects: {} },
+    },
+  },
   // ---- 黒の森 ----
   {
     id: "fo_wolves",
@@ -174,6 +227,42 @@ export const EVENTS: EventDef[] = [
       flee: { label: n("密偵を振り切った", "밀정을 따돌렸다"), effects: {} },
     },
   },
+  {
+    id: "fo_courier",
+    map: "forest",
+    kind: "discovery",
+    title: n("倒れた伝令", "쓰러진 전령"),
+    premise: n("罠にかかって傷ついた騎士団の伝令が倒れている。懐には財布と、散った騎士たちへの招集命令書がある。", "덫에 걸려 다친 기사단 전령이 쓰러져 있다. 품에는 지갑과 흩어진 기사들에게 보내는 소집 명령서가 있다."),
+    goal: n("伝令をどうするか決める", "전령을 어떻게 할지 정한다"),
+    weight: 1,
+    npcs: [],
+    decision: {
+      step: 2,
+      options: [
+        { outcome: "found", label: n("手当てして命令書を代わりに届ける", "치료해 주고 명령서를 대신 전한다") },
+        { outcome: "done", label: n("財布だけ抜いて立ち去る", "지갑만 챙겨 떠난다") },
+      ],
+    },
+    outcomes: {
+      found: { label: n("命令書を届け、騎士団の生き残りが動き出した", "명령서를 전했고, 기사단의 생존자들이 움직이기 시작했다"), effects: { hp: -10, alignment: 10, flags: ["knights_join"] } },
+      done: { label: n("財布の金貨を手に入れた", "지갑의 금화를 손에 넣었다"), effects: { gold: 20, alignment: -10 } },
+    },
+  },
+  {
+    id: "fo_bear",
+    map: "forest",
+    kind: "ambush",
+    title: n("大熊", "큰곰"),
+    premise: n("冬眠から覚めた飢えた大熊が道をふさぐ。薬草摘みのマーサが木陰で震えている。", "겨울잠에서 깬 굶주린 큰곰이 길을 막는다. 약초를 캐던 마사가 나무 그늘에서 떨고 있다."),
+    goal: n("熊を退ける", "곰을 물리친다"),
+    weight: 2,
+    npcs: ["martha"],
+    combat: { enemy: "bear", start: "start" },
+    outcomes: {
+      win: { label: n("熊を倒し、マーサから携帯食を分けてもらった", "곰을 쓰러뜨리고 마사에게서 휴대 식량을 나눠 받았다"), effects: { gold: 20, items: ["ration", "ration"] } },
+      flee: { label: n("熊から逃げ切った", "곰에게서 도망쳤다"), effects: {} },
+    },
+  },
   // ---- 廃坑 ----
   {
     id: "mi_rescue",
@@ -237,6 +326,43 @@ export const EVENTS: EventDef[] = [
       flee: { label: n("坑道の外へ逃げた", "갱도 밖으로 도망쳤다"), effects: {} },
     },
   },
+  {
+    id: "mi_wages",
+    map: "old_mine",
+    kind: "request",
+    title: n("奪われた賃金", "빼앗긴 품삯"),
+    premise: n("宰相の監督官が鉱夫たちの賃金を横取りした。帳簿は傭兵が見張っている。ドルフが悔しそうに打ち明ける。", "재상의 감독관이 광부들의 품삯을 가로챘다. 장부는 용병이 지키고 있다. 돌프가 분한 듯 털어놓는다."),
+    goal: n("帳簿を取り戻す", "장부를 되찾는다"),
+    weight: 2,
+    npc: "dolf",
+    npcs: ["dolf"],
+    combat: { enemy: "mercenary", start: "choice" },
+    outcomes: {
+      success: { label: n("帳簿の中に宰相の指示書を見つけた", "장부 속에서 재상의 지시서를 찾았다"), effects: { flags: ["regent_order"], gold: 40, affinity: 10 } },
+      fail: { label: n("帳簿は取り戻せなかった", "장부를 되찾지 못했다"), effects: { mind: -5 } },
+    },
+  },
+  {
+    id: "mi_crystal",
+    map: "old_mine",
+    kind: "discovery",
+    title: n("光る魔石", "빛나는 마석"),
+    premise: n("坑道の奥で、かすかに光る魔石の鉱脈を見つけた。天井の岩はもろい。", "갱도 깊은 곳에서 희미하게 빛나는 마석 광맥을 찾았다. 천장 바위는 약하다."),
+    goal: n("魔石を掘る", "마석을 캔다"),
+    weight: 1,
+    npcs: [],
+    decision: {
+      step: 2,
+      options: [
+        { outcome: "found", label: n("一つだけ掘って手を止める", "하나만 캐고 손을 멈춘다") },
+        { outcome: "done", label: n("欲張ってもっと掘る", "욕심내서 더 캔다") },
+      ],
+    },
+    outcomes: {
+      found: { label: n("魔石の光で心が満ちた", "마석의 빛으로 마음이 채워졌다"), effects: { mindFull: true, gold: 30 } },
+      done: { label: n("魔石をたくさん掘ったが、落盤に巻き込まれた", "마석을 잔뜩 캤지만 낙반에 휘말렸다"), effects: { gold: 80, hp: -20 } },
+    },
+  },
   // ---- 修道院跡 ----
   {
     id: "mo_records",
@@ -245,7 +371,7 @@ export const EVENTS: EventDef[] = [
     title: n("洗礼の記録", "세례 기록"),
     premise: n("修道女セラが、崩れた書庫で洗礼の記録を守っている。見知らぬ者には決して見せないという。", "수녀 세라가 무너진 서고에서 세례 기록을 지키고 있다. 낯선 이에게는 절대 보여 주지 않는다고 한다."),
     goal: n("セラの信頼を得て記録を見せてもらう", "세라의 신뢰를 얻어 기록을 본다"),
-    weight: 3,
+    weight: 2,
     npc: "sera",
     npcs: ["sera"],
     outcomes: {
@@ -299,69 +425,41 @@ export const EVENTS: EventDef[] = [
       refuse: { label: n("アンセルムは黙して語らなかった", "안셀름은 입을 다물었다"), effects: {} },
     },
   },
-  // ---- 港町 ----
   {
-    id: "po_ship",
-    map: "port",
+    id: "mo_pilgrims",
+    map: "monastery",
     kind: "request",
-    title: n("帝国船の積み荷", "제국 배의 화물"),
-    premise: n("密輸船の船長カリナが、帝国の船の積み荷を確かめてほしいと持ちかける。船には密偵が見張りについている。", "밀수선 선장 카리나가 제국 배의 화물을 확인해 달라고 제안한다. 배에는 밀정이 감시하고 있다."),
-    goal: n("帝国の船に忍び込み、積み荷を確かめる", "제국 배에 숨어들어 화물을 확인한다"),
-    weight: 3,
-    npc: "karina",
-    npcs: ["karina"],
-    combat: { enemy: "spy", start: "choice" },
-    outcomes: {
-      success: { label: n("積み荷の中から密約書の写しを見つけた", "화물 속에서 밀약서 사본을 찾았다"), effects: { flags: ["treaty_proof"], gold: 60, affinity: 10 } },
-      fail: { label: n("船から追い出された", "배에서 쫓겨났다"), effects: {} },
-    },
-  },
-  {
-    id: "po_courier",
-    map: "port",
-    kind: "ambush",
-    title: n("宰相の使者", "재상의 사자"),
-    premise: n("宰相の使者が、北の塔の鍵を運んで港に着いた。護衛の追っ手がこちらに気づく。", "재상의 사자가 북탑 열쇠를 가지고 항구에 도착했다. 호위하던 추격대가 이쪽을 알아챈다."),
-    goal: n("使者から鍵を奪う", "사자에게서 열쇠를 빼앗는다"),
+    title: n("巡礼者の護衛", "순례자 호위"),
+    premise: n("修道女セラが、野盗に狙われている巡礼者たちを守ってほしいと頼む。", "수녀 세라가 도적에게 노려지는 순례자들을 지켜 달라고 부탁한다."),
+    goal: n("巡礼者を守る", "순례자를 지킨다"),
     weight: 2,
-    npcs: [],
-    combat: { enemy: "pursuer", start: "start" },
+    npc: "sera",
+    npcs: ["sera"],
+    combat: { enemy: "bandit", start: "choice" },
     outcomes: {
-      win: { label: n("北の塔の鍵を奪った", "북탑 열쇠를 빼앗았다"), effects: { flags: ["tower_key"] } },
-      flee: { label: n("使者は鍵を持ったまま去った", "사자는 열쇠를 가진 채 떠났다"), effects: {} },
+      success: { label: n("巡礼者たちは無事に旅立った", "순례자들은 무사히 길을 떠났다"), effects: { gold: 40, items: ["potion", "potion"], alignment: 5, affinity: 10 } },
+      fail: { label: n("巡礼者たちは散り散りになった", "순례자들은 뿔뿔이 흩어졌다"), effects: { mind: -10 } },
     },
   },
   {
-    id: "po_karina",
-    map: "port",
-    kind: "character",
-    title: n("カリナとの取引", "카리나와의 거래"),
-    premise: n("カリナが「いざというときは船を出してもいい」と取引を持ちかける。ただし彼女は利益しか信じない。", "카리나가 \"여차하면 배를 내줄 수도 있다\"며 거래를 제안한다. 다만 그녀는 이익만 믿는다."),
-    goal: n("カリナの船を味方につける", "카리나의 배를 아군으로 만든다"),
-    weight: 2,
-    npc: "karina",
-    npcs: ["karina"],
-    combat: { enemy: "spy", start: "betrayal" },
-    outcomes: {
-      cooperate: { label: n("いざというときの脱出船を約束してもらった", "여차할 때의 탈출선을 약속받았다"), effects: { flags: ["exile_ship"] } },
-      refuse: { label: n("カリナは取引を打ち切った", "카리나는 거래를 끊었다"), effects: {} },
-      betray: { label: n("カリナは帝国に密告していた", "카리나는 제국에 밀고했다"), effects: {} },
-    },
-  },
-  {
-    id: "po_zaid",
-    map: "port",
-    kind: "character",
-    title: n("ザイドの誘い", "자이드의 회유"),
-    premise: n("帝国の使節ザイドが、金貨の袋を見せて囁く。「賢い方なら、どちらに付くべきか分かるでしょう」。", "제국 사절 자이드가 금화 자루를 보이며 속삭인다. \"현명한 분이라면 어느 편에 서야 할지 아시겠지요.\""),
-    goal: n("ザイドの誘いにどう応えるか決める", "자이드의 회유에 어떻게 답할지 정한다"),
+    id: "mo_shrine",
+    map: "monastery",
+    kind: "discovery",
+    title: n("女神の祭壇", "여신의 제단"),
+    premise: n("鐘楼の下の隠し部屋に、暁の女神の祭壇と献金箱が残っている。", "종탑 아래 숨은 방에 새벽의 여신 제단과 헌금함이 남아 있다."),
+    goal: n("祭壇の前で何をするか決める", "제단 앞에서 무엇을 할지 정한다"),
     weight: 1,
-    npc: "zaid",
-    npcs: ["zaid"],
-    combat: { enemy: "spy", start: "refuse" },
+    npcs: [],
+    decision: {
+      step: 2,
+      options: [
+        { outcome: "found", label: n("ひざまずいて祈る", "무릎 꿇고 기도한다") },
+        { outcome: "done", label: n("献金箱を空ける", "헌금함을 턴다") },
+      ],
+    },
     outcomes: {
-      accept: { label: n("金貨百枚を受け取り、帝国に借りができた", "금화 백 닢을 받고 제국에 빚을 졌다"), effects: { gold: 100, flags: ["imperial_debt"], alignment: -20 } },
-      refuse: { label: n("ザイドの誘いを断った", "자이드의 회유를 거절했다"), effects: { alignment: 5 } },
+      found: { label: n("祈りのあと、体と心が軽くなった", "기도를 마치자 몸과 마음이 가벼워졌다"), effects: { hp: 20, mind: 20, alignment: 5 } },
+      done: { label: n("献金箱の金貨を持ち出した", "헌금함의 금화를 가지고 나왔다"), effects: { gold: 40, alignment: -10 } },
     },
   },
   // ---- 宰相の別邸 ----
@@ -420,10 +518,52 @@ export const EVENTS: EventDef[] = [
     title: n("地下の宝物庫", "지하 보물고"),
     premise: n("別邸の地下に宝物庫がある。床には罠の仕掛けが見える。", "별장 지하에 보물고가 있다. 바닥에 함정 장치가 보인다."),
     goal: n("罠をくぐり抜けて宝を持ち出す", "함정을 피해 보물을 가지고 나온다"),
-    weight: 2,
+    weight: 1,
     npcs: [],
     outcomes: {
       found: { label: n("たくさんの金貨を持ち出したが、罠で傷を負った", "많은 금화를 가지고 나왔지만 함정에 다쳤다"), effects: { gold: 60, hp: -20 } },
+    },
+  },
+  {
+    id: "rm_feast",
+    map: "regent_manor",
+    kind: "character",
+    title: n("晩餐会への潜入", "만찬회 잠입"),
+    premise: n("侍女エルザが召使いの服を貸してくれる。貴族たちの晩餐会では、宰相を疑うささやきが交わされている。", "하녀 엘자가 하인 옷을 빌려준다. 귀족들의 만찬에서 재상을 의심하는 수군거림이 오간다."),
+    goal: n("貴族たちの疑いを大きくする", "귀족들의 의심을 키운다"),
+    weight: 2,
+    npc: "elsa",
+    npcs: ["elsa"],
+    outcomes: {
+      cooperate: { label: n("貴族たちの間に宰相への疑いが広がった", "귀족들 사이에 재상에 대한 의심이 퍼졌다"), effects: { flags: ["public_doubt"], affinity: 10 } },
+      refuse: { label: n("晩餐会から何も持ち帰れなかった", "만찬회에서 아무것도 얻지 못했다"), effects: {} },
+    },
+  },
+  {
+    id: "rm_zaid",
+    map: "regent_manor",
+    kind: "character",
+    title: n("ザイドの誘い", "자이드의 회유"),
+    premise: n("別邸を密かに訪れていた帝国の使節ザイドが、金貨の袋を見せて囁く。「王都から手を引けば、金貨百枚を差し上げましょう」。", "별장을 몰래 찾아온 제국 사절 자이드가 금화 자루를 보이며 속삭인다. \"왕도에서 손을 떼면 금화 백 닢을 드리지요.\""),
+    goal: n("ザイドの誘いにどう応えるか決める", "자이드의 회유에 어떻게 답할지 정한다"),
+    weight: 2,
+    npc: "zaid",
+    npcs: ["zaid"],
+    combat: { enemy: "imperial_mage", start: "refuse" },
+    decision: {
+      step: 2,
+      options: [
+        { outcome: "accept", label: n("金貨を受け取る", "금화를 받는다") },
+        { outcome: "refuse", label: n("誘いを断る", "회유를 거절한다"), fight: true },
+      ],
+    },
+    outcomes: {
+      accept: { label: n("金貨百枚を受け取り、帝国に借りができた", "금화 백 닢을 받고 제국에 빚을 졌다"), effects: { gold: 100, flags: ["imperial_debt"], alignment: -20 } },
+      refuse: {
+        label: n("ザイドの誘いを断り、護衛の魔術師と刃を交えた", "자이드의 회유를 거절하고 호위 마술사와 맞섰다"),
+        effects: { alignment: 5 },
+        onWin: { flags: ["spy_confession"] },
+      },
     },
   },
 ];

@@ -45,6 +45,8 @@ describe("戦闘", () => {
     s.tier = 1;
     expect(startCombat(s, "bandit").maxHp).toBe(18);
     s.tier = 3;
+    expect(startCombat(s, "bandit").maxHp).toBe(25);
+    s.tier = 5;
     expect(startCombat(s, "bandit").maxHp).toBe(32);
   });
   it("ミラの攻撃は精神力を3使う", () => {
@@ -87,7 +89,7 @@ describe("事件と性向", () => {
     const s = createInitialState("rian", "ja", 1);
     const a = drawEvent(s, "old_mine", { seed: 99 }).id;
     expect(drawEvent(s, "old_mine", { seed: 99 }).id).toBe(a);
-    s.seenEvents = ["mi_rescue", "mi_guide", "mi_cavein", "mi_bandits"];
+    s.seenEvents = ["mi_rescue", "mi_guide", "mi_cavein", "mi_bandits", "mi_wages", "mi_crystal"];
     expect(drawEvent(s, "old_mine", { seed: 1 }).id).toBe("quiet_day");
   });
   it("娘の居場所を知っていると救出の依頼が出やすい", () => {
@@ -191,5 +193,56 @@ describe("エンディング系列", () => {
     expect(decideFamily(s(), "boss_flee")).toBe("exile");
     expect(decideFamily(s(), "down")).toBe("regent_crowned");
     expect(decideFamily(s(), "entry_fail")).toBe("regent_crowned");
+  });
+});
+
+describe("修道院の告解: ミラが塔の造りを知りたい理由", () => {
+  const brief = (char: "rian" | "mira", told: boolean) => {
+    const s = createInitialState(char, "ja", 5);
+    if (told) s.flags.mira_tells_truth = true;
+    s.seg = { kind: "event", id: "mo_confession", map: "monastery", step: 1, total: 3, combat: null, outcome: null, betrayIntent: false, queuedEvent: null, applied: false };
+    return buildBrief(s, null, []);
+  };
+  it("アンセルムが北の塔の元告解司祭だと先に示す", () => {
+    expect(brief("rian", false).beats[0]).toContain("北の塔の牢");
+  });
+  it("リアンがまだ知らないうちは半分だけ話す", () => {
+    const b = brief("rian", false);
+    expect(b.beats.join()).toContain("助けたい方");
+    expect(b.beats.join()).not.toContain("陛下");
+  });
+  it("打ち明けた後やミラで遊ぶときははっきり言う", () => {
+    expect(brief("rian", true).beats.join()).toContain("陛下をお救い");
+    expect(brief("mira", false).beats.join()).toContain("陛下をお救い");
+  });
+});
+
+describe("5つのマップと新しい事件", () => {
+  it("マップは段階ごとに1つ、計5つ。どのマップにも事件が6つ", async () => {
+    const { MAPS } = await import("../shared/data/world");
+    const { EVENTS } = await import("../shared/data/events");
+    expect(MAPS.map((m) => m.tier)).toEqual([1, 2, 3, 4, 5]);
+    for (const m of MAPS) expect(EVENTS.filter((e) => e.map === m.id)).toHaveLength(6);
+  });
+  it("貴族の疑いがあれば弱い証拠1つでも強い証拠になる", async () => {
+    const { strongEvidence } = await import("../shared/rules");
+    expect(strongEvidence({ regent_order: true })).toBe(false);
+    expect(strongEvidence({ regent_order: true, public_doubt: true })).toBe(true);
+    expect(strongEvidence({ regent_order: true, public_doubt: true, imperial_debt: true })).toBe(false);
+  });
+  it("魔術師の攻撃は防御力を半分だけ受ける", () => {
+    let maxDmg = 0;
+    for (let seed = 1; seed < 200; seed++) {
+      const s = createInitialState("rian", "ja", seed);
+      s.tier = 1;
+      s.gear = [];
+      s.equip = { weapon: null, armor: null, accessory: null } as typeof s.equip;
+      startCombat(s, "imperial_mage");
+      const before = s.hp;
+      combatRound(s, "attack");
+      maxDmg = Math.max(maxDmg, before - s.hp);
+    }
+    // 攻撃 10〜14 ×0.7 (1人) = 7〜10、防御 2 の半分 1 → 最大 9、会心で 18
+    expect(maxDmg).toBeGreaterThanOrEqual(9);
   });
 });

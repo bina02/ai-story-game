@@ -30,6 +30,7 @@ const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームのゲーム�
 - npcs の betray_hint=true の人物は、この事件の最後に裏切るかもしれない。露骨にせず、怪しい素振りを少しずつ混ぜる。
 - npcs の affinity はプレイヤーへの好感度（-100〜100）。態度に反映する。
 - extra はこの場面で必ず起きること。
+- beats はこの場面に必ず入れる描写・台詞。言い回しは人物の話し方に合わせて整えてよいが、意味と、明かしてよい範囲は変えない。
 - 相棒（companion）はプレイヤーと一緒に旅をしている。会話してよいが、戦闘では後ろから支えるだけ。
 
 # 選択肢
@@ -161,6 +162,7 @@ export function turnInput(s: GameState, b: SceneBrief): string {
       npcs: b.npcs.map((n) => ({ id: n.id, name: n.name, role: n.role, speech: n.speech, personality: n.personality, affinity: n.affinity, betray_hint: n.betrayHint })),
       last_combat: b.lastCombat,
       extra: b.extra,
+      beats: b.beats,
     },
   };
   const recent = s.recent

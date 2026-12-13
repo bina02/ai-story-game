@@ -19,9 +19,13 @@ export type CanonCharacter = {
   secret?: L;
 };
 
+/** 1 初盤 → 2 初中盤 → 3 中盤 → 4 中後盤 → 5 後半。6 = 王都 (最終章) */
+export type Stage = 1 | 2 | 3 | 4 | 5;
+
 export type MapDef = {
   id: string;
-  tier: 1 | 2 | 3;
+  tier: Stage;
+  day: number; // 着く日
   name: L;
   desc: L;
   npcs: string[];
@@ -170,24 +174,13 @@ export const CHARACTERS: CanonCharacter[] = [
     temperament: "kind",
   },
   {
-    id: "karina",
-    name: { ja: "カリナ", ko: "카리나" },
-    age: { ja: "20代", ko: "20대" },
-    role: { ja: "密輸船の船長", ko: "밀수선 선장" },
-    speech: { ja: "一人称「あたし」。商売人口調「〜じゃない？」", ko: "1인칭 「나」. 장사꾼 말투 「~잖아?」" },
-    personality: { ja: "利益優先", ko: "이익이 우선이다" },
-    maps: ["port"],
-    betrayBase: 0.4,
-    temperament: "shady",
-  },
-  {
     id: "zaid",
     name: { ja: "ザイド", ko: "자이드" },
     age: { ja: "40代", ko: "40대" },
     role: { ja: "帝国の使節。ヴォルグの取引相手", ko: "제국 사절. 볼그의 거래 상대" },
     speech: { ja: "一人称「私」。冷たい敬語「〜でしょう」", ko: "1인칭 「나」. 냉정한 경어 「~겠지요」" },
     personality: { ja: "敵。協力しない", ko: "적. 협력하지 않는다" },
-    maps: ["port"],
+    maps: ["regent_manor"],
     betrayBase: 0,
     temperament: "enemy",
   },
@@ -269,6 +262,7 @@ export const MAPS: MapDef[] = [
   {
     id: "border_village",
     tier: 1,
+    day: 2,
     name: { ja: "国境の村", ko: "국경 마을" },
     desc: { ja: "避難民と追っ手が行き交う国境の宿場町", ko: "피난민과 추격대가 오가는 국경의 여관 마을" },
     npcs: ["elna", "gren"],
@@ -276,7 +270,8 @@ export const MAPS: MapDef[] = [
   },
   {
     id: "forest",
-    tier: 1,
+    tier: 2,
+    day: 2,
     name: { ja: "黒の森", ko: "검은 숲" },
     desc: { ja: "狼と義賊が棲む深い森", ko: "늑대와 의적이 사는 깊은 숲" },
     npcs: ["rou", "martha"],
@@ -284,7 +279,8 @@ export const MAPS: MapDef[] = [
   },
   {
     id: "old_mine",
-    tier: 2,
+    tier: 3,
+    day: 3,
     name: { ja: "廃坑", ko: "폐광" },
     desc: { ja: "傭兵が潜む打ち捨てられた銀山", ko: "용병이 숨어든 버려진 은광" },
     npcs: ["dolf", "lize"],
@@ -292,27 +288,21 @@ export const MAPS: MapDef[] = [
   },
   {
     id: "monastery",
-    tier: 2,
+    tier: 4,
+    day: 4,
     name: { ja: "修道院跡", ko: "수도원 폐허" },
     desc: { ja: "暁の女神を祀っていた崩れた修道院", ko: "새벽의 여신을 모시던 무너진 수도원" },
     npcs: ["sera", "anselm"],
     gains: { ja: "リアンの出生記録・水路の地図・北の塔の情報", ko: "리안의 출생 기록·수로 지도·북탑 정보" },
   },
   {
-    id: "port",
-    tier: 3,
-    name: { ja: "港町", ko: "항구 마을" },
-    desc: { ja: "帝国の船が停泊している港", ko: "제국의 배가 정박한 항구" },
-    npcs: ["karina", "zaid"],
-    gains: { ja: "密約書の写し・北の塔の鍵・脱出船", ko: "밀약서 사본·북탑 열쇠·탈출선" },
-  },
-  {
     id: "regent_manor",
-    tier: 3,
+    tier: 5,
+    day: 5,
     name: { ja: "宰相の別邸", ko: "재상의 별장" },
     desc: { ja: "王都の近く、宰相が秘密を隠した豪華な別邸", ko: "왕도 근교, 재상이 비밀을 숨겨 둔 호화 별장" },
-    npcs: ["oscar", "elsa"],
-    gains: { ja: "密約書の原本・北の塔の鍵・弱い証拠", ko: "밀약서 원본·북탑 열쇠·약한 증거" },
+    npcs: ["oscar", "elsa", "zaid"],
+    gains: { ja: "密約書の原本・北の塔の鍵・貴族の疑い", ko: "밀약서 원본·북탑 열쇠·귀족들의 의심" },
   },
 ];
 

@@ -81,7 +81,7 @@ export const FLAG_NAMES: Record<string, L> = {
   tower_layout: { ja: "北の塔の構造", ko: "북탑의 구조" },
   treaty_proof: { ja: "密約書", ko: "밀약서" },
   tower_key: { ja: "北の塔の鍵", ko: "북탑 열쇠" },
-  exile_ship: { ja: "脱出船", ko: "탈출선" },
+  public_doubt: { ja: "貴族たちの疑い", ko: "귀족들의 의심" },
   imperial_debt: { ja: "帝国への借り", ko: "제국에 진 빚" },
   knights_join: { ja: "騎士たちの誓い", ko: "기사들의 맹세" },
   goddess_blessing: { ja: "女神の祝福", ko: "여신의 축복" },

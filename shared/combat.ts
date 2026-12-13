@@ -5,7 +5,7 @@ import { character } from "./data/world";
 import type { Lang } from "./i18n";
 import { chance, int } from "./rng";
 import { clamp, derived, mindLoss, tryRevive, type ReviveKind } from "./rules";
-import type { CombatState, GameState } from "./types";
+import type { CombatFx, CombatState, GameState } from "./types";
 
 export const MAX_ROUNDS = 10;
 
@@ -104,13 +104,16 @@ export function combatRound(s: GameState, move: "attack" | "flee"): string[] {
   const me = character(s.characterId).name[s.lang];
   const foe = enemyDef(c.enemy).name[s.lang];
   const lines: string[] = [];
+  const fx: CombatFx[] = [];
 
   const down = (why: "hp" | "mind"): boolean => {
     // 倒れた: 決闘なら負け、それ以外は一度だけの復活を試す
     lines.push(why === "mind" ? T.mindOut(me) : T.down(me));
+    fx.push({ t: "down" });
     const r = tryRevive(s);
     if (r) {
       lines.push(T.revive[r]);
+      fx.push({ t: "revive" });
       return false;
     }
     c.result = "lose";
@@ -120,19 +123,25 @@ export function combatRound(s: GameState, move: "attack" | "flee"): string[] {
   const enemyTurn = (): boolean => {
     if (!chance(rng, c.hit)) {
       lines.push(T.enemyMiss(foe));
+      fx.push({ t: "atk", who: "foe", hit: false, dmg: 0, crit: false, magic: !!enemyDef(c.enemy).magic });
       return false;
     }
-    let dmg = Math.max(1, int(rng, c.atk[0], c.atk[1]) - d.def);
-    if (chance(rng, c.crit)) {
+    // 魔法の攻撃は防御力を半分だけ受ける
+    const foeMagic = !!enemyDef(c.enemy).magic;
+    let dmg = Math.max(1, int(rng, c.atk[0], c.atk[1]) - (foeMagic ? Math.floor(d.def / 2) : d.def));
+    const crit = chance(rng, c.crit);
+    if (crit) {
       dmg = Math.max(2, dmg * 2);
       lines.push(T.crit);
     }
     if (c.boss && d.bossGuard) dmg = Math.max(1, Math.round(dmg * (1 - d.bossGuard / 100)));
     lines.push(T.enemyHit(foe, enemyDef(c.enemy).attack[s.lang], dmg));
     s.hp = Math.max(0, s.hp - dmg);
+    fx.push({ t: "atk", who: "foe", hit: true, dmg, crit, magic: foeMagic });
     if (c.duel && s.hp <= 15) {
       s.hp = Math.max(1, s.hp);
       lines.push(T.yield(me));
+      fx.push({ t: "yield" });
       c.result = "lose";
       return true;
     }
@@ -144,12 +153,15 @@ export function combatRound(s: GameState, move: "attack" | "flee"): string[] {
     if (c.smoke) {
       c.smoke = false;
       lines.push(T.fleeSmoke);
+      fx.push({ t: "flee", ok: true, smoke: true });
       c.result = "flee";
     } else if (chance(rng, clamp(c.flee + d.flee, 5, 95))) {
       lines.push(T.fleeOk);
+      fx.push({ t: "flee", ok: true, smoke: false });
       c.result = "flee";
     } else {
       lines.push(T.fleeFail);
+      fx.push({ t: "flee", ok: false, smoke: false });
       enemyTurn();
     }
   } else {
@@ -162,11 +174,14 @@ export function combatRound(s: GameState, move: "attack" | "flee"): string[] {
       if (crit) lines.push(T.crit);
       lines.push(d.magic ? T.hitMagic(me, foe, dmg) : T.hitSword(me, foe, dmg));
       c.hp = Math.max(0, c.hp - dmg);
+      fx.push({ t: "atk", who: "me", hit: true, dmg, crit, magic: d.magic });
     } else {
       lines.push(T.miss(me));
+      fx.push({ t: "atk", who: "me", hit: false, dmg: 0, crit: false, magic: d.magic });
     }
     if (c.hp <= 0) {
       lines.push(T.win(foe));
+      fx.push({ t: "win" });
       c.result = "win";
       if (c.gold) {
         const g = Math.round(c.gold * (1 + d.goldBonus / 100));
@@ -184,10 +199,12 @@ export function combatRound(s: GameState, move: "attack" | "flee"): string[] {
     c.round++;
     if (c.round > c.maxRounds) {
       lines.push(T.retreat(foe));
+      fx.push({ t: "retreat" });
       c.result = "flee";
     }
   }
   s.rng = rng.seed;
   c.log = [...c.log, ...lines].slice(-12);
+  c.fx = fx;
   return lines;
 }

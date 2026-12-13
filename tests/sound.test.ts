@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chapterOf, endingBgm, storyBgm } from "../src/sound";
 
-const st = (day: number, hp = 80, mind = 80, phase: "story" | "combat" | "map" = "story") => ({ day, hp, mind, phase });
+const st = (day: number, hp = 80, mind = 80, phase: "story" | "combat" | "shop" = "story") => ({ day, hp, mind, phase });
 
 describe("BGM の選び方", () => {
   it("日付から章が決まる", () => {
@@ -9,7 +9,7 @@ describe("BGM の選び方", () => {
   });
   it("普段は章の曲", () => {
     expect(storyBgm(st(1))).toBe("ch1");
-    expect(storyBgm(st(3, 80, 80, "map"))).toBe("ch3");
+    expect(storyBgm(st(3, 80, 80, "shop"))).toBe("ch3");
   });
   it("戦闘中や危ないときは緊迫曲、ただし即位式の章は戦闘以外そのまま", () => {
     expect(storyBgm(st(2, 80, 80, "combat"))).toBe("tense");

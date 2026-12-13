@@ -21,6 +21,7 @@ const D = {
   ja: {
     picked: (t: string) => `「${t}」――あなたはそう決めた。`,
     arrive: (p: string) => `${p}に着いた。`,
+    fated: (p: string) => `追っ手を避けて道を選ぶうち、導かれるように${p}へたどり着いた。`,
     combatWin: (e: string) => `${e}との戦いを制し、あなたは息を整えた。`,
     combatFlee: (e: string) => `${e}から辛くも逃れ、物陰で鼓動が静まるのを待った。`,
     combatLose: (e: string) => `${e}に膝をつかされた。悔しさが胸に残る。`,
@@ -59,6 +60,7 @@ const D = {
   ko: {
     picked: (t: string) => `「${t}」――당신은 그렇게 정했다.`,
     arrive: (p: string) => `${p}에 도착했다.`,
+    fated: (p: string) => `추격을 피해 길을 고르다 보니, 이끌리듯 ${p}에 닿았다.`,
     combatWin: (e: string) => `${e}와(과)의 싸움에서 이기고, 당신은 숨을 골랐다.`,
     combatFlee: (e: string) => `${e}에게서 간신히 벗어나, 그늘에서 심장이 가라앉기를 기다렸다.`,
     combatLose: (e: string) => `${e}에게 무릎을 꿇었다. 분함이 가슴에 남는다.`,
@@ -106,15 +108,17 @@ export function demoTurn(s: GameState, b: SceneBrief): TurnProposal {
     if (b.lastCombat.revived) lines.push(T.revived);
   }
   if (b.step === 1) {
-    if (b.place) lines.push(T.arrive(b.place));
+    const fated = b.extra.some((x) => /運命|운명/.test(x));
+    if (b.place) lines.push(fated ? T.fated(b.place) : T.arrive(b.place));
     lines.push(b.premise);
+    lines.push(...b.beats);
     for (const n of b.npcs.slice(0, 1)) lines.push(T.npcLine(n.name));
     if (b.goal && b.segKind !== "opening") lines.push(T.goal(b.goal));
   } else if (!b.isConclusion) {
     lines.push(T.middle[(s.turn + b.step) % T.middle.length]);
     for (const n of b.npcs.filter((x) => x.betrayHint)) lines.push(T.suspicious(n.name));
   }
-  for (const x of b.extra) if (!/チュートリアル|튜토리얼/.test(x)) lines.push(x);
+  for (const x of b.extra) if (!/チュートリアル|튜토리얼|運命|운명/.test(x)) lines.push(x);
   if (b.combatNext) lines.push(T.combatNext(b.combatNext));
   if (b.isConclusion && b.outcomeLabel) {
     lines.push(T.conclusion(b.outcomeLabel));

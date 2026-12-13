@@ -87,7 +87,9 @@ export default function App() {
     const a = prev?.state;
     const b = next.state;
     if (next.view.scene) ses.push(!a || a.day !== b.day ? "chapter" : "page");
-    if (a) {
+    // 戦闘中のラウンドは戦闘画面が自分で効果音を鳴らす
+    const inCombat = a?.phase === "combat" && b.phase === "combat";
+    if (a && !inCombat) {
       if (b.hp < a.hp || b.mind < a.mind) ses.push("down");
       else if (b.hp > a.hp || b.mind > a.mind) ses.push("up");
       if (b.gold > a.gold) ses.push("coin");
