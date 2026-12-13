@@ -300,3 +300,20 @@ html[lang="ko"] body { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyu
 @media (prefers-reduced-motion: reduce) {
   .stage *, .stage { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; }
 }
+
+/* 会話ウィンドウ: 物語は画面の下に3行ずつ。タップで次へ */
+.phase-story { --dialog-h: calc(var(--story-font) * 1.9 * 3 + 52px); }
+.story-stage { min-height: calc(100dvh - 230px - var(--dialog-h)); display: flex; flex-direction: column; justify-content: flex-end; gap: 12px;
+  padding-bottom: calc(var(--dialog-h) + 28px + env(safe-area-inset-bottom)); }
+.story-stage .changes { margin: 0; }
+.dialog { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom)); width: min(536px, calc(100% - 24px));
+  height: var(--dialog-h); padding: 14px 18px 0; border-radius: 14px; border: 1px solid var(--gold); background: rgba(24, 19, 15, 0.96);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55), inset 0 0 0 3px rgba(216, 180, 106, 0.12); cursor: pointer; user-select: none; z-index: 5; }
+.dialog-text { margin: 0; font-size: var(--story-font); line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dialog-measure { position: absolute; top: 14px; left: 18px; right: 18px; visibility: hidden; pointer-events: none; }
+.dialog-foot { position: absolute; left: 18px; right: 14px; bottom: 6px; display: flex; align-items: center; gap: 10px; justify-content: flex-end;
+  font-size: 11px; color: var(--muted); font-family: system-ui, sans-serif; }
+.dialog-foot .written-by { margin: 0 auto 0 0; }
+.dialog-next { color: var(--gold); font-size: 14px; animation: nudge 0.9s ease-in-out infinite; }
+@keyframes nudge { 50% { transform: translateY(3px); } }
+.phase-story .error { position: fixed; left: 12px; right: 12px; bottom: calc(var(--dialog-h) + 24px + env(safe-area-inset-bottom)); z-index: 6; }

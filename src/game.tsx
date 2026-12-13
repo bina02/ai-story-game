@@ -10,6 +10,7 @@ import type { Action, ChangeView, GameState, ServerResponse } from "../shared/ty
 import type { UIText } from "./i18n";
 import { sound } from "./sound";
 import type { LogEntry } from "./storage";
+import { usePages } from "./dialog";
 
 export function useTypewriter(text: string, speed: number) {
   const [n, setN] = useState(0);
@@ -161,41 +162,62 @@ function StoryView(props: GameProps) {
   const { save, t } = props;
   const s = save.state;
   const scene = s.recent.at(-1)?.scene ?? "";
-  const tw = useTypewriter(scene, props.textSpeed);
+  const measureRef = useRef<HTMLParagraphElement>(null);
+  const pages = usePages(scene, s.lang, measureRef);
+  const [page, setPage] = useState(0);
+  useEffect(() => setPage(0), [scene]);
+  const cur = Math.min(page, pages.length - 1);
+  const tw = useTypewriter(pages[cur] ?? "", props.textSpeed);
+  const last = cur >= pages.length - 1;
+  const finished = last && tw.done;
+  const tap = () => {
+    if (!tw.done) tw.skip();
+    else if (!last) {
+      sound.playSe("page");
+      setPage(cur + 1);
+    }
+  };
   const label = s.pending === "combat" ? t.fight : s.pending === "ending" ? t.toEnding : t.next;
   return (
     <>
-      <section className="scene" onClick={tw.skip}>
-        <p>{tw.shown}</p>
+      <section className="story-stage">
+        {finished && <Changes changes={save.view.changes} />}
+        {finished && s.ended && (
+          <button className="btn primary" onClick={props.onEnding}>{t.toEnding}</button>
+        )}
+        {finished && !s.ended && s.choices.length > 0 && (
+          <div className="choices">
+            {s.choices.map((c) => (
+              <button
+                key={c.id}
+                data-se="choice"
+                disabled={props.busy}
+                className={`choice tag-${c.tag}${c.startsCombat ? " combat" : ""}${c.fixed ? " fixed" : ""}`}
+                onClick={() => props.onAction({ type: "choose", choiceId: c.id })}
+              >
+                {c.startsCombat && <span className="sword">⚔ </span>}
+                {c.text}
+              </button>
+            ))}
+          </div>
+        )}
+        {finished && !s.ended && s.choices.length === 0 && s.pending && (
+          <button className={`btn primary${s.pending === "combat" ? " danger" : ""}`} disabled={props.busy} onClick={() => props.onAction({ type: "continue" })}>
+            {label}
+          </button>
+        )}
       </section>
-      {tw.done && save.view.model && save.view.scene && (
-        <p className="written-by">{t.writtenBy(SCENE_MODELS.find((m) => m.id === save.view.model)?.label ?? save.view.model)}</p>
-      )}
-      {tw.done && <Changes changes={save.view.changes} />}
-      {tw.done && s.ended && (
-        <button className="btn primary" onClick={props.onEnding}>{t.toEnding}</button>
-      )}
-      {tw.done && !s.ended && s.choices.length > 0 && (
-        <div className="choices">
-          {s.choices.map((c) => (
-            <button
-              key={c.id}
-              data-se="choice"
-              disabled={props.busy}
-              className={`choice tag-${c.tag}${c.startsCombat ? " combat" : ""}${c.fixed ? " fixed" : ""}`}
-              onClick={() => props.onAction({ type: "choose", choiceId: c.id })}
-            >
-              {c.startsCombat && <span className="sword">⚔ </span>}
-              {c.text}
-            </button>
-          ))}
-        </div>
-      )}
-      {tw.done && !s.ended && s.choices.length === 0 && s.pending && (
-        <button className={`btn primary${s.pending === "combat" ? " danger" : ""}`} disabled={props.busy} onClick={() => props.onAction({ type: "continue" })}>
-          {label}
-        </button>
-      )}
+      <section className={`dialog${finished ? " done" : ""}`} onClick={tap} aria-live="polite">
+        <p className="dialog-text">{tw.shown}</p>
+        <p className="dialog-text dialog-measure" ref={measureRef} aria-hidden="true" />
+        <span className="dialog-foot">
+          {finished && save.view.model && save.view.scene && (
+            <span className="written-by">{t.writtenBy(SCENE_MODELS.find((m) => m.id === save.view.model)?.label ?? save.view.model)}</span>
+          )}
+          {pages.length > 1 && <span className="dialog-page">{cur + 1}/{pages.length}</span>}
+          {tw.done && !last && <span className="dialog-next">▼</span>}
+        </span>
+      </section>
     </>
   );
 }
