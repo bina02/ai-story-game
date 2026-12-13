@@ -1,8 +1,18 @@
-# Cloudflare Pages の設定。GitHub に push すると Cloudflare が自動でビルド・公開する。
+# Cloudflare Workers の設定。GitHub に push すると Cloudflare が自動でビルド (npm run build) して
+# デプロイ (npx wrangler deploy) する。画面は dist の静的ファイル、/api/* は worker/index.ts。
 name = "ai-story-game"
-pages_build_output_dir = "./dist"
+main = "worker/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[observability]
+enabled = true
 
 # ANTHROPIC_API_KEY と STATE_SECRET はここに書かないこと (Secret として登録する)。
 [vars]

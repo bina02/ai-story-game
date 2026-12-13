@@ -7,7 +7,7 @@ AI(Claude)가 현재 상황을 보고 장면과 선택지 3개를 새로 만들�
 
 - 화면(일본어): 타이틀 → 인물 선택(リアン / ミラ) → 스토리 → 엔딩 → 엔딩 도감, 설정(글자 크기·속도)
 - PWA: 폰 브라우저에서 "홈 화면에 추가"하면 앱처럼 열림
-- 서버(Cloudflare Pages Functions): API 키는 서버에만 있고, 브라우저는 AI를 직접 부르지 않음
+- 서버(Cloudflare Workers): API 키는 서버에만 있고, 브라우저는 AI를 직접 부르지 않음
 - AI는 JSON으로 "제안"만 하고, 코드가 검사해서 통과한 변경만 반영 (`shared/engine.ts`)
   - 선택지 3개·태그 2종 이상, 금지어(魔法・銃 등), 미등록 인물 등장, 죽은 인물의 행동 → 1회 재생성, 또 실패하면 안전한 대체 장면
   - 수치 변화는 턴당 ±30, 이유 없는 변화는 버림, 새 요소 등록은 턴당 2개·인물 최대 6명
@@ -21,7 +21,8 @@ AI(Claude)가 현재 상황을 보고 장면과 선택지 3개를 새로 만들�
 
 ```
 src/          화면 (React + TypeScript + Vite)
-functions/    서버 (Cloudflare Pages Functions = Workers)
+worker/       서버 입구 (/api/* 라우팅, 나머지는 화면 파일)
+functions/    API 처리 코드
   api/start.ts   새 게임 → 오프닝
   api/turn.ts    선택 → 다음 장면 / 엔딩
   _lib/          Claude 호출, 프롬프트, 데모 모드, 상태 서명
@@ -46,12 +47,14 @@ API 키 없이 실행하면 데모 모드입니다. 진짜 AI로 해 보려면 `
 
 ## Cloudflare에 올리기 (처음 한 번)
 
-1. [Cloudflare 대시보드](https://dash.cloudflare.com) → **Workers & Pages** → **Create** → **Pages** → **Connect to Git** → `bina02/ai-story-game` 선택
-2. 빌드 설정
-   - Framework preset: `None`
+Cloudflare 대시보드에 Pages 만들기 메뉴가 없어져서, **Workers**(정적 파일 + API)로 올립니다. 화면은 `dist`, `/api/*`는 `worker/index.ts`가 처리합니다.
+
+1. [Cloudflare 대시보드](https://dash.cloudflare.com) → **Workers & Pages** → **Create application** → **From Git repository** → **Continue with GitHub** → `bina02/ai-story-game` 선택
+2. 설정 (대부분 기본값 그대로)
+   - Project name: `ai-story-game` (`wrangler.toml`의 `name`과 같아야 함)
    - Build command: `npm run build`
-   - Build output directory: `dist`
-3. **Save and Deploy**. 이후로는 `main`에 push할 때마다 자동 배포되고, PR마다 미리보기 주소가 생깁니다.
+   - Deploy command: `npx wrangler deploy`
+3. **Deploy**. 이후로는 `main`에 push할 때마다 자동 배포됩니다. 주소는 `https://ai-story-game.<계정 서브도메인>.workers.dev`
 4. 키가 없으면 데모 모드로 열립니다. 다음 단계에서 키를 넣으면 진짜 AI가 동작합니다.
 
 ## API 키 넣기 (서버 비밀값)
@@ -60,16 +63,15 @@ API 키 없이 실행하면 데모 모드입니다. 진짜 AI로 해 보려면 `
 
 1. [Claude Console](https://platform.claude.com)에 로그인 → **API Keys** → **Create Key**로 키를 만듭니다(`sk-ant-...`).
    - 같은 곳의 **Limits**에서 월 사용 한도를 꼭 걸어 두세요(예: 월 $10).
-2. Cloudflare 대시보드 → 이 Pages 프로젝트 → **Settings** → **Variables and Secrets** → **Add**
+2. Cloudflare 대시보드 → 이 Worker(`ai-story-game`) → **Settings** → **Variables and Secrets** → **Add**
    - `ANTHROPIC_API_KEY` = 위에서 만든 키 (Type: **Secret**)
    - `STATE_SECRET` = 아무 긴 랜덤 문자열 (Type: **Secret**, 세이브 위조 방지용)
-   - Production과 Preview 둘 다 넣기
-3. **Deployments**에서 최근 배포를 **Retry deployment** 하면 적용됩니다.
+3. 저장하면 바로 적용됩니다.
 
-터미널을 쓴다면 `npx wrangler pages secret put ANTHROPIC_API_KEY` 로도 넣을 수 있습니다.
+터미널을 쓴다면 `npx wrangler secret put ANTHROPIC_API_KEY` 로도 넣을 수 있습니다.
 
 모델은 `wrangler.toml`의 `SCENE_MODEL`(기본 `claude-haiku-5-5`)과 `ENDING_MODEL`(기본 `claude-sonnet-5-5`)로 바꿀 수 있습니다. 일본어 장면 품질이 부족하면 `SCENE_MODEL`만 `claude-sonnet-5-5`로 올려 보세요.
 
 ## 비용 확인
 
-서버 로그(Cloudflare → 프로젝트 → **Functions** → **Real-time logs**)에 호출마다 `{"kind":"turn","input":...,"output":...,"cacheRead":...}`가 찍힙니다. 두 번째 턴부터 `cacheRead`가 0보다 크면 프롬프트 캐시가 동작하는 것입니다.
+서버 로그(Cloudflare → Worker → **Observability** / **Logs**)에 호출마다 `{"kind":"turn","input":...,"output":...,"cacheRead":...}`가 찍힙니다. 두 번째 턴부터 `cacheRead`가 0보다 크면 프롬프트 캐시가 동작하는 것입니다.
