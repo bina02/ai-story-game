@@ -1,0 +1,4 @@
+# ローカルで本物の AI を使うときは、このファイルを .dev.vars にコピーしてキーを入れる。
+# .dev.vars は .gitignore 済みなので GitHub には上がらない。
+ANTHROPIC_API_KEY=sk-ant-...
+STATE_SECRET=好きな長いランダム文字列
