@@ -1,23 +1,22 @@
 // 端末内の保存 (試作版はログインなし)。
 import type { EndingView, ServerResponse } from "../shared/types";
 
-const SAVE_KEY = "asg.save.v1";
-const DEX_KEY = "asg.endings.v1";
-const LOG_KEY = "asg.log.v1";
+const SAVE_KEY = "asg.save.v2";
+const DEX_KEY = "asg.endings.v2";
+const LOG_KEY = "asg.log.v2";
 
 export type LogEntry = { turn: number; choice: string | null; scene: string };
 
-export type DexEntry = EndingView & {
-  key: string; // worldId + category + 重要フラグ (同じ結末の判定用)
-  characterId: string;
-  lang?: "ja" | "ko";
-  count: number;
-  firstSeen: string;
+/** 図鑑はエンディング系列ごとの欄。同じ系列をもう一度見ると「変奏」として積み重なる */
+export type DexEntry = {
+  family: string;
+  variants: (EndingView & { characterId: string; lang: "ja" | "ko"; seenAt: string })[];
 };
 
 export function loadSave(): ServerResponse | null {
   try {
-    return JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null");
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null") as ServerResponse | null;
+    return s?.state?.v === 2 ? s : null;
   } catch {
     return null;
   }
@@ -46,17 +45,19 @@ export function loadDex(): DexEntry[] {
   }
 }
 
-/** 図鑑に登録。同じ key なら「変奏」として回数だけ増やす。新規なら true。 */
-export function addToDex(save: ServerResponse, ending: EndingView, keyFlags: string[]): boolean {
-  const flags = keyFlags.filter((f) => save.state.flags[f]).sort();
-  const key = [save.state.worldId, ending.category, ...flags].join("|");
+/** 図鑑に登録。新しい系列なら true */
+export function addToDex(save: ServerResponse): boolean {
+  const e = save.state.ending;
+  if (!e) return false;
   const dex = loadDex();
-  const found = dex.find((d) => d.key === key);
-  if (found) {
-    found.count++;
-  } else {
-    dex.push({ ...ending, key, characterId: save.state.characterId, lang: save.state.lang ?? "ja", count: 1, firstSeen: new Date().toISOString() });
+  let entry = dex.find((d) => d.family === e.family);
+  const isNew = !entry;
+  if (!entry) {
+    entry = { family: e.family, variants: [] };
+    dex.push(entry);
   }
+  entry.variants.push({ ...e, characterId: save.state.characterId, lang: save.state.lang, seenAt: new Date().toISOString() });
+  entry.variants = entry.variants.slice(-20);
   localStorage.setItem(DEX_KEY, JSON.stringify(dex));
-  return !found;
+  return isNew;
 }

@@ -14,21 +14,21 @@ export type SeId = (typeof SE_IDS)[number];
 const bgmUrl = (id: BgmId) => `/audio/bgm/${id}.mp3`;
 const seUrl = (id: SeId) => `/audio/se/${id}.mp3`;
 
-/** 章 (1〜5) = 時間帯から決める。一日目・夜 → 1章「城門の夜」… 三日目・正午 → 5章「即位式」 */
-const CHAPTER_BY_TIME = [1, 2, 2, 3, 4, 4, 5];
-export function chapterOf(s: Pick<GameState, "time">): number {
-  return CHAPTER_BY_TIME[Math.max(0, Math.min(CHAPTER_BY_TIME.length - 1, s.time))];
+/** 章 (1〜5) = 日付から決める。1日目 → 1章「城門の夜」、2〜4日目 → 各マップ、5〜6日目 → 5章「即位式」 */
+export function chapterOf(s: Pick<GameState, "day">): number {
+  return Math.max(1, Math.min(5, s.day));
 }
 
-/** 物語画面の BGM。体力・精神力が危ないときや危機の段階では緊迫曲 (即位式の章は専用曲のまま) */
-export function storyBgm(s: Pick<GameState, "time" | "stats" | "stage">): BgmId {
+/** 物語画面の BGM。戦闘中や体力・精神力が危ないときは緊迫曲 (即位式の章は専用曲のまま) */
+export function storyBgm(s: Pick<GameState, "day" | "hp" | "mind" | "phase">): BgmId {
   const ch = chapterOf(s);
-  if (ch < 5 && (s.stats.hp <= 30 || s.stats.mental <= 30 || s.stage === "crisis" || s.stage === "climax")) return "tense";
+  if (s.phase === "combat") return "tense";
+  if (ch < 5 && (s.hp <= 30 || s.mind <= 20)) return "tense";
   return `ch${ch}` as BgmId;
 }
 
 export function endingBgm(category: string): BgmId {
-  return category === "tragic" || category === "bad" ? "bad" : "good";
+  return category === "tragic" || category === "bad" || category === "dark" ? "bad" : "good";
 }
 
 export type SoundSettings = { bgm: number; se: number; bgmMuted: boolean; seMuted: boolean };

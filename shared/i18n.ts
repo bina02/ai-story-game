@@ -1,58 +1,50 @@
 // 言語 (ゲーム全体の表示言語と AI の出力言語)。日本語が基本、韓国語を追加。
-import type { StatKey } from "./types";
 
 export type Lang = "ja" | "ko";
 export const LANGS: Lang[] = ["ja", "ko"];
 export const LANG_NAMES: Record<Lang, string> = { ja: "日本語", ko: "한국어" };
 
+/** 言語ごとの文字列 (データ定義で使う) */
+export type L = Record<Lang, string>;
+
 export function asLang(v: unknown): Lang {
   return v === "ko" ? "ko" : "ja";
 }
 
-export const TIME_SLOT_NAMES: Record<Lang, string[]> = {
-  ja: ["一日目・夜", "二日目・朝", "二日目・昼", "二日目・夕", "二日目・夜", "三日目・朝", "三日目・正午"],
-  ko: ["첫째 날 밤", "둘째 날 아침", "둘째 날 낮", "둘째 날 저녁", "둘째 날 밤", "셋째 날 아침", "셋째 날 정오"],
+export const STAT_NAMES: Record<Lang, Record<"hp" | "mind" | "gold" | "atk" | "def" | "alignment", string>> = {
+  ja: { hp: "体力", mind: "精神力", gold: "金貨", atk: "攻撃力", def: "防御力", alignment: "性向" },
+  ko: { hp: "체력", mind: "정신력", gold: "금화", atk: "공격력", def: "방어력", alignment: "성향" },
 };
 
-export const STAT_NAMES: Record<Lang, Record<StatKey, string>> = {
-  ja: { hp: "体力", mental: "精神力", money: "金貨" },
-  ko: { hp: "체력", mental: "정신력", money: "금화" },
+export const ALIGN_NAMES: Record<Lang, { good: string; neutral: string; evil: string }> = {
+  ja: { good: "善", neutral: "中立", evil: "悪" },
+  ko: { good: "선", neutral: "중립", evil: "악" },
 };
 
 /** 状態変化の表示文 (エンジンが使う) */
 export const CHANGE_TEXT = {
   ja: {
-    newNpc: (n: string) => `新たな人物: ${n}`,
-    newPlace: (n: string) => `新たな場所: ${n}`,
-    trust: (n: string, d: string) => `${n}の信頼 ${d}`,
-    moved: (p: string) => `移動: ${p}`,
-    got: (i: string) => `入手: ${i}`,
-    gave: (i: string, o: string) => `${i} → ${o}`,
-    lost: (i: string) => `失った: ${i}`,
-    fell: (n: string) => `${n}が倒れた`,
+    trust: (n: string, d: string) => `${n}の好感度 ${d}`,
     fact: "新たな事実を知った",
-    time: (t: string) => `時が過ぎた: ${t}`,
-    you: "あなた",
+    got: (i: string) => `入手: ${i}`,
+    flag: (f: string) => `手がかり: ${f}`,
+    align: (d: string) => `性向 ${d}`,
+    rest: "地図を移動して一息ついた",
+    newDay: (d: number) => `${d}日目`,
+    revive: "もう一度立ち上がった",
+    used: (i: string) => `使用: ${i}`,
   },
   ko: {
-    newNpc: (n: string) => `새 인물: ${n}`,
-    newPlace: (n: string) => `새 장소: ${n}`,
-    trust: (n: string, d: string) => `${n}의 신뢰 ${d}`,
-    moved: (p: string) => `이동: ${p}`,
-    got: (i: string) => `획득: ${i}`,
-    gave: (i: string, o: string) => `${i} → ${o}`,
-    lost: (i: string) => `잃음: ${i}`,
-    fell: (n: string) => `${n}이(가) 쓰러졌다`,
+    trust: (n: string, d: string) => `${n}의 호감도 ${d}`,
     fact: "새로운 사실을 알았다",
-    time: (t: string) => `시간이 흘렀다: ${t}`,
-    you: "당신",
+    got: (i: string) => `획득: ${i}`,
+    flag: (f: string) => `단서: ${f}`,
+    align: (d: string) => `성향 ${d}`,
+    rest: "맵을 옮기며 한숨 돌렸다",
+    newDay: (d: number) => `${d}일째`,
+    revive: "다시 한번 일어섰다",
+    used: (i: string) => `사용: ${i}`,
   },
-} satisfies Record<Lang, unknown>;
-
-/** エンディングに入る理由 (AI への入力にも使う) */
-export const ENDING_REASON = {
-  ja: { hp: "体力が尽きた", mental: "精神力が尽きた", maxTurns: "物語の長さの上限", final: "クライマックスの最終局面", coronation: "即位式の時刻が来た", natural: "物語が結末に達した", lastChoice: "クライマックスでの最後の決断" },
-  ko: { hp: "체력이 다했다", mental: "정신력이 다했다", maxTurns: "이야기 길이의 상한", final: "클라이맥스의 마지막 국면", coronation: "즉위식 시각이 되었다", natural: "이야기가 결말에 이르렀다", lastChoice: "클라이맥스에서의 마지막 결단" },
 } satisfies Record<Lang, unknown>;
 
 /** サーバーのエラー文 */
@@ -63,7 +55,7 @@ export const SERVER_ERRORS = {
     bad_world: "その世界は存在しません。",
     bad_state: "セーブデータが壊れているか、古いバージョンです。新しく始めてください。",
     ended: "この物語はもう終わっています。",
-    bad_choice: "その選択肢は選べません。",
+    bad_action: "今はその行動はできません。",
   },
   ko: {
     bad_request: "요청이 올바르지 않습니다.",
@@ -71,6 +63,29 @@ export const SERVER_ERRORS = {
     bad_world: "그 세계는 존재하지 않습니다.",
     bad_state: "세이브 데이터가 손상되었거나 이전 버전입니다. 새로 시작해 주세요.",
     ended: "이 이야기는 이미 끝났습니다.",
-    bad_choice: "그 선택지는 고를 수 없습니다.",
+    bad_action: "지금은 그 행동을 할 수 없습니다.",
   },
 } satisfies Record<Lang, Record<string, string>>;
+
+/** 物語の手がかり (フラグ) の表示名 */
+export const FLAG_NAMES: Record<string, L> = {
+  daughter_location: { ja: "バレンの娘の居場所", ko: "바렌의 딸이 있는 곳" },
+  gren_betrayed: { ja: "グレンの裏切り", ko: "그렌의 배신" },
+  regent_order: { ja: "宰相の命令書", ko: "재상의 명령서" },
+  forged_pass: { ja: "通行証", ko: "통행증" },
+  rebels_join: { ja: "義賊の合流", ko: "의적의 합류" },
+  spy_confession: { ja: "密偵の自白", ko: "밀정의 자백" },
+  baren_ally: { ja: "リーゼ救出（バレンが味方に）", ko: "리제 구출(바렌이 아군으로)" },
+  drain_route: { ja: "地下水路への道", ko: "지하 수로로 가는 길" },
+  heir_proof: { ja: "リアンの出生記録", ko: "리안의 출생 기록" },
+  tower_layout: { ja: "北の塔の構造", ko: "북탑의 구조" },
+  treaty_proof: { ja: "密約書", ko: "밀약서" },
+  tower_key: { ja: "北の塔の鍵", ko: "북탑 열쇠" },
+  exile_ship: { ja: "脱出船", ko: "탈출선" },
+  imperial_debt: { ja: "帝国への借り", ko: "제국에 진 빚" },
+  knights_join: { ja: "騎士たちの誓い", ko: "기사들의 맹세" },
+  goddess_blessing: { ja: "女神の祝福", ko: "여신의 축복" },
+  black_pact: { ja: "黒い取引", ko: "검은 거래" },
+  mira_tells_truth: { ja: "ミラの告白", ko: "미라의 고백" },
+  king_rescued: { ja: "国王の救出", ko: "국왕 구출" },
+};
