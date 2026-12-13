@@ -11,7 +11,6 @@ import type { Env } from "./env";
 import type { Lang } from "../../shared/i18n";
 import { canonText, endingRules, systemRules } from "./prompts";
 
-export const DEFAULT_SCENE_MODEL = "claude-haiku-5-5";
 export const DEFAULT_ENDING_MODEL = "claude-sonnet-5-5";
 
 const nullableString = z.string().nullable();
@@ -72,15 +71,28 @@ export async function callTurn(
   env: Env,
   world: World,
   lang: Lang,
+  model: string,
   messages: Anthropic.MessageParam[],
 ): Promise<{ proposal: TurnProposal; usage: Usage }> {
-  const res = await client(env).messages.parse({
-    model: env.SCENE_MODEL || DEFAULT_SCENE_MODEL,
+  const common = {
     max_tokens: 4000,
     system: systemBlocks(world, systemRules(lang)),
     messages,
-    output_config: { effort: "low", format: zodOutputFormat(TurnSchema) },
-  });
+  };
+  // Haiku はサーバー側フォールバックがないので通常の呼び出し。Sonnet / Opus は拒否時にフォールバックさせる。
+  const res = model.startsWith("claude-haiku")
+    ? await client(env).messages.parse({
+        ...common,
+        model,
+        output_config: { effort: "low", format: zodOutputFormat(TurnSchema) },
+      })
+    : await client(env).beta.messages.parse({
+        ...common,
+        model,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "low", format: betaZodOutputFormat(TurnSchema) },
+      });
   const usage = toUsage(res.usage);
   if (res.stop_reason === "refusal") throw new AIOutputError("refusal");
   if (res.stop_reason === "max_tokens") throw new AIOutputError("max_tokens");

@@ -2,13 +2,13 @@
 import { createInitialState, getWorld } from "../../shared/engine";
 import { asLang } from "../../shared/i18n";
 import type { ServerResponse } from "../../shared/types";
-import { stateSecret, type Env } from "../_lib/env";
+import { sceneModel, stateSecret, type Env } from "../_lib/env";
 import { generateTurn } from "../_lib/game";
 import { error, json } from "../_lib/http";
 import { signState } from "../_lib/sign";
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
-  let body: { worldId?: string; characterId?: string; lang?: string };
+  let body: { worldId?: string; characterId?: string; lang?: string; model?: string };
   try {
     body = await request.json();
   } catch {
@@ -24,7 +24,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   const initial = createInitialState(worldId, body.characterId, lang);
-  const { state, view } = await generateTurn(env, initial, null);
+  const { state, view } = await generateTurn(env, initial, null, sceneModel(env, body.model));
   const res: ServerResponse = { state, sig: await signState(state, stateSecret(env)), view };
   return json(res);
 };

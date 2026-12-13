@@ -2,13 +2,13 @@
 import { getWorld } from "../../shared/engine";
 import { asLang, ENDING_REASON } from "../../shared/i18n";
 import type { GameState, ServerResponse } from "../../shared/types";
-import { isDemo, stateSecret, type Env } from "../_lib/env";
+import { isDemo, sceneModel, stateSecret, type Env } from "../_lib/env";
 import { generateEnding, generateTurn } from "../_lib/game";
 import { error, json } from "../_lib/http";
 import { signState, verifyState } from "../_lib/sign";
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
-  let body: { state?: GameState; sig?: string; choiceId?: string };
+  let body: { state?: GameState; sig?: string; choiceId?: string; model?: string };
   try {
     body = await request.json();
   } catch {
@@ -45,7 +45,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return json(res);
   }
 
-  const { state: next, view } = await generateTurn(env, state, choice.text);
+  const { state: next, view } = await generateTurn(env, state, choice.text, sceneModel(env, body.model));
   const res: ServerResponse = { state: next, sig: await signState(next, secret), view };
   return json(res);
 };

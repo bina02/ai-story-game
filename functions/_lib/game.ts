@@ -47,7 +47,7 @@ function logUsage(kind: string, u: Usage) {
   console.log(JSON.stringify({ kind, ...u }));
 }
 
-async function propose(env: Env, state: GameState, choiceText: string | null): Promise<TurnProposal> {
+async function propose(env: Env, state: GameState, choiceText: string | null, model: string): Promise<TurnProposal> {
   if (isDemo(env)) return mockTurn(state, choiceText);
   const world = getWorld(state.worldId, state.lang);
   const input = turnInput(state, world, choiceText);
@@ -57,8 +57,8 @@ async function propose(env: Env, state: GameState, choiceText: string | null): P
     const content = attempt === 0 ? input : `${input}\n\n${retryNote(problems)}`;
     const messages: Anthropic.MessageParam[] = [{ role: "user", content }];
     try {
-      const { proposal, usage } = await callTurn(env, world, state.lang, messages);
-      logUsage(`turn${attempt ? "-retry" : ""}`, usage);
+      const { proposal, usage } = await callTurn(env, world, state.lang, model, messages);
+      logUsage(`turn${attempt ? "-retry" : ""}:${model}`, usage);
       const v = validateProposal(state, proposal);
       if (v.dropped.length) console.log(JSON.stringify({ dropped: v.dropped }));
       if (!v.fatal.length) return proposal;
@@ -76,8 +76,9 @@ export async function generateTurn(
   env: Env,
   state: GameState,
   choiceText: string | null,
+  model: string,
 ): Promise<{ state: GameState; view: TurnView }> {
-  const proposal = await propose(env, state, choiceText);
+  const proposal = await propose(env, state, choiceText, model);
   const v = validateProposal(state, proposal);
   const applied = applyChanges(state, v.fatal.length ? [] : v.accepted);
   const { state: next, ending } = advanceTurn(applied.state, proposal, choiceText, applied.newFlags);
@@ -94,6 +95,7 @@ export async function generateTurn(
       choices: next.choices,
       ending: endingView,
       demo: isDemo(env),
+      model: isDemo(env) ? null : model,
     },
   };
 }

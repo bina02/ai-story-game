@@ -26,8 +26,8 @@ async function post(path: string, body: unknown): Promise<ServerResponse> {
   return data as ServerResponse;
 }
 
-export const startGame = (characterId: string, lang: Lang) =>
-  post("/api/start", { worldId: "fallen_kingdom", characterId, lang });
+export const startGame = (characterId: string, lang: Lang, model: string) =>
+  post("/api/start", { worldId: "fallen_kingdom", characterId, lang, model });
 
-export const chooseAction = (save: ServerResponse, choiceId: string) =>
-  post("/api/turn", { state: save.state, sig: save.sig, choiceId });
+export const chooseAction = (save: ServerResponse, choiceId: string, model: string) =>
+  post("/api/turn", { state: save.state, sig: save.sig, choiceId, model });

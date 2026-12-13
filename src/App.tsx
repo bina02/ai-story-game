@@ -4,6 +4,7 @@ import type { ServerResponse, StatKey } from "../shared/types";
 import { WORLDS } from "../shared/world";
 import { ApiError, chooseAction, startGame } from "./api";
 import { initialLang, UI, type UIText } from "./i18n";
+import { DEFAULT_SCENE_MODEL, isSceneModel, SCENE_MODELS, yenPerPlay } from "../shared/models";
 import { addToDex, loadDex, loadLog, loadSave, writeLog, writeSave, type DexEntry, type LogEntry } from "./storage";
 
 type Screen = "title" | "select" | "story" | "ending" | "dex" | "settings";
@@ -33,6 +34,11 @@ export default function App() {
   const [textSpeed, setTextSpeed] = useState<number>(() => Number(localStorage.getItem("asg.speed") ?? "25"));
   const [fontSize, setFontSize] = useState<number>(() => Number(localStorage.getItem("asg.font") ?? "17"));
   const [lang, setLang] = useState<Lang>(() => initialLang());
+  const [model, setModel] = useState<string>(() => {
+    const m = localStorage.getItem("asg.model");
+    return isSceneModel(m) ? m : DEFAULT_SCENE_MODEL;
+  });
+  useEffect(() => localStorage.setItem("asg.model", model), [model]);
   const t = UI[lang];
 
   useEffect(() => {
@@ -70,7 +76,7 @@ export default function App() {
     setSave(null);
     setScreen("story");
     try {
-      const res = await startGame(characterId, lang);
+      const res = await startGame(characterId, lang, model);
       persist(res, null);
       if (res.view.ending) setScreen("ending");
     } catch (e) {
@@ -87,7 +93,7 @@ export default function App() {
     setBusy(true);
     setErr(null);
     try {
-      const res = await chooseAction(save, choiceId);
+      const res = await chooseAction(save, choiceId, model);
       persist(res, text);
     } catch (e) {
       setErr(errorText(e, t));
@@ -135,6 +141,9 @@ export default function App() {
           t={t}
           lang={lang}
           setLang={setLang}
+          model={model}
+          setModel={setModel}
+          demo={!!save?.view.demo}
           fontSize={fontSize}
           setFontSize={setFontSize}
           textSpeed={textSpeed}
@@ -298,6 +307,9 @@ function StoryScreen(props: {
           <section className="scene" onClick={tw.skip}>
             <p>{tw.shown}</p>
           </section>
+          {tw.done && save?.view.model && (
+            <p className="written-by">{t.writtenBy(SCENE_MODELS.find((m) => m.id === save.view.model)?.label ?? save.view.model)}</p>
+          )}
           {tw.done && save && save.view.changes.length > 0 && (
             <ul className="changes">
               {save.view.changes.map((c, i) => (
@@ -411,6 +423,9 @@ function SettingsScreen(props: {
   t: UIText;
   lang: Lang;
   setLang: (l: Lang) => void;
+  model: string;
+  setModel: (m: string) => void;
+  demo: boolean;
   fontSize: number;
   setFontSize: (n: number) => void;
   textSpeed: number;
@@ -430,6 +445,19 @@ function SettingsScreen(props: {
         <LangToggle lang={props.lang} setLang={props.setLang} />
         <span className="note">{t.languageNote}</span>
       </div>
+      <label className="setting">
+        {t.model}
+        <select value={props.model} onChange={(e) => props.setModel(e.target.value)}>
+          {SCENE_MODELS.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+              {m.id === DEFAULT_SCENE_MODEL ? ` (${t.modelDefault})` : ""} — {t.modelCost(formatYen(yenPerPlay(m)))}
+            </option>
+          ))}
+        </select>
+        <span className="note">{t.modelNote}</span>
+        {props.demo && <span className="note demo-note">{t.modelDemoNote}</span>}
+      </label>
       <label className="setting">
         {t.fontSize(props.fontSize)}
         <input type="range" min={14} max={24} value={props.fontSize} onChange={(e) => props.setFontSize(Number(e.target.value))} />
@@ -454,4 +482,8 @@ function errorText(e: unknown, t: UIText): string {
     return e.message || t.server;
   }
   return t.error;
+}
+
+function formatYen(v: number): string {
+  return v < 10 ? v.toFixed(1) : String(Math.round(v));
 }
