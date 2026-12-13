@@ -39,6 +39,7 @@ const D = {
     conclusion: (o: string) => `――${o}。`,
     closing: "この地でやるべきことは終わった。あなたは次の道へ目を向けた。",
     fixed: "ここから先は、自分で道を選ばなければならない。",
+    merchant: "遠くで、聞き覚えのある鈴の音と荷車の軋みがした。",
     pad: "雨の匂いが、まだかすかに残っている。",
     choices: [
       ch("正面から堂々と向かう", "bold", "move"),
@@ -78,6 +79,7 @@ const D = {
     conclusion: (o: string) => `――${o}.`,
     closing: "이곳에서 할 일은 끝났다. 당신은 다음 길로 눈을 돌렸다.",
     fixed: "여기서부터는 스스로 길을 골라야 한다.",
+    merchant: "멀리서 귀에 익은 방울 소리와 짐수레 삐걱임이 들렸다.",
     pad: "비 냄새가 아직 희미하게 남아 있다.",
     choices: [
       ch("정면으로 당당히 나선다", "bold", "move"),
@@ -114,11 +116,19 @@ export function demoTurn(s: GameState, b: SceneBrief): TurnProposal {
     lines.push(...b.beats);
     for (const n of b.npcs.slice(0, 1)) lines.push(T.npcLine(n.name));
     if (b.goal && b.segKind !== "opening") lines.push(T.goal(b.goal));
-  } else if (!b.isConclusion) {
-    lines.push(T.middle[(s.turn + b.step) % T.middle.length]);
-    for (const n of b.npcs.filter((x) => x.betrayHint)) lines.push(T.suspicious(n.name));
+  } else {
+    if (!b.isConclusion) lines.push(T.middle[(s.turn + b.step) % T.middle.length]);
+    lines.push(...b.beats);
+    if (!b.isConclusion) for (const n of b.npcs.filter((x) => x.betrayHint)) lines.push(T.suspicious(n.name));
   }
-  for (const x of b.extra) if (!/チュートリアル|튜토리얼|運命|운명/.test(x)) lines.push(x);
+  // extra のうち AI への書き方の指示はデモでは本文に出さない
+  let merchant = false;
+  for (const x of b.extra) {
+    if (/ロッコ|로코/.test(x)) { merchant = true; continue; }
+    if (/チュートリアル|튜토리얼|運命|운명|^[①②③④⑤]|^プレイヤーは|^플레이어는/.test(x)) continue;
+    lines.push(x);
+  }
+  if (merchant) lines.push(T.merchant);
   if (b.combatNext) lines.push(T.combatNext(b.combatNext));
   if (b.isConclusion && b.outcomeLabel) {
     lines.push(T.conclusion(b.outcomeLabel));

@@ -9,7 +9,7 @@ export type ChoiceAction = "attack" | "move" | "talk" | "observe" | "use";
 export type Moral = "good" | "neutral" | "evil";
 
 /** コードが用意する選択肢 (AI の選択肢の代わりに出す) */
-export type FixedChoice = "to_tower" | "to_throne" | "decide0" | "decide1" | "decide2";
+export type FixedChoice = "to_tower" | "to_throne" | "a0" | "a1" | "a2" | "b0" | "b1" | "b2" | "seal_down" | "seal_face";
 
 export type Choice = {
   id: string;
@@ -40,6 +40,9 @@ export type Segment = {
   betrayIntent: boolean;
   queuedEvent: string | null; // 性向イベントの後に起きるマップの事件
   applied: boolean; // 事件の結果の効果を反映済み
+  approach?: "front" | "probe" | "wile"; // 選択 A
+  bPick?: number; // 選択 B (v2 の b の何番目か)
+  twisted?: boolean; // 反転の効果を反映済み
 };
 
 /** 1ラウンドで起きたこと (画面の演出用) */
@@ -50,7 +53,12 @@ export type CombatFx =
   | { t: "revive" }
   | { t: "win" }
   | { t: "yield" }
-  | { t: "retreat" };
+  | { t: "retreat" }
+  | { t: "block" }
+  | { t: "wait" }
+  | { t: "holy"; dmg: number };
+
+export type CombatMove = "attack" | "flee" | "holy";
 
 export type CombatState = {
   enemy: string;
@@ -71,6 +79,10 @@ export type CombatState = {
   smoke: boolean; // 煙玉 (最初の逃走は必ず成功)
   whet: boolean; // 研ぎ石 (攻撃力 +3)
   fx?: CombatFx[]; // 直前のラウンドの出来事
+  demonic?: boolean; // 悪魔の系統
+  salt?: boolean; // 塩袋: 最初の攻撃を防ぐ
+  foeSkip?: number; // 敵が動かないラウンド数 (先制・ヴォルグのためらい)
+  bell?: boolean; // 銀の鈴: 1ラウンド目の敵の命中 -20
 };
 
 export type NpcRel = { affinity: number; met: boolean; relation: "cooperate" | "refuse" | "betrayed" | null };
@@ -115,7 +127,9 @@ export type GameState = {
   equip: { weapon: string | null; armor: string | null; accessory: string | null };
   gear: string[]; // 持っている装備 (装備中も含む)
   bag: string[]; // 消耗品 (最大5)
-  buffs: { whet: boolean; smoke: boolean; torch: boolean };
+  buffs: { whet: boolean; smoke: boolean; torch: boolean; salt?: boolean };
+  omens: number; // 悪魔の兆し
+  merchantNext?: boolean; // 事件のあとロッコが来る (前の場面で匂わせる)
   flags: Record<string, boolean>;
   npcs: Record<string, NpcRel>;
   extras: { id: string; name: string; desc: string }[]; // AI が登録した名前のない端役
@@ -159,7 +173,7 @@ export type ServerResponse = { state: GameState; sig: string; view: TurnView };
 export type Action =
   | { type: "choose"; choiceId: string }
   | { type: "continue" }
-  | { type: "combat"; move: "attack" | "flee" }
+  | { type: "combat"; move: CombatMove }
   | { type: "buy"; itemId: string }
   | { type: "leave_shop" }
   | { type: "equip"; itemId: string }

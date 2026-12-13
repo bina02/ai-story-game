@@ -108,7 +108,7 @@ function StatusBar(props: { t: UIText; s: GameState; onTitle: () => void; onBag:
   const N = STAT_NAMES[s.lang];
   const d = derived(s);
   const zone = alignZone(s.alignment);
-  const stars = truthStars(s.flags);
+  const stars = truthStars(s);
   const place = s.seg.map ? MAPS.find((m) => m.id === s.seg.map)?.name[s.lang] : null;
   return (
     <header className="status">
@@ -209,7 +209,9 @@ const ENEMY_ICON: Record<string, string> = {
   rou_duel: "🤺",
   gate_guard: "🛡️",
   tower_guard: "⛓️",
-  imperial_blade: "👹",
+  ash_knight: "👹",
+  shade_hound: "🐕‍🦺",
+  ash_possessed: "🧟",
   bear: "🐻",
   imperial_mage: "🔮",
 };
@@ -309,6 +311,25 @@ function useCombatPlayback(s: GameState, t: UIText) {
           set({ foe: "defeat" });
           sound.playFx("win");
           await wait(700);
+        } else if (e.t === "block") {
+          set({ foe: "lunge" });
+          await wait(200);
+          float("me", t.fx.block, "info");
+          sound.playFx("miss");
+          await wait(450);
+        } else if (e.t === "wait") {
+          float("foe", t.fx.wait, "info");
+          await wait(450);
+        } else if (e.t === "holy") {
+          set({ shot: "orb" });
+          sound.playFx("magic");
+          await wait(360);
+          foe = Math.max(0, foe - e.dmg);
+          setDisp({ me, foe });
+          set({ foe: "hurt crit", flash: "white" });
+          float("foe", String(e.dmg), "crit");
+          sound.playFx("crit");
+          await wait(520);
         } else if (e.t === "retreat") {
           set({ foe: "escape" });
           await wait(600);
@@ -415,6 +436,12 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
             {t.flee}
             <small>{t.fleeRate(fleeP)}</small>
           </button>
+          {c.demonic && s.bag.includes("holy_water") && (
+            <button className="btn holy" data-se="none" disabled={busy || playing || !!c.result} onClick={() => onAction({ type: "combat", move: "holy" })}>
+              {t.holyWater}
+              <small>{t.holyNote}</small>
+            </button>
+          )}
         </div>
       )}
       <p className="note">{t.combatNote}</p>

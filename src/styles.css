@@ -156,6 +156,7 @@ html[lang="ko"] body { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyu
 .combat-buttons .btn { padding: 18px 12px; font-size: 18px; font-weight: 700; }
 .btn.attack { background: #5a2a24; border-color: var(--red); }
 .btn.flee { background: #1d2733; border-color: var(--blue); }
+.btn.holy { grid-column: 1 / -1; background: #2a2d1a; border-color: var(--gold); }
 .combat-result { display: flex; flex-direction: column; gap: 12px; text-align: center; }
 .result { font-size: 26px; margin: 0; letter-spacing: 0.1em; }
 .result-win { color: var(--gold); }

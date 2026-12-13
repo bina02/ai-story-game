@@ -5,7 +5,7 @@ import { character } from "./data/world";
 import type { Lang } from "./i18n";
 import { chance, int } from "./rng";
 import { clamp, derived, mindLoss, tryRevive, type ReviveKind } from "./rules";
-import type { CombatFx, CombatState, GameState } from "./types";
+import type { CombatFx, CombatMove, CombatState, GameState } from "./types";
 
 export const MAX_ROUNDS = 10;
 
@@ -19,6 +19,10 @@ const LOG = {
     enemyHit: (e: string, a: string, d: number) => `${e}の${a}！ ${d}ダメージを受けた。`,
     enemyMiss: (e: string) => `${e}の攻撃をかわした。`,
     win: (e: string) => `${e}を退けた！`,
+    faint: (e: string) => `${e}は崩れ落ち、気を失った。息はある。`,
+    holy: (e: string, d: number) => `聖水を浴びた${e}が身をよじる！（${d}ダメージ）`,
+    salt: (e: string) => `塩袋がはじけ、${e}の一撃を押し返した！`,
+    foeWait: (e: string) => `${e}は一瞬ためらい、動かない。`,
     gold: (g: number) => `金貨 +${g}`,
     fleeOk: "うまく逃げ切った。",
     fleeSmoke: "煙玉で姿をくらました！",
@@ -43,6 +47,10 @@ const LOG = {
     enemyHit: (e: string, a: string, d: number) => `${e}의 ${a}! ${d} 피해를 입었다.`,
     enemyMiss: (e: string) => `${e}의 공격을 피했다.`,
     win: (e: string) => `${e}을(를) 물리쳤다!`,
+    faint: (e: string) => `${e}이(가) 쓰러져 정신을 잃었다. 숨은 붙어 있다.`,
+    holy: (e: string, d: number) => `성수를 뒤집어쓴 ${e}이(가) 몸부림친다! (${d} 피해)`,
+    salt: (e: string) => `소금 주머니가 터지며 ${e}의 일격을 밀어냈다!`,
+    foeWait: (e: string) => `${e}이(가) 한순간 망설이며 움직이지 않는다.`,
     gold: (g: number) => `금화 +${g}`,
     fleeOk: "무사히 도망쳤다.",
     fleeSmoke: "연막탄으로 모습을 감췄다!",
@@ -60,7 +68,7 @@ const LOG = {
   },
 } satisfies Record<Lang, unknown>;
 
-export type CombatOpts = { hpMult?: number; fleeBonus?: number; fixedHp?: number };
+export type CombatOpts = { hpMult?: number; fleeBonus?: number; fixedHp?: number; defMod?: number; foeSkip?: number; bell?: boolean };
 
 /** 戦闘を始める。段階の倍率と1人プレイの補正をかけ、準備型の消耗品を使う */
 export function startCombat(s: GameState, enemyId: string, opts: CombatOpts = {}): CombatState {
@@ -73,7 +81,7 @@ export function startCombat(s: GameState, enemyId: string, opts: CombatOpts = {}
     hp,
     maxHp: hp,
     atk: [Math.max(1, Math.round(e.atk[0] * power * SOLO_ATK)), Math.max(1, Math.round(e.atk[1] * power * SOLO_ATK))],
-    def: e.def,
+    def: Math.max(0, e.def + (opts.defMod ?? 0)),
     hit: e.hit,
     crit: e.crit,
     flee: e.flee + (opts.fleeBonus ?? 0),
@@ -86,16 +94,21 @@ export function startCombat(s: GameState, enemyId: string, opts: CombatOpts = {}
     boss: !!e.boss,
     smoke: s.buffs.smoke,
     whet: s.buffs.whet,
+    demonic: !!e.demonic,
+    salt: !!e.demonic && !!s.buffs.salt,
+    foeSkip: opts.foeSkip ?? 0,
+    bell: !!opts.bell,
   };
   s.buffs.smoke = false;
   s.buffs.whet = false;
+  if (e.demonic) s.buffs.salt = false;
   s.combat = c;
   s.phase = "combat";
   return c;
 }
 
 /** 1ラウンド進める。戻り値はこのラウンドのログ */
-export function combatRound(s: GameState, move: "attack" | "flee"): string[] {
+export function combatRound(s: GameState, move: CombatMove): string[] {
   const c = s.combat;
   if (!c || c.result) return [];
   const T = LOG[s.lang];
@@ -121,7 +134,18 @@ export function combatRound(s: GameState, move: "attack" | "flee"): string[] {
   };
 
   const enemyTurn = (): boolean => {
-    if (!chance(rng, c.hit)) {
+    if (c.round <= (c.foeSkip ?? 0)) {
+      lines.push(T.foeWait(foe));
+      fx.push({ t: "wait" });
+      return false;
+    }
+    if (c.salt) {
+      c.salt = false;
+      lines.push(T.salt(foe));
+      fx.push({ t: "block" });
+      return false;
+    }
+    if (!chance(rng, c.hit - (c.bell && c.round === 1 ? 20 : 0))) {
       lines.push(T.enemyMiss(foe));
       fx.push({ t: "atk", who: "foe", hit: false, dmg: 0, crit: false, magic: !!enemyDef(c.enemy).magic });
       return false;
@@ -149,7 +173,26 @@ export function combatRound(s: GameState, move: "attack" | "flee"): string[] {
     return false;
   };
 
-  if (move === "flee") {
+  if (move === "holy") {
+    const i = s.bag.indexOf("holy_water");
+    if (i >= 0 && c.demonic) {
+      s.bag.splice(i, 1);
+      const dmg = 20;
+      c.hp = Math.max(0, c.hp - dmg);
+      lines.push(T.holy(foe, dmg));
+      fx.push({ t: "holy", dmg });
+      if (c.hp <= 0) {
+        lines.push(enemyDef(c.enemy).faints ? T.faint(foe) : T.win(foe));
+        fx.push({ t: "win" });
+        c.result = "win";
+        if (c.gold) {
+          const g = Math.round(c.gold * (1 + d.goldBonus / 100));
+          s.gold += g;
+          lines.push(T.gold(g));
+        }
+      } else enemyTurn();
+    }
+  } else if (move === "flee") {
     if (c.smoke) {
       c.smoke = false;
       lines.push(T.fleeSmoke);
@@ -168,7 +211,7 @@ export function combatRound(s: GameState, move: "attack" | "flee"): string[] {
     if (d.magic) s.mind = Math.max(0, s.mind - mindLoss(s, d.spellCost));
     if (chance(rng, d.hit)) {
       const base = int(rng, d.atk[0], d.atk[1]);
-      let dmg = Math.max(1, d.magic ? base - Math.floor(c.def / 2) : base - c.def);
+      let dmg = Math.max(1, (d.magic ? base - Math.floor(c.def / 2) : base - c.def) + (c.demonic ? d.holy : 0));
       const crit = chance(rng, d.crit);
       if (crit) dmg = Math.max(2, dmg * 2);
       if (crit) lines.push(T.crit);
@@ -180,7 +223,7 @@ export function combatRound(s: GameState, move: "attack" | "flee"): string[] {
       fx.push({ t: "atk", who: "me", hit: false, dmg: 0, crit: false, magic: d.magic });
     }
     if (c.hp <= 0) {
-      lines.push(T.win(foe));
+      lines.push(enemyDef(c.enemy).faints ? T.faint(foe) : T.win(foe));
       fx.push({ t: "win" });
       c.result = "win";
       if (c.gold) {

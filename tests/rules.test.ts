@@ -66,7 +66,7 @@ describe("戦闘", () => {
   it("10ラウンドで決着がつかなければ敵が退く", () => {
     const s = createInitialState("rian", "ja", 5);
     s.tier = 4;
-    startCombat(s, "imperial_blade");
+    startCombat(s, "ash_knight");
     s.combat!.atk = [1, 1];
     s.combat!.hp = 9999;
     for (let i = 0; i < 10; i++) combatRound(s, "attack");
@@ -197,14 +197,14 @@ describe("エンディング系列", () => {
 });
 
 describe("修道院の告解: ミラが塔の造りを知りたい理由", () => {
-  const brief = (char: "rian" | "mira", told: boolean) => {
+  const brief = (char: "rian" | "mira", told: boolean, step = 2) => {
     const s = createInitialState(char, "ja", 5);
     if (told) s.flags.mira_tells_truth = true;
-    s.seg = { kind: "event", id: "mo_confession", map: "monastery", step: 1, total: 3, combat: null, outcome: null, betrayIntent: false, queuedEvent: null, applied: false };
+    s.seg = { kind: "event", id: "mo_confession", map: "monastery", step, total: 5, combat: null, outcome: null, betrayIntent: false, queuedEvent: null, applied: false };
     return buildBrief(s, null, []);
   };
   it("アンセルムが北の塔の元告解司祭だと先に示す", () => {
-    expect(brief("rian", false).beats[0]).toContain("北の塔の牢");
+    expect(brief("rian", false, 1).beats.join()).toContain("北の塔の牢");
   });
   it("リアンがまだ知らないうちは半分だけ話す", () => {
     const b = brief("rian", false);

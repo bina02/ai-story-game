@@ -3,7 +3,7 @@
 import type { L } from "../i18n";
 
 export type EventKind = "request" | "character" | "ambush" | "discovery" | "alignment" | "quiet";
-export type OutcomeId = "success" | "fail" | "cooperate" | "refuse" | "betray" | "win" | "flee" | "found" | "accept" | "done";
+export type OutcomeId = "success" | "fail" | "cooperate" | "refuse" | "betray" | "win" | "flee" | "found" | "accept" | "done" | "half";
 
 export type Effect = {
   flags?: string[];
@@ -19,15 +19,13 @@ export type Effect = {
   items?: string[]; // 装備や消耗品 (性向イベントの報酬)
   randomEpicAccessory?: boolean;
   darkShop?: boolean; // レア〜エピック装備2つを半額で買える
+  npcAffinity?: Record<string, number>; // 名指しの人物への好感度
+  omen?: number; // 悪魔の兆し
 };
 
 export type Outcome = { label: L; effects: Effect; onWin?: Effect /* その事件の戦闘に勝ったときだけ */ };
 
-/** 場面の途中でプレイヤーが結末を選ぶ事件 (固定の選択肢) */
-export type Decision = {
-  step: number; // この場面の終わりに選択肢を出す
-  options: { outcome: OutcomeId; label: L; fight?: boolean /* 選ぶと ev.combat の敵と戦う */ }[];
-};
+
 
 export type Cond = { flags?: string[]; notFlags?: string[]; dayMin?: number };
 
@@ -45,7 +43,6 @@ export type EventDef = {
   npcs: string[]; // 出てくる固定人物
   combat?: { enemy: string; start: "start" | "choice" | "betrayal" | "refuse" };
   outcomes: Partial<Record<OutcomeId, Outcome>>;
-  decision?: Decision;
 };
 
 const n = (ja: string, ko: string): L => ({ ja, ko });
@@ -126,13 +123,6 @@ export const EVENTS: EventDef[] = [
     weight: 2,
     npc: "elna",
     npcs: ["elna"],
-    decision: {
-      step: 2,
-      options: [
-        { outcome: "success", label: n("できる手を尽くして熱を下げる", "할 수 있는 걸 다해 열을 내린다") },
-        { outcome: "fail", label: n("先を急ぐ。ここで足を止められない", "갈 길이 급하다. 여기서 지체할 수 없다") },
-      ],
-    },
     outcomes: {
       success: { label: n("子どもの熱が下がった", "아이의 열이 내렸다"), effects: { alignment: 10, kindAffinity: 5 } },
       fail: { label: n("子どもを置いて村を出た", "아이를 두고 마을을 떠났다"), effects: { mind: -5 } },
@@ -149,16 +139,9 @@ export const EVENTS: EventDef[] = [
     npc: "gren",
     npcs: ["gren"],
     combat: { enemy: "pursuer", start: "betrayal" },
-    decision: {
-      step: 2,
-      options: [
-        { outcome: "cooperate", label: n("黙って箱を運ぶ", "말없이 상자를 옮긴다") },
-        { outcome: "refuse", label: n("箱を開けて中を確かめる", "상자를 열어 안을 확인한다") },
-      ],
-    },
     outcomes: {
       cooperate: { label: n("箱を届け、金貨を受け取った", "상자를 전하고 금화를 받았다"), effects: { gold: 60, alignment: -10 } },
-      refuse: { label: n("箱の中に宰相の封印入りの武器目録を見つけた", "상자 속에서 재상의 봉인이 찍힌 무기 목록을 찾았다"), effects: { flags: ["regent_order"], alignment: 5 } },
+      refuse: { label: n("黒魔石の運搬目録を見つけた", "흑마석 운반 목록을 찾았다"), effects: { flags: ["regent_order"], alignment: 5 } },
       betray: { label: n("箱は罠だった。追っ手が待ち伏せていた", "상자는 미끼였다. 추격대가 기다리고 있었다"), effects: {} },
     },
   },
@@ -207,7 +190,7 @@ export const EVENTS: EventDef[] = [
     npcs: ["martha"],
     combat: { enemy: "wolves", start: "choice" },
     outcomes: {
-      success: { label: n("マーサの薬で体が軽くなった", "마사의 약으로 몸이 가벼워졌다"), effects: { gold: 30, hp: 30, affinity: 15, alignment: 5 } },
+      success: { label: n("マーサの薬で体が軽くなった", "마사의 약으로 몸이 가벼워졌다"), effects: { gold: 30, hp: 30, affinity: 15, alignment: 5, items: ["salt_pouch"] } },
       fail: { label: n("薬草は手に入らなかった", "약초를 구하지 못했다"), effects: {} },
     },
   },
@@ -236,13 +219,6 @@ export const EVENTS: EventDef[] = [
     goal: n("伝令をどうするか決める", "전령을 어떻게 할지 정한다"),
     weight: 1,
     npcs: [],
-    decision: {
-      step: 2,
-      options: [
-        { outcome: "found", label: n("手当てして命令書を代わりに届ける", "치료해 주고 명령서를 대신 전한다") },
-        { outcome: "done", label: n("財布だけ抜いて立ち去る", "지갑만 챙겨 떠난다") },
-      ],
-    },
     outcomes: {
       found: { label: n("命令書を届け、騎士団の生き残りが動き出した", "명령서를 전했고, 기사단의 생존자들이 움직이기 시작했다"), effects: { hp: -10, alignment: 10, flags: ["knights_join"] } },
       done: { label: n("財布の金貨を手に入れた", "지갑의 금화를 손에 넣었다"), effects: { gold: 20, alignment: -10 } },
@@ -256,6 +232,7 @@ export const EVENTS: EventDef[] = [
     premise: n("冬眠から覚めた飢えた大熊が道をふさぐ。薬草摘みのマーサが木陰で震えている。", "겨울잠에서 깬 굶주린 큰곰이 길을 막는다. 약초를 캐던 마사가 나무 그늘에서 떨고 있다."),
     goal: n("熊を退ける", "곰을 물리친다"),
     weight: 2,
+    npc: "martha",
     npcs: ["martha"],
     combat: { enemy: "bear", start: "start" },
     outcomes: {
@@ -320,9 +297,9 @@ export const EVENTS: EventDef[] = [
     goal: n("野盗を退ける", "도적을 물리친다"),
     weight: 2,
     npcs: [],
-    combat: { enemy: "bandit", start: "start" },
+    combat: { enemy: "ash_possessed", start: "start" },
     outcomes: {
-      win: { label: n("野盗の隠し財布を見つけた", "도적이 숨긴 지갑을 찾았다"), effects: { gold: 15 } },
+      win: { label: n("鉱夫たちの懐から賃金の残りが出てきた", "도적이 숨긴 지갑을 찾았다"), effects: { gold: 15 } },
       flee: { label: n("坑道の外へ逃げた", "갱도 밖으로 도망쳤다"), effects: {} },
     },
   },
@@ -351,13 +328,6 @@ export const EVENTS: EventDef[] = [
     goal: n("魔石を掘る", "마석을 캔다"),
     weight: 1,
     npcs: [],
-    decision: {
-      step: 2,
-      options: [
-        { outcome: "found", label: n("一つだけ掘って手を止める", "하나만 캐고 손을 멈춘다") },
-        { outcome: "done", label: n("欲張ってもっと掘る", "욕심내서 더 캔다") },
-      ],
-    },
     outcomes: {
       found: { label: n("魔石の光で心が満ちた", "마석의 빛으로 마음이 채워졌다"), effects: { mindFull: true, gold: 30 } },
       done: { label: n("魔石をたくさん掘ったが、落盤に巻き込まれた", "마석을 잔뜩 캤지만 낙반에 휘말렸다"), effects: { gold: 80, hp: -20 } },
@@ -375,7 +345,7 @@ export const EVENTS: EventDef[] = [
     npc: "sera",
     npcs: ["sera"],
     outcomes: {
-      cooperate: { label: n("リアンの出生記録を手に入れた", "리안의 출생 기록을 얻었다"), effects: { flags: ["heir_proof"] } },
+      cooperate: { label: n("リアンの出生記録を手に入れた", "리안의 출생 기록을 얻었다"), effects: { flags: ["heir_proof", "seal_lore"] } },
       refuse: { label: n("セラは書庫の扉を閉ざした", "세라는 서고 문을 닫았다"), effects: {} },
     },
   },
@@ -421,7 +391,8 @@ export const EVENTS: EventDef[] = [
     npc: "anselm",
     npcs: ["anselm"],
     outcomes: {
-      cooperate: { label: n("北の塔の構造を教わった。ミラは秘密を打ち明ける決意をした", "북탑의 구조를 알게 되었다. 미라는 비밀을 털어놓기로 마음먹었다"), effects: { flags: ["tower_layout", "mira_tells_truth"] } },
+      cooperate: { label: n("北の塔の構造と封印の秘密を教わった。ミラはすべてを打ち明けた", "북탑의 구조와 봉인의 비밀을 알게 되었다. 미라는 모든 것을 털어놓았다"), effects: { flags: ["tower_layout", "mira_tells_truth", "seal_lore"] } },
+      half: { label: n("北の塔の構造と封印の秘密を教わった。ミラはまだ半分しか話していない", "북탑의 구조와 봉인의 비밀을 알게 되었다. 미라는 아직 반만 말했다"), effects: { flags: ["tower_layout", "seal_lore"] } },
       refuse: { label: n("アンセルムは黙して語らなかった", "안셀름은 입을 다물었다"), effects: {} },
     },
   },
@@ -450,15 +421,8 @@ export const EVENTS: EventDef[] = [
     goal: n("祭壇の前で何をするか決める", "제단 앞에서 무엇을 할지 정한다"),
     weight: 1,
     npcs: [],
-    decision: {
-      step: 2,
-      options: [
-        { outcome: "found", label: n("ひざまずいて祈る", "무릎 꿇고 기도한다") },
-        { outcome: "done", label: n("献金箱を空ける", "헌금함을 턴다") },
-      ],
-    },
     outcomes: {
-      found: { label: n("祈りのあと、体と心が軽くなった", "기도를 마치자 몸과 마음이 가벼워졌다"), effects: { hp: 20, mind: 20, alignment: 5 } },
+      found: { label: n("祈りのあと、体と心が軽くなった", "기도를 마치자 몸과 마음이 가벼워졌다"), effects: { hp: 20, mind: 20, alignment: 5, items: ["holy_water"] } },
       done: { label: n("献金箱の金貨を持ち出した", "헌금함의 금화를 가지고 나왔다"), effects: { gold: 40, alignment: -10 } },
     },
   },
@@ -475,7 +439,7 @@ export const EVENTS: EventDef[] = [
     npcs: ["elsa"],
     combat: { enemy: "pursuer", start: "choice" },
     outcomes: {
-      success: { label: n("密約書の原本を手に入れた", "밀약서 원본을 손에 넣었다"), effects: { flags: ["treaty_proof"], gold: 60, affinity: 10 } },
+      success: { label: n("灰の契約書を手に入れた", "재의 계약서를 손에 넣었다"), effects: { flags: ["treaty_proof"], gold: 60, affinity: 10 } },
       fail: { label: n("書斎から逃げ出すしかなかった", "서재에서 도망칠 수밖에 없었다"), effects: {} },
     },
   },
@@ -550,13 +514,6 @@ export const EVENTS: EventDef[] = [
     npc: "zaid",
     npcs: ["zaid"],
     combat: { enemy: "imperial_mage", start: "refuse" },
-    decision: {
-      step: 2,
-      options: [
-        { outcome: "accept", label: n("金貨を受け取る", "금화를 받는다") },
-        { outcome: "refuse", label: n("誘いを断る", "회유를 거절한다"), fight: true },
-      ],
-    },
     outcomes: {
       accept: { label: n("金貨百枚を受け取り、帝国に借りができた", "금화 백 닢을 받고 제국에 빚을 졌다"), effects: { gold: 100, flags: ["imperial_debt"], alignment: -20 } },
       refuse: {
@@ -648,12 +605,12 @@ export const ALIGN_EVENTS: (EventDef & { threshold: number })[] = [
     threshold: -90,
     map: "any",
     kind: "alignment",
-    title: n("黒い取引", "검은 거래"),
-    premise: n("帝国の使節ザイドがひそかに現れ、帝国の側に付けと持ちかける。", "제국 사절 자이드가 은밀히 나타나 제국 편에 서라고 제안한다."),
-    goal: n("ザイドと取引する", "자이드와 거래한다"),
+    title: n("灰の囁き", "재의 속삭임"),
+    premise: n("夢のなかで、冷たい声が囁く。「力をやろう。代わりに、お前の影をよこせ」。", "꿈속에서 차가운 목소리가 속삭인다. \"힘을 주마. 대신 네 그림자를 다오.\""),
+    goal: n("声に応えるか決める", "목소리에 답할지 정한다"),
     weight: 1,
-    npcs: ["zaid"],
-    outcomes: { done: { label: n("「黒鷲の大剣」を手にし、帝国と手を結んだ", "「흑독수리 대검」을 손에 넣고, 제국과 손을 잡았다"), effects: { items: ["black_eagle"], flags: ["black_pact"] } } },
+    npcs: [],
+    outcomes: { done: { label: n("「灰喰らいの大剣」を手にし、灰の声と契約した", "「재 먹은 대검」을 손에 넣고, 재의 목소리와 계약했다"), effects: { items: ["black_eagle"], flags: ["black_pact"] } } },
   },
 ];
 

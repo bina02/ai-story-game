@@ -10,8 +10,8 @@ export const BASE = {
   mira: { atk: [6, 9] as [number, number], def: 2, crit: 15, flee: 15, gold: 40, mind: 40 },
 };
 
-export const MAX_TURNS = 30;
-export const PLANNED_TURNS = 22;
+export const MAX_TURNS = 45;
+export const PLANNED_TURNS = 35;
 
 export function equipped(s: GameState): ItemDef[] {
   return [s.equip.weapon, s.equip.armor, s.equip.accessory].filter((x): x is string => !!x).map(item);
@@ -32,6 +32,7 @@ export type Derived = {
   discount: number;
   bossGuard: number;
   magic: boolean;
+  holy: number; // 悪魔の系統の敵への攻撃 + (ミラの光、王家の血、聖剣)
 };
 
 /** 装備込みの能力値 */
@@ -53,6 +54,7 @@ export function derived(s: GameState): Derived {
     discount: sum(eq, "discount"),
     bossGuard: sum(eq, "bossGuard"),
     magic: s.characterId === "mira",
+    holy: sum(eq, "holy") + (s.characterId === "mira" ? 3 : s.flags.heir_proof ? 2 : 0),
   };
 }
 
@@ -186,16 +188,16 @@ export function computeProgress(s: GameState): number {
   return Math.max(s.progress, Math.round(p));
 }
 
-/** 真相の進み具合 (5つ中いくつ) — どの項目かは画面に出さない */
-export function truthStars(f: Record<string, boolean>): number {
-  return [
-    strongEvidence(f) || !!f.regent_order || !!f.spy_confession || !!f.treaty_proof,
-    !!(f.tower_key || f.baren_ally || f.tower_layout),
-    !!(f.baren_ally || f.drain_route || f.forged_pass),
-    !!f.heir_proof,
-    !!(f.rebels_join || f.knights_join),
-  ].filter(Boolean).length;
+/** 真相の進み具合 (5つ中いくつ) — 悪魔の兆し2つで1つ */
+export function truthStars(s: Pick<GameState, "omens">): number {
+  return Math.min(5, Math.floor((s.omens ?? 0) / 2));
 }
+/** 兆しがこれだけあれば、灰の騎士の弱点を知っている (防御 -2) */
+export const OMENS_WEAKNESS = 4;
+/** 兆しがこれだけあれば、封印石へ降りる道が開く */
+export const OMENS_SEAL = 8;
+/** 兆しがこれ以下なら、結末に「まだ灰が降る」余韻が付く */
+export const OMENS_FEW = 3;
 
 export function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v));

@@ -33,6 +33,9 @@ export type ItemDef = {
   smoke?: boolean; // 次の戦闘の最初の逃走は必ず成功
   whet?: boolean; // 次の戦闘で攻撃力 +3
   torch?: boolean; // 暗い場所の発見事件で被害を半分に
+  holy?: number; // 悪魔の系統の敵への攻撃 +
+  salt?: boolean; // 次の戦闘で、悪魔の系統の敵の最初の攻撃を防ぐ
+  holyWater?: number; // 戦闘中に使う: 悪魔の系統の敵に防御無視の被害
 };
 
 const n = (ja: string, ko: string): L => ({ ja, ko });
@@ -87,11 +90,13 @@ export const ITEMS: ItemDef[] = [
   { id: "smelling_salts", name: n("気付け薬", "각성제"), rarity: "rare", slot: "consumable", mind: 30, price: 30, inShop: true },
   { id: "smoke_ball", name: n("煙玉", "연막탄"), rarity: "rare", slot: "consumable", smoke: true, price: 35, inShop: true },
   { id: "elixir", name: n("霊薬", "영약"), rarity: "epic", slot: "consumable", full: true, price: 120, inShop: true },
+  { id: "salt_pouch", name: n("塩袋", "소금 주머니"), rarity: "common", slot: "consumable", salt: true, price: 25, inShop: true },
+  { id: "holy_water", name: n("聖水", "성수"), rarity: "rare", slot: "consumable", holyWater: 20, price: 60, inShop: true },
   { id: "whetstone", name: n("研ぎ石", "숫돌"), rarity: "epic", slot: "consumable", whet: true, price: 60, inShop: true },
   // 性向イベント専用 (売っていない)
-  { id: "dawn_sword", name: n("夜明けの聖剣", "새벽의 성검"), rarity: "legendary", slot: "weapon", atk: 12, price: 0, inShop: false },
+  { id: "dawn_sword", name: n("夜明けの聖剣", "새벽의 성검"), rarity: "legendary", slot: "weapon", atk: 12, holy: 3, price: 0, inShop: false },
   { id: "guard_armor", name: n("近衛の鎧", "근위대의 갑옷"), rarity: "epic", slot: "armor", def: 6, bossGuard: 15, price: 0, inShop: false },
-  { id: "black_eagle", name: n("黒鷲の大剣", "흑독수리 대검"), rarity: "legendary", slot: "weapon", atk: 14, mindOnGet: 20, price: 0, inShop: false },
+  { id: "black_eagle", name: n("灰喰らいの大剣", "재 먹은 대검"), rarity: "legendary", slot: "weapon", atk: 14, mindOnGet: 20, price: 0, inShop: false },
 ];
 
 export const BAG_MAX = 5;
@@ -134,6 +139,9 @@ export function itemEffect(it: ItemDef, lang: "ja" | "ko"): string {
   if (it.smoke) p.push(J ? "次の戦闘の最初の逃走が必ず成功" : "다음 전투 첫 도망 반드시 성공");
   if (it.whet) p.push(J ? "次の戦闘で攻撃+3" : "다음 전투 공격 +3");
   if (it.torch) p.push(J ? "暗い場所の発見で被害半減" : "어두운 곳 발견 사건 피해 절반");
+  if (it.holy) p.push(J ? `闇の者に攻撃+${it.holy}` : `어둠의 존재에게 공격 +${it.holy}`);
+  if (it.salt) p.push(J ? "次の戦闘で闇の者の最初の攻撃を防ぐ" : "다음 전투에서 어둠의 존재의 첫 공격을 막음");
+  if (it.holyWater) p.push(J ? `戦闘中に使う: 闇の者に防御無視${it.holyWater}の被害` : `전투 중 사용: 어둠의 존재에게 방어 무시 ${it.holyWater} 피해`);
   if (it.user) p.push(it.user === "mira" ? (J ? "ミラ専用" : "미라 전용") : J ? "リアン専用" : "리안 전용");
   return p.join(" / ");
 }

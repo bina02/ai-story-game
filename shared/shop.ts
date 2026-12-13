@@ -106,6 +106,7 @@ export function useItem(s: GameState, id: string): boolean {
   const i = s.bag.indexOf(id);
   if (i < 0 || s.phase === "combat") return false;
   const it = item(id);
+  if (it.holyWater) return false; // 戦闘中にだけ使う
   const max = derived(s).maxHp;
   if (it.heal) s.hp = Math.min(max, s.hp + it.heal);
   if (it.mind) s.mind = Math.min(100, s.mind + it.mind);
@@ -116,6 +117,7 @@ export function useItem(s: GameState, id: string): boolean {
   if (it.smoke) s.buffs.smoke = true;
   if (it.whet) s.buffs.whet = true;
   if (it.torch) s.buffs.torch = true;
+  if (it.salt) s.buffs.salt = true;
   s.bag.splice(i, 1);
   return true;
 }

@@ -5,8 +5,9 @@
 
 import { ENDING_FAMILIES } from "../../shared/data/endings";
 import { item } from "../../shared/data/items";
-import { CAPITAL_PLACES, character, CHARACTERS, FIXED_FACTS, FORBIDDEN, MAPS, PREMISE, TITLE } from "../../shared/data/world";
+import { CAPITAL_PLACES, character, CHARACTERS, DEMON_WORDS, FIXED_FACTS, FORBIDDEN, MAPS, PREMISE, TITLE } from "../../shared/data/world";
 import { needsSummaryUpdate, RECENT_SCENES } from "../../shared/game";
+import { DEMON_HIDDEN_UNTIL_TIER } from "../../shared/validate";
 import { ALIGN_NAMES, FLAG_NAMES, type Lang } from "../../shared/i18n";
 import type { EndingBrief, SceneBrief } from "../../shared/proposal";
 import { alignZone, derived } from "../../shared/rules";
@@ -22,6 +23,7 @@ const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームのゲーム�
 # この場面の条件（最重要）
 - 入力の scene_brief に従う。title / premise / goal はこの事件の骨組み。同じ事件でも毎回ちがう具体的な状況・障害・反転を考えてよい。
 - step / total: この事件の何場面目か。最初の場面では状況と人物を見せ、途中では障害や選択を出す。
+- total=5 の事件は5場面で進む: 1 導入 → 2 探り（最後にコードの選択A: 正面・調べる・策で近づく）→ 3 反転（隠れていた真実が出る）→ 4 決断（最後にコードの選択B）→ 5 余波（結末）。1場面で事件を急いで終わらせない。
 - is_conclusion=true: この場面で事件が終わる。outcome_label の結末になるように書く（結末そのものはコードが決めた。変えない）。choices は空配列 []。
 - combat_next がある: この場面の最後でその敵との戦闘が始まる。戦いの直前で場面を止める（勝敗は書かない）。choices は空配列 []。
 - fixed_choices がある: 選択肢はコードが出す。その選択の直前で場面を止める。choices は空配列 []。
@@ -31,6 +33,7 @@ const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームのゲーム�
 - npcs の affinity はプレイヤーへの好感度（-100〜100）。態度に反映する。
 - extra はこの場面で必ず起きること。
 - beats はこの場面に必ず入れる描写・台詞。言い回しは人物の話し方に合わせて整えてよいが、意味と、明かしてよい範囲は変えない。
+- hidden_words がある間は、魔の正体はまだ誰も知らない。その語を一切使わず、灰・囁き・冷え・影・黒い石などの「兆し」だけで匂わせる。
 - 相棒（companion）はプレイヤーと一緒に旅をしている。会話してよいが、戦闘では後ろから支えるだけ。
 
 # 選択肢
@@ -70,7 +73,7 @@ const OUTPUT_RULES: Record<Lang, string> = {
   ja: `# 出力
 - 出力（scene・choices の text・reason・summary_update・register の name/desc・reveal_fact）はすべて日本語。
   JSON のキーと id だけは英小文字（例: elna, old_mine）。
-- scene: 200〜400文字。二人称「あなた」でプレイヤーの人物を描く。直前の選択（または戦闘）の結果から書き始める。
+- scene: 250〜350文字。二人称「あなた」でプレイヤーの人物を描く。直前の選択（または戦闘）の結果から書き始める。
 - choices の text: 各25文字以内。
 - 文体の例（この雰囲気で）:
   「雨が石畳を叩いている。松明の明かりが揺れ、城門の影が長く伸びた。」
@@ -80,7 +83,7 @@ const OUTPUT_RULES: Record<Lang, string> = {
 - 出力（scene・choices の text・reason・summary_update・register の name/desc・reveal_fact）はすべて韓国語（한국어）で書く。
   日本語を混ぜないこと。この規則の本文が日本語でも、出力は必ず韓国語。正史も韓国語版を使う。
   JSON のキーと id だけは英小文字（例: elna, old_mine）。
-- scene: 150〜300字（韓国語）。二人称「당신」でプレイヤーの人物を描く。直前の選択（または戦闘）の結果から書き始める。
+- scene: 200〜300字（韓国語）。二人称「당신」でプレイヤーの人物を描く。直前の選択（または戦闘）の結果から書き始める。
 - choices の text: 各25字以内。
 - 文体の例（この雰囲気で）:
   「빗줄기가 돌바닥을 때리고 있다. 횃불이 흔들리며 성문의 그림자가 길게 늘어졌다.」
@@ -144,6 +147,7 @@ export function turnInput(s: GameState, b: SceneBrief): string {
     day: s.day,
     coronation_in_days: Math.max(0, 6 - s.day),
     need_summary: needsSummaryUpdate(s),
+    ...(s.tier <= DEMON_HIDDEN_UNTIL_TIER ? { hidden_words: DEMON_WORDS[s.lang] } : {}),
     player: playerInfo(s),
     extras: s.extras,
     scene_brief: {
