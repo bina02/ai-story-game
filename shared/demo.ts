@@ -28,6 +28,7 @@ const D = {
     combatLose: (e: string) => `${e}に膝をつかされた。悔しさが胸に残る。`,
     revived: "一度は倒れたが、まだ終わってはいない。",
     npcLine: (n: string) => `${n}がこちらを見ている。`,
+    introduce: (n: string) => `「${n}だ」と、その人は名乗った。`,
     suspicious: (n: string) => `${n}は時おり、出口のほうへちらりと目をやる。`,
     goal: (g: string) => `目的は一つ――${g}。`,
     middle: [
@@ -70,6 +71,7 @@ const D = {
     combatLose: (e: string) => `${e}에게 무릎을 꿇었다. 분함이 가슴에 남는다.`,
     revived: "한 번은 쓰러졌지만, 아직 끝나지 않았다.",
     npcLine: (n: string) => `${n}이(가) 이쪽을 보고 있다.`,
+    introduce: (n: string) => `"${n}${hasBatchim(n) ? "이야" : "야"}." 그 사람이 이름을 밝혔다.`,
     suspicious: (n: string) => `${n}은(는) 이따금 출구 쪽을 힐끔거린다.`,
     goal: (g: string) => `목적은 하나――${g}.`,
     middle: [
@@ -105,6 +107,25 @@ const D = {
   },
 } satisfies Record<Lang, unknown>;
 
+/** 韓国語の最後の文字にパッチムがあるか */
+function hasBatchim(w: string): boolean {
+  const c = w.charCodeAt(w.length - 1);
+  return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0;
+}
+
+const JOSA: [string, string][] = [["이", "가"], ["은", "는"], ["을", "를"], ["과", "와"]];
+
+/** 初めて会う人物の名前を前置きの文から外す (「宿の女将エルナが」→「宿の女将が」) */
+export function hideName(text: string, name: string, lang: Lang): string {
+  if (!text.includes(name)) return text;
+  if (lang === "ja") return text.split(name).join("");
+  return text.replace(new RegExp(`(\\S*) ${name}(이|가|은|는|을|를|과|와)?`, "g"), (_m, before: string, j?: string) => {
+    if (!j || !before) return before ? before + (j ?? "") : j ?? "";
+    const pair = JOSA.find((p) => p.includes(j))!;
+    return before + (hasBatchim(before) ? pair[0] : pair[1]);
+  });
+}
+
 export function demoTurn(s: GameState, b: SceneBrief): TurnProposal {
   const T = D[s.lang];
   const lines: string[] = [];
@@ -117,9 +138,11 @@ export function demoTurn(s: GameState, b: SceneBrief): TurnProposal {
   if (b.step === 1) {
     const fated = b.extra.some((x) => /運命|운명/.test(x));
     if (b.place) lines.push(fated ? T.fated(b.place) : T.arrive(b.place));
-    lines.push(b.premise);
+    // 初めて会う人物は名前を伏せて見せ、名乗らせる
+    const fresh = [...b.npcs, ...(b.cast ?? [])].filter((x) => x.firstMeet);
+    lines.push(fresh.reduce((t, x) => hideName(t, x.name, s.lang), b.premise));
     lines.push(...b.beats);
-    for (const n of b.npcs.slice(0, 1)) lines.push(T.npcLine(n.name));
+    for (const n of b.npcs.slice(0, 1)) lines.push(n.firstMeet ? T.introduce(n.name) : T.npcLine(n.name));
     if (b.goal && b.segKind !== "opening") lines.push(T.goal(b.goal));
   } else {
     if (!b.isConclusion) lines.push(T.middle[(s.turn + b.step) % T.middle.length]);
@@ -130,7 +153,7 @@ export function demoTurn(s: GameState, b: SceneBrief): TurnProposal {
   let merchant = false;
   for (const x of b.extra) {
     if (/ロッコ|로코/.test(x)) { merchant = true; continue; }
-    if (/チュートリアル|튜토리얼|運命|운명|^[①②③④⑤]|^プレイヤーは|^플레이어는/.test(x)) continue;
+    if (/チュートリアル|튜토리얼|運命|운명|^[①②③④⑤]|プレイヤーは|플레이어는|숨은 사정|隠れた事情|まだ明かさない|아직 밝히지/.test(x)) continue;
     lines.push(x);
   }
   if (merchant) lines.push(T.merchant);

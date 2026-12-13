@@ -122,6 +122,7 @@ export type CombatState = {
   prayer?: boolean; // 聖女の祈りの言葉: 灰の息をもう一度防ぐ
   nameWard?: boolean; // 沼の産婆オルサに教わった「名を呼ぶ」守り: 灰の息の被害を一度だけ半分にする
   pleaded?: boolean; // ヴォルグに妻と娘の話をした
+  intro?: { title: string; choice: string | null; text: string }; // 戦う理由 (戦闘の前に会話窓で見せる)
   allyDown?: boolean; // 相棒が倒れた (戦闘のあと体力 10 で目を覚ます)
 };
 
@@ -196,6 +197,7 @@ export type GameState = {
     tower: "key" | "fight" | "skipped" | null;
     reunion?: Partial<Record<ReunionSlot, Reunion | null>>; // 席ごとに出た人物 (決めたら変えない)
   };
+  introduced?: string[]; // 主人公が名前を知った人物 (初めて会う場面では名前から出さない)
   memories?: Record<string, { id: string; text: string; day: number }[]>; // 人物ごとの記憶カード (コードだけが書く)
   memSeq?: number; // 記憶の通し番号
   memoryOff?: boolean; // 記憶カードを使わない (元の版の動き)

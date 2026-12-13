@@ -360,3 +360,11 @@ html[lang="ko"] body { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyu
 .travel-card p { margin: 4px 0 0; line-height: 1.9; }
 @keyframes travelFade { 0% { opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .backdrop-layer, .scene-portrait { animation: none; } }
+
+/* 戦う理由 (戦闘の前に出る台詞) */
+.combat-intro { margin-top: 12px; padding: 14px 18px; border-radius: 14px; border: 1px solid var(--gold); background: rgba(24, 19, 15, 0.96);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55), inset 0 0 0 3px rgba(216, 180, 106, 0.12); animation: rise 0.3s; }
+.combat-intro-title { display: block; color: var(--gold); font-size: 14px; letter-spacing: 0.06em; margin-bottom: 6px; font-family: system-ui, sans-serif; }
+.combat-intro-choice { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
+.combat-intro-text { margin: 0; font-size: var(--story-font, 17px); line-height: 1.9; }
+.combat-intro-go { width: 100%; margin-top: 12px; }

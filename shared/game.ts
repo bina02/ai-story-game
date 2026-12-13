@@ -2,6 +2,7 @@
 // 状態の唯一の持ち主はこのコード。AI は「場面の文章と選択肢と小さな変化の提案」だけを書く (AiPort)。
 // 地図・戦闘・商店・事件の抽選・裏切り判定・エンディング系列はすべてここでコードが決める。
 
+import { combatIntro } from "./data/engage";
 import { combatRound, startCombat, type CombatOpts } from "./combat";
 import { endingFamily } from "./data/endings";
 import { ALIGN_EVENTS, eventDef, EVENTS, QUIET_DAY, type Cond, type Effect, type EventDef, type OutcomeId } from "./data/events";
@@ -554,7 +555,7 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
         const noFight = ev.id === "rm_zaid" && !!s.flags.spy_freed;
         if (opt.fight && !noFight && ev.combat && s.seg.combat?.status === "none") {
           s.seg.combat.status = "pending";
-          beginCombat(s, ev.combat.enemy, eventCombatOpts(s));
+          beginCombat(s, ev.combat.enemy, eventCombatOpts(s), c.text);
           return "";
         }
         return storyStep(s, c.text, ai, changes);
@@ -565,12 +566,12 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
     // どの選択の後も追っ手が襲ってくる (チュートリアル戦闘。ミラは北の塔の看守)
     const foe = s.characterId === "mira" ? "tower_guard" : "pursuer";
     s.seg.combat = { enemy: foe, status: "pending" };
-    beginCombat(s, foe, { fixedHp: 15 });
+    beginCombat(s, foe, { fixedHp: 15 }, c.text);
     return "";
   }
   if (c.startsCombat && s.seg.combat && s.seg.combat.status === "none") {
     s.seg.combat.status = "pending";
-    beginCombat(s, s.seg.combat.enemy);
+    beginCombat(s, s.seg.combat.enemy, undefined, c.text);
     return "";
   }
   return storyStep(s, c.text, ai, changes);
@@ -599,8 +600,9 @@ async function onContinue(s: GameState, ai: AiPort, changes: ChangeView[]): Prom
   }
 }
 
-function beginCombat(s: GameState, enemyId: string, opts?: CombatOpts) {
-  startCombat(s, enemyId, opts);
+function beginCombat(s: GameState, enemyId: string, opts?: CombatOpts, choice?: string | null) {
+  const c = startCombat(s, enemyId, opts);
+  c.intro = combatIntro(s, enemyId, choice);
   s.choices = [];
   s.pending = null;
 }
@@ -1135,7 +1137,7 @@ async function onApproach(s: GameState, i: number, text: string, ai: AiPort, cha
   // 正面から行くと、その場で戦いになる
   if (sg.approach === "front" && ev.combat?.start === "choice" && sg.combat?.status === "none") {
     sg.combat.status = "pending";
-    beginCombat(s, ev.combat.enemy, eventCombatOpts(s));
+    beginCombat(s, ev.combat.enemy, eventCombatOpts(s), text);
     return "";
   }
   return storyStep(s, text, ai, changes);
@@ -1674,11 +1676,23 @@ function toChoices(s: GameState, b: SceneBrief, p: TurnProposal): Choice[] {
   return cs;
 }
 
+/** 初めて会う人物に印をつけ、この場面のあとは名前を知っていることにする */
+function markFirstMeet(s: GameState, b: SceneBrief) {
+  const known = new Set(s.introduced ?? []);
+  const people = [...b.npcs, ...(b.cast ?? []), ...(b.cameo ? [b.cameo] : [])];
+  for (const p of people) {
+    p.firstMeet = !known.has(p.id);
+    known.add(p.id);
+  }
+  s.introduced = [...known];
+}
+
 async function storyStep(s: GameState, choiceText: string | null, ai: AiPort, changes: ChangeView[]): Promise<string> {
   s.phase = "story";
   s.seg.step += 1;
   s.turn += 1;
   const b = buildBrief(s, choiceText, changes);
+  markFirstMeet(s, b);
   if (s.arrived) {
     b.extra.unshift(TXT[s.lang].fated(b.place));
     s.arrived = false;

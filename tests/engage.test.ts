@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { combatIntro, ENGAGE } from "../shared/data/engage";
+import { ENEMIES } from "../shared/data/enemies";
+import { MIDBOSSES } from "../shared/data/midbosses";
+import { createInitialState } from "../shared/game";
+
+describe("戦う理由の台詞", () => {
+  it("すべての敵に日本語・韓国語の台詞がある", () => {
+    for (const e of ENEMIES) {
+      if (MIDBOSSES.some((m) => m.enemy.id === e.id)) continue;
+      expect(ENGAGE[e.id]?.ja, e.id).toBeTruthy();
+      expect(ENGAGE[e.id]?.ko, e.id).toBeTruthy();
+    }
+  });
+  it("事件の戦闘は事件名と選んだ行動を添える。中ボスは名前を入れる", () => {
+    const s = createInitialState("rian", "ko", 1);
+    s.seg = { ...s.seg, kind: "event", id: "bv_escort" };
+    const a = combatIntro(s, "pursuer", "큰길 검문소로 간다");
+    expect(a.title).toBe("엘나의 부탁");
+    expect(a.choice).toBe("큰길 검문소로 간다");
+    expect(a.text).toContain("추격대");
+    s.seg = { ...s.seg, kind: "midboss", id: "mb_hagel" };
+    const b = combatIntro(s, "mb_hagel");
+    expect(b.text).toContain(MIDBOSSES.find((m) => m.enemy.id === "mb_hagel")!.enemy.name.ko);
+  });
+});
