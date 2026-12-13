@@ -112,3 +112,17 @@ html[lang="ko"] body { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyu
 .setting .lang-toggle { align-self: flex-start; }
 .written-by { font-size: 11px; color: var(--muted); text-align: right; margin: -8px 0 10px; font-family: system-ui, sans-serif; }
 .demo-note { color: var(--blue); }
+
+/* 音量設定・クレジット */
+.volume { display: flex; align-items: center; gap: 10px; }
+.volume input[type="range"] { flex: 1; }
+.volume input.muted { opacity: 0.4; }
+.mute { flex: 0 0 auto; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); font-size: 13px; cursor: pointer; }
+.mute.on { border-color: var(--gold); color: var(--gold); }
+.credits-link { font-size: 13px; margin-top: 4px; }
+.credits section { border-bottom: 1px solid var(--line); padding: 14px 0; }
+.credits h2 { font-size: 13px; color: var(--muted); letter-spacing: 0.2em; margin: 0 0 6px; font-weight: 400; }
+.credit-name { font-size: 18px; margin: 0; }
+.credit-name a { color: var(--gold); }
+.credits ul { margin: 8px 0 0; padding-left: 1.2em; color: var(--muted); font-size: 14px; line-height: 1.8; }
+.credits .note a { color: var(--muted); }
