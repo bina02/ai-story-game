@@ -44,7 +44,7 @@ export const ENEMIES: EnemyDef[] = [
   { id: "shade_hound", name: n("影の猟犬", "그림자 들개"), hp: 28, atk: [6, 9], def: 0, hit: 75, flee: 55, gold: 10, crit: 5, attack: n("影の牙", "그림자 송곳니"), demonic: true },
   { id: "ash_possessed", name: n("灰に憑かれた者", "재에 홀린 자"), hp: 35, atk: [7, 11], def: 1, hit: 65, flee: 60, gold: 15, crit: 5, attack: n("つるはし", "곡괭이"), demonic: true, faints: true },
   // 北の塔の中ボス。塔へ行かなければ玉座の間でヴォルグの前に立ちはだかる
-  { id: "ash_knight", name: n("灰の騎士", "재의 기사"), hp: 80, atk: [10, 14], def: 4, hit: 70, flee: 40, gold: 0, crit: 10, attack: n("灰の剣", "재의 검"), boss: true, noScale: true, demonic: true },
+  { id: "ash_knight", name: n("灰の騎士", "재의 기사"), hp: 80, atk: [10, 14], def: 4, hit: 70, flee: 40, gold: 0, crit: 10, attack: n("灰の剣", "재의 검"), boss: true, noScale: true, demonic: true, faints: true },
   // 最終ボス
   {
     id: "volg_demon", name: n("魔に堕ちたヴォルグ", "악마화한 볼그"), hp: 130, atk: [12, 17], def: 5, hit: 75, flee: 30, gold: 0, crit: 10, attack: n("灰の手", "재의 손"), boss: true, noScale: true, demonic: true,
