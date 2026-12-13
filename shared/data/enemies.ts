@@ -17,6 +17,8 @@ export type EnemyDef = {
   duel?: boolean; // 負けても気絶ではなく決闘の敗北
   noScale?: boolean; // 段階の倍率をかけない
   magic?: boolean; // 魔法攻撃: プレイヤーの防御力を半分だけ適用
+  demonic?: boolean; // 悪魔の系統 (光・聖剣・王家の血がよく効く)
+  faints?: boolean; // 倒しても死なず気を失う
 };
 
 const n = (ja: string, ko: string): L => ({ ja, ko });
@@ -32,7 +34,9 @@ export const ENEMIES: EnemyDef[] = [
   { id: "rou_duel", name: n("ロウ", "로우"), hp: 40, atk: [7, 11], def: 2, hit: 70, flee: 60, gold: 0, crit: 5, attack: n("剣", "검"), duel: true },
   { id: "gate_guard", name: n("城門の衛兵", "성문 경비병"), hp: 50, atk: [8, 12], def: 3, hit: 70, flee: 50, gold: 0, crit: 5, attack: n("槍", "창") },
   { id: "tower_guard", name: n("北の塔の看守", "북탑의 간수"), hp: 45, atk: [8, 12], def: 3, hit: 70, flee: 50, gold: 0, crit: 5, attack: n("棍棒", "곤봉") },
-  { id: "imperial_blade", name: n("帝国の剣士", "제국의 검사"), hp: 120, atk: [12, 17], def: 5, hit: 75, flee: 30, gold: 0, crit: 10, attack: n("剣", "검"), boss: true, noScale: true },
+  { id: "shade_hound", name: n("影の猟犬", "그림자 들개"), hp: 28, atk: [6, 9], def: 0, hit: 75, flee: 55, gold: 10, crit: 5, attack: n("影の牙", "그림자 송곳니"), demonic: true },
+  { id: "ash_possessed", name: n("灰に憑かれた者", "재에 홀린 자"), hp: 35, atk: [7, 11], def: 1, hit: 65, flee: 60, gold: 15, crit: 5, attack: n("つるはし", "곡괭이"), demonic: true, faints: true },
+  { id: "ash_knight", name: n("灰の騎士", "재의 기사"), hp: 120, atk: [12, 17], def: 5, hit: 75, flee: 30, gold: 0, crit: 10, attack: n("灰の剣", "재의 검"), boss: true, noScale: true, demonic: true },
 ];
 
 /** 段階ごとの倍率と商人の等級確率。tier 6 = 王都 (最終章) */

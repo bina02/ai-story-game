@@ -1,6 +1,6 @@
 // AI の提案 (TurnProposal) を検査し、通ったものだけを状態に反映する。
 
-import { CAPITAL_PLACES, CHARACTERS, FORBIDDEN, MAPS } from "./data/world";
+import { CAPITAL_PLACES, CHARACTERS, DEMON_WORDS, FORBIDDEN, MAPS } from "./data/world";
 import { CHANGE_TEXT, STAT_NAMES, type Lang } from "./i18n";
 import type { SceneBrief, StateChange, TurnProposal } from "./proposal";
 import { affinityGainMult, clamp, derived, mindLoss } from "./rules";
@@ -13,9 +13,13 @@ const ID_RE = /^[a-z][a-z0-9_]{1,39}$/;
 
 export type Validation = { fatal: string[]; accepted: StateChange[]; dropped: string[] };
 
-export function findForbidden(lang: Lang, texts: string[]): string[] {
+/** 魔の正体を口にしてはいけない段階 (1〜3段階目) */
+export const DEMON_HIDDEN_UNTIL_TIER = 3;
+
+export function findForbidden(lang: Lang, texts: string[], tier = 99): string[] {
   const hits = new Set<string>();
-  for (const t of texts) for (const w of FORBIDDEN[lang]) if (t.includes(w)) hits.add(w);
+  const words = tier <= DEMON_HIDDEN_UNTIL_TIER ? [...FORBIDDEN[lang], ...DEMON_WORDS[lang]] : FORBIDDEN[lang];
+  for (const t of texts) for (const w of words) if (t.includes(w)) hits.add(w);
   return [...hits];
 }
 
@@ -41,8 +45,8 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
   const accepted: StateChange[] = [];
 
   const len = [...p.scene].length;
-  if (len < 80) fatal.push(`場面が短すぎる (${len}文字)。200〜400文字で書くこと。`);
-  if (len > 900) fatal.push(`場面が長すぎる (${len}文字)。200〜400文字で書くこと。`);
+  if (len < 80) fatal.push(`場面が短すぎる (${len}文字)。250〜350文字で書くこと。`);
+  if (len > 900) fatal.push(`場面が長すぎる (${len}文字)。250〜350文字で書くこと。`);
 
   if (wantsChoices(b)) {
     if (p.choices.length !== 3) fatal.push(`選択肢は必ず3つ (今は${p.choices.length}つ)。`);
@@ -53,7 +57,7 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
     }
   }
 
-  const bad = findForbidden(s.lang, [p.scene, ...(wantsChoices(b) ? p.choices.map((c) => c.text) : [])]);
+  const bad = findForbidden(s.lang, [p.scene, ...(wantsChoices(b) ? p.choices.map((c) => c.text) : [])], s.tier);
   if (bad.length) fatal.push(`世界観にない語を使った: ${bad.join("、")}`);
 
   // 端役の登録 (1ターン最大2つ、1プレイ最大6人)。名前のある人物は正史の人物しか出せない
@@ -68,7 +72,7 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
     if (ids.has(ch.target) || registeredNow.has(ch.target)) { why("既存のidと重複"); continue; }
     if (!ch.name || canonNames.has(ch.name)) { why("nameが不正"); continue; }
     if (regCount >= MAX_REGISTER_PER_TURN || s.extras.length + regCount >= MAX_EXTRAS) { why("登録の上限"); continue; }
-    if (findForbidden(s.lang, [ch.name, ch.desc ?? ""]).length) { why("禁止語"); continue; }
+    if (findForbidden(s.lang, [ch.name, ch.desc ?? ""], s.tier).length) { why("禁止語"); continue; }
     regCount++;
     registeredNow.add(ch.target);
     accepted.push(ch);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { demoEnding, demoTurn } from "../shared/demo";
 import { MAPS } from "../shared/data/world";
 import { act, startGame, type AiPort } from "../shared/game";
+import { MAX_TURNS } from "../shared/rules";
 import { item } from "../shared/data/items";
 import type { Action, GameState } from "../shared/types";
 import type { Lang } from "../shared/i18n";
@@ -66,7 +67,7 @@ describe("デモで最初から最後まで遊べる", () => {
           expect(state.ended).toBe(true);
           expect(state.ending).not.toBeNull();
           expect(state.progress).toBe(100);
-          expect(state.turn).toBeLessThanOrEqual(30);
+          expect(state.turn).toBeLessThanOrEqual(MAX_TURNS);
           expect(phases).not.toContain("map");
           expect(phases).toContain("combat");
           if (state.endReason !== "down") expect(state.visited).toHaveLength(5);

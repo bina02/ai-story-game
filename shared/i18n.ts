@@ -79,7 +79,7 @@ export const FLAG_NAMES: Record<string, L> = {
   drain_route: { ja: "地下水路への道", ko: "지하 수로로 가는 길" },
   heir_proof: { ja: "リアンの出生記録", ko: "리안의 출생 기록" },
   tower_layout: { ja: "北の塔の構造", ko: "북탑의 구조" },
-  treaty_proof: { ja: "密約書", ko: "밀약서" },
+  treaty_proof: { ja: "灰の契約書", ko: "재의 계약서" },
   tower_key: { ja: "北の塔の鍵", ko: "북탑 열쇠" },
   public_doubt: { ja: "貴族たちの疑い", ko: "귀족들의 의심" },
   imperial_debt: { ja: "帝国への借り", ko: "제국에 진 빚" },
@@ -88,4 +88,8 @@ export const FLAG_NAMES: Record<string, L> = {
   black_pact: { ja: "黒い取引", ko: "검은 거래" },
   mira_tells_truth: { ja: "ミラの告白", ko: "미라의 고백" },
   king_rescued: { ja: "国王の救出", ko: "국왕 구출" },
+  seal_lore: { ja: "封印の言い伝え", ko: "봉인의 전승" },
+  silver_bell: { ja: "聖女の銀の鈴", ko: "성녀의 은방울" },
+  volg_note: { ja: "娘の部屋の紙片", ko: "딸의 방에서 찾은 쪽지" },
+  seal_restored: { ja: "封印の修復", ko: "봉인 복구" },
 };
