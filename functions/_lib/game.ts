@@ -35,6 +35,12 @@ function logUsage(kind: string, u: Usage) {
   console.log(JSON.stringify({ kind, ...u }));
 }
 
+/** 反転の場面と最終章だけは少し深く考えさせる (それ以外は軽く速く) */
+export function sceneEffort(s: GameState, b: SceneBrief): "low" | "medium" {
+  const twist = b.total >= 5 && b.step === 3;
+  return twist || s.tier >= 6 ? "medium" : "low";
+}
+
 export function makeAi(env: Env, model: string): AiPort {
   if (isDemo(env)) {
     return {
@@ -49,12 +55,13 @@ export function makeAi(env: Env, model: string): AiPort {
     model,
     async turn(s: GameState, b: SceneBrief): Promise<TurnProposal> {
       const input = turnInput(s, b);
+      const effort = sceneEffort(s, b);
       let problems: string[] = [];
       for (let attempt = 0; attempt < 2; attempt++) {
         const content = attempt === 0 ? input : `${input}\n\n${retryNote(problems)}`;
         const messages: Anthropic.MessageParam[] = [{ role: "user", content }];
         try {
-          const { proposal, usage } = await callTurn(env, s.lang, model, messages);
+          const { proposal, usage } = await callTurn(env, s.lang, model, messages, effort);
           logUsage(`turn${attempt ? "-retry" : ""}:${model}`, usage);
           const v = validateProposal(s, b, proposal);
           if (v.dropped.length) console.log(JSON.stringify({ dropped: v.dropped }));
