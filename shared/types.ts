@@ -27,7 +27,7 @@ export type Phase = "story" | "combat" | "shop" | "ended";
 /** 選択肢がないとき「次へ」ボタンが何をするか */
 export type Pending = "combat" | "advance" | "story" | "ending" | null;
 
-export type SegKind = "opening" | "align" | "event" | "meeting" | "interlude" | "entry" | "inside" | "tower" | "throne";
+export type SegKind = "opening" | "align" | "event" | "meeting" | "midboss" | "interlude" | "entry" | "inside" | "tower" | "throne";
 
 export type Segment = {
   kind: SegKind;

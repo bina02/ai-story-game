@@ -1,6 +1,7 @@
 // 敵の正史。数値は序盤マップ基準。段階 (tier) の倍率は TIERS にある。
 
 import type { L } from "../i18n";
+import { MIDBOSS_ENEMIES } from "./midbosses";
 
 export type EnemyDef = {
   id: string;
@@ -67,6 +68,8 @@ export const ENEMIES: EnemyDef[] = [
     noFlee: true, breath: 3, maxRounds: 20, solo: [0.7, 0.8], duo: [1.0, 1.0], wardMagic: true,
     phase2: { at: 0.5, atk: 2, line: n("灰が冠の形に固まる。「灰の王冠」――アズレムの力が増した。", "재가 왕관 모양으로 굳는다. 「재의 왕관」―― 아즈렘의 힘이 커졌다.") },
   },
+  // 段階ごとの中ボス (shared/data/midbosses.ts)
+  ...MIDBOSS_ENEMIES,
 ];
 
 /** 段階ごとの倍率と商人の等級確率。tier 6 = 王都 (最終章) */

@@ -10,7 +10,7 @@ export const BASE = {
   mira: { atk: [6, 9] as [number, number], def: 2, crit: 15, flee: 15, gold: 40, mind: 40 },
 };
 
-export const MAX_TURNS = 45;
+export const MAX_TURNS = 55; // 中ボス (段階ごとに2場面) の分を足した
 export const PLANNED_TURNS = 35;
 
 export function equipped(s: GameState): ItemDef[] {
@@ -191,8 +191,12 @@ export function computeProgress(s: GameState): number {
       p = 10 + (Math.min(s.tier, 5) - 1) * 15 + (Math.min(seg.step, 3) / 3) * 15;
       break;
     case "meeting":
-      // 出会いは国境の村 (10〜25%) の中に入る
+      // 出会いは1段階 (10〜25%) の中に入る
       p = 25;
+      break;
+    case "midboss":
+      // 段階の終わりの中ボス
+      p = 10 + Math.min(s.tier, 5) * 15;
       break;
     case "interlude":
       p = 85;

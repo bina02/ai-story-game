@@ -46,7 +46,7 @@ async function play(seed: number, a = 0, char: "rian" | "mira" = "rian", sturdy 
       state.mind = Math.max(state.mind, 60);
     }
     // 事件が終わって次へ進んだとき、予告どおりに商人が来たか
-    if (told !== undefined && before.seg.kind === "event" && (state.phase === "shop" || state.tier !== before.tier)) {
+    if (told !== undefined && before.seg.kind === "midboss" && (state.phase === "shop" || state.tier !== before.tier)) {
       merchant.push({ told, came: state.phase === "shop" });
       told = undefined;
     }

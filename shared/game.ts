@@ -5,7 +5,8 @@
 import { combatRound, startCombat, type CombatOpts } from "./combat";
 import { endingFamily } from "./data/endings";
 import { ALIGN_EVENTS, eventDef, EVENTS, QUIET_DAY, type Cond, type Effect, type EventDef, type OutcomeId } from "./data/events";
-import { item, ITEMS } from "./data/items";
+import { BAG_MAX, item, ITEMS } from "./data/items";
+import { isBlackHandBoss, midBoss, MIDBOSSES, VOLG_PER_BLACKHAND } from "./data/midbosses";
 import { TIERS, enemy as enemyDef } from "./data/enemies";
 import { CAPITAL_PLACES, character, mapDef, MAPS, MEETING, MEETING_AFTER, OPENING, PREMISE, type PlayableId } from "./data/world";
 import {
@@ -102,6 +103,11 @@ const TXT = {
       mira: "どの選択肢を選んでも、この後すぐ北の塔の看守たちが追いついてくる（城壁の割れ目での脱出の戦い。チュートリアルの戦闘）。足音と松明の気配を場面に入れること。",
     } as Record<PlayableId, string>,
     meeting: "出会い",
+    midboss: (e: string) => `立ちはだかる${e}`,
+    midbossGoal: (e: string) => `${e}を退けて先へ進む`,
+    midbossWin: (e: string) => `${e}を退け、次の土地への道が開けた`,
+    midbossFled: (e: string) => `${e}の前から逃れ、遠回りして次の土地へ向かう`,
+    midbossBlackHand: "倒れた黒手の幹部の手袋の下で、灰の印がひび割れて崩れる。遠く王都のほうで、誰かの力がわずかに削れた気配がする。",
     meetingGoal: "追っ手を退け、ともに森へ向かう",
     meetingDone: "出会った二人は、ともに次の土地へ向かう",
     meetingCoop: "場面の終わりで、二人が初めて肩を並べて戦う（協力の戦闘）。",
@@ -180,6 +186,11 @@ const TXT = {
       mira: "어느 선택지를 골라도 이 뒤 곧바로 북탑의 간수들이 쫓아온다(성벽 틈에서 벌어지는 탈출 전투. 튜토리얼 전투). 발소리와 횃불의 기척을 장면에 넣을 것.",
     } as Record<PlayableId, string>,
     meeting: "만남",
+    midboss: (e: string) => `가로막는 ${e}`,
+    midbossGoal: (e: string) => `${e}을(를) 물리치고 앞으로 나아간다`,
+    midbossWin: (e: string) => `${e}을(를) 물리치고 다음 땅으로 가는 길이 열렸다`,
+    midbossFled: (e: string) => `${e}에게서 벗어나 멀리 돌아 다음 땅으로 향한다`,
+    midbossBlackHand: "쓰러진 흑수 간부의 장갑 밑에서 재의 인장이 금 가며 부서진다. 멀리 왕도 쪽에서 누군가의 힘이 조금 깎여 나간 기척이 든다.",
     meetingGoal: "추격대를 물리치고 함께 숲으로 향한다",
     meetingDone: "만난 두 사람은 함께 다음 땅으로 향한다",
     meetingCoop: "장면 끝에서 두 사람이 처음으로 어깨를 나란히 하고 싸운다(협동 전투).",
@@ -329,6 +340,9 @@ export function createInitialState(characterId: PlayableId, lang: Lang, seed: nu
   };
   return s;
 }
+
+/** 中ボスに勝ったあとの回復 */
+export const MIDBOSS_HEAL = 15;
 
 function seg(kind: Segment["kind"], id: string, map: string | null, total: number): Segment {
   return { kind, id, map, step: 0, total, combat: null, outcome: null, betrayIntent: false, queuedEvent: null, applied: false };
@@ -628,7 +642,9 @@ export function finaleCombatOpts(s: GameState, enemyId: string): CombatOpts {
         (f.rebels_join ? (f.rebels_half && !f.rou_false_date ? 0.925 : 0.85) : 1) *
         // 鎖の馬車から解いた騎士とマグダの騎士がそろえば、騎士たちの誓いと同じ
         (f.knights_join || (f.knights_freed && f.magda_join) ? 0.9 : f.knights_half || f.knights_freed || f.magda_join ? 0.95 : 1) *
-        (f.owen_located ? 0.95 : 1),
+        (f.owen_located ? 0.95 : 1) *
+        // 契約を分けた黒手の幹部が倒れるたびに、ヴォルグの力が削れる
+        (1 - VOLG_PER_BLACKHAND * MIDBOSSES.filter((m) => f[`down_${m.enemy.id}`]).length),
       hpAdd: f.crystal_delivered ? CRYSTAL_HP : 0, // 黒魔石が届いている
       // 兆しを集めて弱点を知っている (-2)、玉座の間の再会で助けがある (-1)
       defMod: ((s.omens ?? 0) >= OMENS_WEAKNESS ? -2 : 0) + (reunionAt(s, "throne")?.kind === "helped" && ["elsa", "rou"].includes(reunionAt(s, "throne")!.id) ? -1 : 0),
@@ -875,7 +891,13 @@ async function advance(s: GameState, ai: AiPort, changes: ChangeView[]): Promise
     s.seg = seg("meeting", "meeting", s.seg.map, 2);
     s.rng = rng.seed;
     return storyStep(s, null, ai, changes);
-  } else if (k === "event" || k === "meeting") {
+  } else if ((k === "event" || k === "meeting") && s.tier <= LAST_STAGE) {
+    // 段階の終わり: 3人の候補から1人の中ボスが立ちはだかる (商人はその後)
+    const boss = pick(rng, MIDBOSSES.filter((m) => m.tier === s.tier));
+    s.seg = seg("midboss", boss.enemy.id, s.seg.map, 2);
+    s.rng = rng.seed;
+    return storyStep(s, null, ai, changes);
+  } else if (k === "midboss") {
     if (s.tier < LAST_STAGE) {
       // ロッコが来るかは結末の場面で決めてある (その場面で匂わせるため)
       const shop = s.merchantNext ?? rollMerchant(s, rng);
@@ -1190,7 +1212,7 @@ function dropName(text: string, name: string): string {
 }
 const s_sep = (t: string) => (/[가-힣]/.test(t) ? " " : "");
 
-/** 区間の結末の場面は野営の夜。信頼が尽きていれば相棒が去る、そうでなければ野営の選択肢を出す */
+/** 段階の終わり (中ボスのあと) の場面は野営の夜。信頼が尽きていれば相棒が去る、そうでなければ野営の選択肢を出す */
 function campBrief(s: GameState, b: SceneBrief, changes: ChangeView[]) {
   if (!allyActive(s) || s.seg.camped) return;
   const c = s.companion!;
@@ -1234,6 +1256,48 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       }
       break;
     }
+    case "midboss": {
+      // 段階の終わりの中ボス: 1 立ちはだかる → 戦闘 → 2 余韻
+      const mb = midBoss(sg.id)!;
+      const foe = mb.enemy.name[s.lang];
+      b = blankBrief(s, T.midboss(foe), mb.intro, T.midbossGoal(foe), placeName(s, sg.map));
+      b.cast = [{ id: mb.enemy.id, name: foe, story: mb.story[s.lang] }];
+      if (allyActive(s)) b.npcs = npcBrief(s, [s.companion!.id], null);
+      if (sg.step === 1) {
+        b.beats.push(mb.intro[s.lang]);
+        sg.combat = { enemy: mb.enemy.id, status: "none" };
+        b.enemy = foe;
+        b.combatNext = foe;
+      } else {
+        const won = sg.combat?.status === "won";
+        if (won) b.beats.push(mb.after[s.lang]);
+        b.isConclusion = true;
+        b.outcome = won ? "win" : "flee";
+        b.outcomeLabel = won ? T.midbossWin(foe) : T.midbossFled(foe);
+        // 段階の終わりの夜は野営 (中ボスのあと)
+        campBrief(s, b, changes);
+        if (won && !sg.applied) {
+          sg.applied = true;
+          // 勝てば一息つける (体力・精神力 +15) うえに、回復薬を1つ拾う
+          const before = s.hp;
+          s.hp = Math.min(derived(s).maxHp, s.hp + MIDBOSS_HEAL);
+          if (s.hp > before) changes.push({ label: `${STAT_NAMES[s.lang].hp} +${s.hp - before}`, reason: foe, tone: "up" });
+          const mBefore = s.mind;
+          s.mind = Math.min(100, s.mind + MIDBOSS_HEAL);
+          if (s.mind > mBefore) changes.push({ label: `${STAT_NAMES[s.lang].mind} +${s.mind - mBefore}`, reason: foe, tone: "up" });
+          if (isBlackHandBoss(mb.enemy.id)) {
+            s.flags[`down_${mb.enemy.id}`] = true;
+            b.extra.push(T.midbossBlackHand);
+          }
+          const reward = s.tier <= 2 ? "potion" : "hi_potion";
+          if (s.bag.length < BAG_MAX) {
+            s.bag.push(reward);
+            changes.push({ label: CHANGE_TEXT[s.lang].got(item(reward).name[s.lang]), reason: foe, tone: "up" });
+          }
+        }
+      }
+      break;
+    }
     case "meeting": {
       // 1段階のマップの終わり: 追い詰められたミラのところへリアンが割って入り、二人で戦う
       const c = s.companion!;
@@ -1257,7 +1321,6 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         b.isConclusion = true;
         b.outcome = "done";
         b.outcomeLabel = T.meetingDone;
-        campBrief(s, b, changes);
       }
       break;
     }
@@ -1374,7 +1437,6 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
           b.combatNext = enemyName(cmb!.enemy);
         } else {
           b.isConclusion = true;
-          campBrief(s, b, changes);
         }
         break;
       }

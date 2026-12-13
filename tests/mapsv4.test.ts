@@ -116,3 +116,17 @@ describe("新しい事件の後を引くフラグ", () => {
     expect(finaleCombatOpts(s, "ash_knight")).toEqual({ hpMult: 0.8 });
   });
 });
+
+describe("段階ごとの中ボス", () => {
+  it("各段階に3人ずつ、計15人。どれも存在する敵", async () => {
+    const { MIDBOSSES } = await import("../shared/data/midbosses");
+    for (const t of [1, 2, 3, 4, 5]) expect(MIDBOSSES.filter((m) => m.tier === t)).toHaveLength(3);
+    for (const m of MIDBOSSES) expect(enemy(m.enemy.id).name.ko).toBeTruthy();
+  });
+  it("黒手の幹部を倒すたびにヴォルグの体力が減る", () => {
+    const s = createInitialState("rian", "ja", 1);
+    const base = finaleCombatOpts(s, "volg_demon").hpMult!;
+    s.flags = { down_mb_collector: true, down_mb_righthand: true };
+    expect(finaleCombatOpts(s, "volg_demon").hpMult!).toBeCloseTo(base * 0.92);
+  });
+});
