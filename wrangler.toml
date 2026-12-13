@@ -1,0 +1,10 @@
+# Cloudflare Pages の設定。GitHub に push すると Cloudflare が自動でビルド・公開する。
+name = "ai-story-game"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# ANTHROPIC_API_KEY と STATE_SECRET はここに書かないこと (Secret として登録する)。
+[vars]
+SCENE_MODEL = "claude-haiku-5-5"
+ENDING_MODEL = "claude-sonnet-5-5"
