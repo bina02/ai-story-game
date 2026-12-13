@@ -179,7 +179,7 @@ const BASE_V3: Record<string, EventV3> = {
     },
   },
   mo_relic: {
-    motive: n("アンセルムは銀の鈴を守れなかったことを、何十年も自分を責めてきた。", "안셀름은 은방울을 지키지 못한 일을 수십 년 동안 자책해 왔다."),
+    motive: n("ノエルはアンセルムから預かった銀の鈴をなくしたことを、誰にも言えずにいる。", "노엘은 안셀름에게서 맡은 은방울을 잃어버린 일을 아무에게도 말하지 못하고 있다."),
     b: [{ cost: { gold: -20 } }, {}],
     hidden: { label: n("盗賊に依頼主を吐かせる", "도적들에게 의뢰인을 불게 한다"), cost: { hp: -10 }, outcome: "success", extra: { flags: ["thieves_named"] } },
   },
@@ -226,7 +226,7 @@ const BASE_V3: Record<string, EventV3> = {
     hidden: { label: n("娘の部屋の蝋燭をともしておく", "딸의 방 촛불을 켜 둔다"), cost: { mind: -5 }, outcome: "found", replace: { gold: 30, hp: -20, flags: ["candle_lit"] } },
   },
   rm_feast: {
-    motive: n("貴族たちはヴォルグを疑っているが、互いを信じられずにいる。", "귀족들은 볼그를 의심하지만 서로를 믿지 못한다."),
+    motive: n("ギルドの者たちはヴォルグを疑っているが、クララが疑いを抑えてきた。", "길드원들은 볼그를 의심하지만, 클라라가 그 의심을 막아 왔다."),
     b: [{ extra: { flags: ["feast_alarm"] } }, { cost: { mind: -5 } }],
     hidden: {
       label: n("ヴォルグに、妻の名をそっとささやく", "볼그에게 아내의 이름을 속삭인다"),

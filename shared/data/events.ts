@@ -387,7 +387,7 @@ const BASE_EVENTS: EventDef[] = [
     map: "monastery",
     kind: "character",
     title: n("告解", "고해"),
-    premise: n("老司祭アンセルムは、かつて北の塔の牢で告解を聞いていた。塔の造りを知る唯一の人物だ。", "노사제 안셀름은 예전에 북탑 감옥에서 고해를 들었다. 탑의 구조를 아는 유일한 사람이다."),
+    premise: n("老司祭アンセルムは、かつて北の塔の牢で告解を聞いていた。封印石へ下りる古い階段を知る唯一の人物だ。", "노사제 안셀름은 예전에 북탑 감옥에서 고해를 들었다. 봉인석으로 내려가는 옛 계단을 아는 유일한 사람이다."),
     goal: n("北の塔の構造を聞き出す", "북탑의 구조를 알아낸다"),
     weight: 2,
     npc: "anselm",
@@ -634,7 +634,7 @@ export const ALIGN_EVENTS: (EventDef & { threshold: number })[] = [
     goal: n("声に応えるか決める", "목소리에 답할지 정한다"),
     weight: 1,
     npcs: [],
-    outcomes: { done: { label: n("「灰喰らいの大剣」を手にし、灰の声と契約した", "「재 먹은 대검」을 손에 넣고, 재의 목소리와 계약했다"), effects: { items: ["black_eagle"], flags: ["black_pact"] } } },
+    outcomes: { done: { label: n("「灰喰らいの大剣」を手にし、黒手を通じて灰の力を分けられた", "「재 먹은 대검」을 손에 넣고, 흑수를 통해 재의 힘을 나눠 받았다"), effects: { items: ["black_eagle"], flags: ["black_pact"] } } },
   },
 ];
 
