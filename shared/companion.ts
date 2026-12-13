@@ -5,6 +5,7 @@
 import { eventDef, EVENTS, type EventDef, type OutcomeId } from "./data/events";
 import { item, type ItemDef } from "./data/items";
 import { V2 } from "./data/eventsV2";
+import { bBase, bChoice } from "./deep";
 import { character, companionOf, type PlayableId } from "./data/world";
 import type { L, Lang } from "./i18n";
 import { chance, weighted, type Rng } from "./rng";
@@ -174,12 +175,14 @@ export function preference(s: GameState, which: "a" | "b"): { like: number[]; di
   if (ev.id === "mo_confession") return { like: [], dislike: [] }; // ミラの告解は信頼で決まる
   if (which === "a") return aPref(id, ev);
   const p = B_PREF[ev.id]?.[id];
-  return { like: p?.like ?? [], dislike: p?.dislike ?? [] };
+  // 探って開いた3つめの道 (自分が代価を払って人物を救う) は、どちらの相棒も好む
+  const hidden = bBase(ev.id).length;
+  return { like: [...(p?.like ?? []), hidden], dislike: p?.dislike ?? [] };
 }
 
 /** 選択 B の性向の動き (結果の効果も含む) */
 export function bAlignment(evId: string, i: number): number {
-  const opt = V2[evId]?.b[i];
+  const opt = bChoice(evId, i);
   if (!opt) return 0;
   const own = (opt.extra?.alignment ?? 0) + (opt.replace?.alignment ?? 0);
   const out = opt.outcome ? eventDef(evId).outcomes[opt.outcome]?.effects.alignment ?? 0 : 0;
@@ -214,7 +217,7 @@ export function rollPath(s: GameState, rng: Rng): void {
   if (!ev) return;
   // 成功の見込み: リアンは正面からでも 70%、ミラは探って策で動くので 80%
   const ok = chance(rng, c.id === "rian" ? 70 : 80);
-  const b = V2[ev.id].b;
+  const b = bBase(ev.id);
   const pref = B_PREF[ev.id]?.[c.id]?.like ?? [];
   // 好む選択 B があればそれ。なければ最初の選択
   const pickB = pref[0] ?? 0;

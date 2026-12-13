@@ -85,6 +85,8 @@ export const UI = {
     giveAlly: (n: string) => `${n}に渡す`,
     allyGear: (n: string) => `${n}の装備`,
     allyDefault: "（基本装備）",
+    plead: "イレーネとソルの話をする",
+    pleadNote: "2ラウンド、ヴォルグの手が止まる",
     holyWater: "聖水を使う",
     holyNote: "闇の者に20ダメージ",
     // 商店
@@ -197,6 +199,8 @@ export const UI = {
     giveAlly: (n: string) => `${n}에게 준다`,
     allyGear: (n: string) => `${n}의 장비`,
     allyDefault: "(기본 장비)",
+    plead: "이레네와 솔의 이야기를 한다",
+    pleadNote: "2라운드 동안 볼그의 손이 멈춘다",
     holyWater: "성수를 쓴다",
     holyNote: "어둠의 존재에게 20 피해",
     shopTitle: "떠돌이 상인 로코",

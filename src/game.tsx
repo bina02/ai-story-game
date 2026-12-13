@@ -11,7 +11,7 @@ import type { UIText } from "./i18n";
 import { sound } from "./sound";
 import type { LogEntry } from "./storage";
 import { usePages } from "./dialog";
-import { canBlood } from "../shared/combat";
+import { canBlood, canPlead } from "../shared/combat";
 import { allyActive, allyGear, allyStats, canGive, mood, MOOD_FACE, MOOD_NAME } from "../shared/companion";
 
 export function useTypewriter(text: string, speed: number) {
@@ -582,6 +582,12 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
             <button className="btn blood" data-se="none" disabled={busy || playing} onClick={() => onAction({ type: "combat", move: "blood" })}>
               {t.blood}
               <small>{t.bloodNote}</small>
+            </button>
+          )}
+          {canPlead(s) && (
+            <button className="btn blood" data-se="none" disabled={busy || playing} onClick={() => onAction({ type: "combat", move: "plead" })}>
+              {t.plead}
+              <small>{t.pleadNote}</small>
             </button>
           )}
           {c.demonic && s.bag.includes("holy_water") && (

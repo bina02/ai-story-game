@@ -9,7 +9,7 @@ export type ChoiceAction = "attack" | "move" | "talk" | "observe" | "use";
 export type Moral = "good" | "neutral" | "evil";
 
 /** コードが用意する選択肢 (AI の選択肢の代わりに出す) */
-export type FixedChoice = "to_tower" | "to_throne" | "a0" | "a1" | "a2" | "b0" | "b1" | "b2" | "seal_down" | "seal_face" | "camp_talk" | "camp_watch";
+export type FixedChoice = "to_tower" | "to_throne" | "a0" | "a1" | "a2" | "b0" | "b1" | "b2" | "b3" | "seal_down" | "seal_face" | "camp_talk" | "camp_watch";
 
 export type Choice = {
   id: string;
@@ -86,7 +86,7 @@ export type CombatFx =
   | { t: "phase" }
   | { t: "blood"; hp: number };
 
-export type CombatMove = "attack" | "flee" | "holy" | "blood";
+export type CombatMove = "attack" | "flee" | "holy" | "blood" | "plead";
 
 export type CombatState = {
   enemy: string;
@@ -117,6 +117,8 @@ export type CombatState = {
   noFlee?: boolean; // 逃げられない
   foeFirst?: boolean; // 敵の先制 (1ラウンド目、こちらより先に動く)
   ally?: boolean; // AI の相棒も一緒に戦う
+  prayer?: boolean; // 聖女の祈りの言葉: 灰の息をもう一度防ぐ
+  pleaded?: boolean; // ヴォルグに妻と娘の話をした
   allyDown?: boolean; // 相棒が倒れた (戦闘のあと体力 10 で目を覚ます)
 };
 

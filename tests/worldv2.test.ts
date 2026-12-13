@@ -57,7 +57,7 @@ async function play(seed: number, a = 0, char: "rian" | "mira" = "rian", sturdy 
 describe("5場面の事件", () => {
   it("選択Aは2場面目、選択Bは4場面目に出る", async () => {
     for (const seed of [1, 2, 3]) {
-      const { picks } = await play(seed);
+      const { picks } = await play(seed, 0, "rian", true);
       const as = picks.filter((p) => p.fixed?.startsWith("a"));
       const bs = picks.filter((p) => p.fixed?.startsWith("b"));
       expect(as.length).toBeGreaterThanOrEqual(3);

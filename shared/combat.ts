@@ -5,6 +5,7 @@ import { character } from "./data/world";
 import type { Lang } from "./i18n";
 import { chance, int } from "./rng";
 import { clamp, derived, mindLoss, tryRevive, type ReviveKind } from "./rules";
+import { canShake, SHAKE_ROUNDS } from "./deep";
 import { ALLY_POTION_AT, allyActive, allyStats, FOLLOW_UP, HESITATE, TRUST_HIGH, TRUST_LOW } from "./companion";
 import type { CombatFx, CombatMove, CombatState, GameState } from "./types";
 
@@ -20,6 +21,12 @@ export const BLOOD_ROUNDS = 2;
 export function canBlood(s: GameState): boolean {
   const c = s.combat;
   return !!c && !c.result && s.characterId === "rian" && c.enemy === "azrem" && c.phase === 2 && s.hp > BLOOD_COST;
+}
+
+/** ヴォルグを揺さぶる: 手がかりが2つ以上あれば、第2段階の前に一度だけ「イレーネとソルの話をする」 */
+export function canPlead(s: GameState): boolean {
+  const c = s.combat;
+  return !!c && !c.result && c.enemy === "volg_demon" && !c.phase && !c.pleaded && canShake(s.flags);
 }
 
 const LOG = {
@@ -40,6 +47,9 @@ const LOG = {
     breathSalt: "塩袋がはじけ、灰の息を押し返した！",
     blood: (hp: number) => `王家の血を封印石へ注ぎ、封印をつなぐ。（体力 -${hp}）灰の王の守りが崩れた！`,
     noFlee: "逃げ場はない。",
+    plead: "イレーネとソルの名を口にすると、ヴォルグの手が止まった。灰の奥で、アズレムが怒りの声を上げる。",
+    prayer: "聖女の祈りの言葉を唱えると、灰の息が光に散った！",
+    candle: (e: string) => `${e}は娘の部屋の蝋燭を思い出し、ふと動きを止めた。`,
     foeFirst: (e: string) => `${e}が先に仕掛けてきた！`,
     gold: (g: number) => `金貨 +${g}`,
     allyHit: (a: string, e: string, d: number, magic: boolean) => (magic ? `${a}の炎が${e}を包んだ！（${d}ダメージ）` : `${a}の一撃が${e}を捉えた！（${d}ダメージ）`),
@@ -82,6 +92,9 @@ const LOG = {
     breathSalt: "소금 주머니가 터지며 재의 숨결을 밀어냈다!",
     blood: (hp: number) => `왕가의 피를 봉인석에 흘려 봉인을 잇는다. (체력 -${hp}) 재의 왕의 방어가 무너졌다!`,
     noFlee: "도망칠 곳이 없다.",
+    plead: "이레네와 솔의 이름을 꺼내자 볼그의 손이 멈췄다. 재 깊은 곳에서 아즈렘이 분노의 목소리를 낸다.",
+    prayer: "성녀의 기도문을 외자 재의 숨결이 빛에 흩어졌다!",
+    candle: (e: string) => `${e}이(가) 딸의 방 촛불을 떠올리고 문득 움직임을 멈췄다.`,
     foeFirst: (e: string) => `${e}이(가) 먼저 덤벼들었다!`,
     gold: (g: number) => `금화 +${g}`,
     allyHit: (a: string, e: string, d: number, magic: boolean) => (magic ? `${a}의 불꽃이 ${e}을(를) 감쌌다! (${d} 피해)` : `${a}의 일격이 ${e}을(를) 베었다! (${d} 피해)`),
@@ -142,6 +155,7 @@ export function startCombat(s: GameState, enemyId: string, opts: CombatOpts = {}
     demonic: !!e.demonic,
     salt: !!e.demonic && !e.breath && !!s.buffs.salt,
     saltBreath: !!e.breath && !!s.buffs.salt,
+    prayer: !!e.breath && !!s.flags.saint_prayer,
     noFlee: !!e.noFlee,
     foeFirst: !!opts.foeFirst,
     foeSkip: opts.foeSkip ?? 0,
@@ -192,6 +206,11 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
     c.def = Math.max(0, c.def + (p2.def ?? 0));
     lines.push(p2.line[s.lang]);
     fx.push({ t: "phase" });
+    // 娘の部屋の蝋燭をともしておいたなら、第2段階でももう一度ためらう
+    if (c.enemy === "volg_demon" && s.flags.candle_lit) {
+      c.foeSkip = Math.max(c.foeSkip ?? 0, c.round);
+      lines.push(T.candle(foe));
+    }
   };
 
   const al = s.companion;
@@ -219,6 +238,13 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
       if (c.saltBreath) {
         c.saltBreath = false;
         lines.push(T.breathSalt);
+        fx.push({ t: "block" });
+        return false;
+      }
+      if (c.prayer) {
+        // 聖女の祈りの言葉が、灰の息を一度だけ散らす
+        c.prayer = false;
+        lines.push(T.prayer);
         fx.push({ t: "block" });
         return false;
       }
@@ -356,7 +382,16 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
     fx.push({ t: "blood", hp: BLOOD_COST });
     move = "attack";
   }
-  if (move === "flee" && c.noFlee) {
+  if (move === "plead") {
+    if (!canPlead(s)) return [];
+    // 話しかけるあいだは攻撃しない。ヴォルグはこのラウンドと次のラウンド手を止める
+    c.pleaded = true;
+    s.flags.volg_thanks = true;
+    c.foeSkip = Math.max(c.foeSkip ?? 0, c.round + SHAKE_ROUNDS - 1);
+    c.maxRounds += 1; // 話していたラウンドは戦いの時間に数えない
+    lines.push(T.plead);
+    enemyTurn(); // 相棒も手を止めて見守る
+  } else if (move === "flee" && c.noFlee) {
     lines.push(T.noFlee);
     allyTurn();
     if (!c.result) enemyTurn();

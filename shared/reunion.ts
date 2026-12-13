@@ -70,6 +70,8 @@ export function pickReunion(s: GameState, slot: ReunionSlot): Reunion | null {
   // 悪の道: 城門にはグレン、玉座の間にはロウ (恨みがなければ手を貸す)
   const rogue = slot === "gate" ? "gren" : slot === "throne" ? "rou" : null;
   if (evil && rogue && bonds[rogue] && bonds[rogue].kind !== "wronged") r = { id: rogue, kind: "helped" };
+  // 偽の書類で守ったエルザは、玉座の間に必ず現れる
+  if (!r && slot === "throne" && s.flags.elsa_safe && !evil) r = { id: "elsa", kind: "helped" };
   if (!r)
     for (const id of SLOT_ORDER[slot]) {
       const b = bonds[id];
