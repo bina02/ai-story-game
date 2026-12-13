@@ -45,8 +45,8 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
   const accepted: StateChange[] = [];
 
   const len = [...p.scene].length;
-  if (len < 80) fatal.push(`場面が短すぎる (${len}文字)。250〜350文字で書くこと。`);
-  if (len > 900) fatal.push(`場面が長すぎる (${len}文字)。250〜350文字で書くこと。`);
+  if (len < 60) fatal.push(`場面が短すぎる (${len}文字)。150〜220文字で書くこと。`);
+  if (len > 500) fatal.push(`場面が長すぎる (${len}文字)。150〜220文字で書くこと。`);
 
   if (wantsChoices(b)) {
     if (p.choices.length !== 3) fatal.push(`選択肢は必ず3つ (今は${p.choices.length}つ)。`);
