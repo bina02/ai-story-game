@@ -123,10 +123,12 @@ export function combatRound(s: GameState, move: "attack" | "flee"): string[] {
   const enemyTurn = (): boolean => {
     if (!chance(rng, c.hit)) {
       lines.push(T.enemyMiss(foe));
-      fx.push({ t: "atk", who: "foe", hit: false, dmg: 0, crit: false, magic: false });
+      fx.push({ t: "atk", who: "foe", hit: false, dmg: 0, crit: false, magic: !!enemyDef(c.enemy).magic });
       return false;
     }
-    let dmg = Math.max(1, int(rng, c.atk[0], c.atk[1]) - d.def);
+    // 魔法の攻撃は防御力を半分だけ受ける
+    const foeMagic = !!enemyDef(c.enemy).magic;
+    let dmg = Math.max(1, int(rng, c.atk[0], c.atk[1]) - (foeMagic ? Math.floor(d.def / 2) : d.def));
     const crit = chance(rng, c.crit);
     if (crit) {
       dmg = Math.max(2, dmg * 2);
@@ -135,7 +137,7 @@ export function combatRound(s: GameState, move: "attack" | "flee"): string[] {
     if (c.boss && d.bossGuard) dmg = Math.max(1, Math.round(dmg * (1 - d.bossGuard / 100)));
     lines.push(T.enemyHit(foe, enemyDef(c.enemy).attack[s.lang], dmg));
     s.hp = Math.max(0, s.hp - dmg);
-    fx.push({ t: "atk", who: "foe", hit: true, dmg, crit, magic: false });
+    fx.push({ t: "atk", who: "foe", hit: true, dmg, crit, magic: foeMagic });
     if (c.duel && s.hp <= 15) {
       s.hp = Math.max(1, s.hp);
       lines.push(T.yield(me));

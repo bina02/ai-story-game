@@ -9,7 +9,7 @@ export type ChoiceAction = "attack" | "move" | "talk" | "observe" | "use";
 export type Moral = "good" | "neutral" | "evil";
 
 /** コードが用意する選択肢 (AI の選択肢の代わりに出す) */
-export type FixedChoice = "to_tower" | "to_throne" | "zaid_accept" | "zaid_refuse";
+export type FixedChoice = "to_tower" | "to_throne" | "decide0" | "decide1" | "decide2";
 
 export type Choice = {
   id: string;
@@ -101,7 +101,7 @@ export type GameState = {
   rng: number;
   turn: number; // 書いた物語の場面の数 (戦闘ラウンド・商店は数えない)
   day: number; // 1〜6
-  tier: 1 | 2 | 3 | 4; // 4 = 王都
+  tier: 1 | 2 | 3 | 4 | 5 | 6; // 1〜5 = マップの段階、6 = 王都
   phase: Phase;
   pending: Pending;
   seg: Segment;

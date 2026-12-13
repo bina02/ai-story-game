@@ -210,6 +210,8 @@ const ENEMY_ICON: Record<string, string> = {
   gate_guard: "🛡️",
   tower_guard: "⛓️",
   imperial_blade: "👹",
+  bear: "🐻",
+  imperial_mage: "🔮",
 };
 
 type Side = "me" | "foe";
@@ -270,8 +272,9 @@ function useCombatPlayback(s: GameState, t: UIText) {
           }
           await wait(520);
         } else if (e.t === "atk") {
-          set({ foe: "lunge" });
-          await wait(220);
+          set({ foe: "lunge", shot: e.magic ? "orb-foe" : "" });
+          if (e.magic) sound.playFx("magic");
+          await wait(e.magic ? 360 : 220);
           if (e.hit) {
             me = Math.max(0, me - e.dmg);
             setDisp({ me, foe });

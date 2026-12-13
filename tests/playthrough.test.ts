@@ -69,7 +69,7 @@ describe("デモで最初から最後まで遊べる", () => {
           expect(state.turn).toBeLessThanOrEqual(30);
           expect(phases).not.toContain("map");
           expect(phases).toContain("combat");
-          if (state.endReason !== "down") expect(state.visited).toHaveLength(3);
+          if (state.endReason !== "down") expect(state.visited).toHaveLength(5);
         });
 });
 

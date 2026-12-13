@@ -272,6 +272,9 @@ html[lang="ko"] body { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyu
 .shot-slash::after { --r: 35deg; }
 .shot-orb { left: calc(12% + 22px); bottom: 50px; width: 34px; height: 34px; border-radius: 50%;
   background: radial-gradient(circle, #fff 0%, #c9a6ff 40%, #7a4aff00 70%); box-shadow: 0 0 24px 8px #b38cff; animation: orb 0.36s ease-in forwards; }
+.shot-orb-foe { right: calc(14% + 30px); top: 70px; width: 34px; height: 34px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, #8fd0ff 40%, #4a9aff00 70%); box-shadow: 0 0 24px 8px #6ab4ff; animation: orb-foe 0.36s ease-in forwards; }
+@keyframes orb-foe { to { transform: translate(max(-52vw, -210px), 140px) scale(1.6); } }
 @keyframes orb { to { transform: translate(min(52vw, 210px), -150px) scale(1.6); } }
 .shot-dust, .shot-smoke { left: 8%; bottom: 20px; width: 120px; height: 80px; border-radius: 50%;
   background: radial-gradient(circle, #c8bca8aa, #c8bca800 70%); animation: puff 0.6s ease-out forwards; }

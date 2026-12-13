@@ -45,6 +45,8 @@ describe("戦闘", () => {
     s.tier = 1;
     expect(startCombat(s, "bandit").maxHp).toBe(18);
     s.tier = 3;
+    expect(startCombat(s, "bandit").maxHp).toBe(25);
+    s.tier = 5;
     expect(startCombat(s, "bandit").maxHp).toBe(32);
   });
   it("ミラの攻撃は精神力を3使う", () => {
@@ -87,7 +89,7 @@ describe("事件と性向", () => {
     const s = createInitialState("rian", "ja", 1);
     const a = drawEvent(s, "old_mine", { seed: 99 }).id;
     expect(drawEvent(s, "old_mine", { seed: 99 }).id).toBe(a);
-    s.seenEvents = ["mi_rescue", "mi_guide", "mi_cavein", "mi_bandits"];
+    s.seenEvents = ["mi_rescue", "mi_guide", "mi_cavein", "mi_bandits", "mi_wages", "mi_crystal"];
     expect(drawEvent(s, "old_mine", { seed: 1 }).id).toBe("quiet_day");
   });
   it("娘の居場所を知っていると救出の依頼が出やすい", () => {
@@ -212,5 +214,35 @@ describe("修道院の告解: ミラが塔の造りを知りたい理由", () =>
   it("打ち明けた後やミラで遊ぶときははっきり言う", () => {
     expect(brief("rian", true).beats.join()).toContain("陛下をお救い");
     expect(brief("mira", false).beats.join()).toContain("陛下をお救い");
+  });
+});
+
+describe("5つのマップと新しい事件", () => {
+  it("マップは段階ごとに1つ、計5つ。どのマップにも事件が6つ", async () => {
+    const { MAPS } = await import("../shared/data/world");
+    const { EVENTS } = await import("../shared/data/events");
+    expect(MAPS.map((m) => m.tier)).toEqual([1, 2, 3, 4, 5]);
+    for (const m of MAPS) expect(EVENTS.filter((e) => e.map === m.id)).toHaveLength(6);
+  });
+  it("貴族の疑いがあれば弱い証拠1つでも強い証拠になる", async () => {
+    const { strongEvidence } = await import("../shared/rules");
+    expect(strongEvidence({ regent_order: true })).toBe(false);
+    expect(strongEvidence({ regent_order: true, public_doubt: true })).toBe(true);
+    expect(strongEvidence({ regent_order: true, public_doubt: true, imperial_debt: true })).toBe(false);
+  });
+  it("魔術師の攻撃は防御力を半分だけ受ける", () => {
+    let maxDmg = 0;
+    for (let seed = 1; seed < 200; seed++) {
+      const s = createInitialState("rian", "ja", seed);
+      s.tier = 1;
+      s.gear = [];
+      s.equip = { weapon: null, armor: null, accessory: null } as typeof s.equip;
+      startCombat(s, "imperial_mage");
+      const before = s.hp;
+      combatRound(s, "attack");
+      maxDmg = Math.max(maxDmg, before - s.hp);
+    }
+    // 攻撃 10〜14 ×0.7 (1人) = 7〜10、防御 2 の半分 1 → 最大 9、会心で 18
+    expect(maxDmg).toBeGreaterThanOrEqual(9);
   });
 });

@@ -16,6 +16,7 @@ export type EnemyDef = {
   boss?: boolean;
   duel?: boolean; // 負けても気絶ではなく決闘の敗北
   noScale?: boolean; // 段階の倍率をかけない
+  magic?: boolean; // 魔法攻撃: プレイヤーの防御力を半分だけ適用
 };
 
 const n = (ja: string, ko: string): L => ({ ja, ko });
@@ -26,18 +27,22 @@ export const ENEMIES: EnemyDef[] = [
   { id: "pursuer", name: n("宰相の追っ手", "재상의 추격대"), hp: 35, atk: [6, 10], def: 2, hit: 65, flee: 60, gold: 20, crit: 5, attack: n("槍", "창") },
   { id: "mercenary", name: n("傭兵", "용병"), hp: 45, atk: [7, 11], def: 3, hit: 70, flee: 55, gold: 25, crit: 5, attack: n("大剣", "대검") },
   { id: "spy", name: n("帝国の密偵", "제국의 밀정"), hp: 30, atk: [8, 12], def: 1, hit: 75, flee: 40, gold: 25, crit: 5, attack: n("毒の刃", "독 묻은 칼날") },
+  { id: "bear", name: n("大熊", "큰곰"), hp: 50, atk: [9, 13], def: 1, hit: 65, flee: 60, gold: 20, crit: 5, attack: n("爪", "발톱") },
+  { id: "imperial_mage", name: n("帝国の魔術師", "제국의 마술사"), hp: 30, atk: [10, 14], def: 1, hit: 75, flee: 45, gold: 30, crit: 5, attack: n("雷の魔術", "번개 마술"), magic: true },
   { id: "rou_duel", name: n("ロウ", "로우"), hp: 40, atk: [7, 11], def: 2, hit: 70, flee: 60, gold: 0, crit: 5, attack: n("剣", "검"), duel: true },
   { id: "gate_guard", name: n("城門の衛兵", "성문 경비병"), hp: 50, atk: [8, 12], def: 3, hit: 70, flee: 50, gold: 0, crit: 5, attack: n("槍", "창") },
   { id: "tower_guard", name: n("北の塔の看守", "북탑의 간수"), hp: 45, atk: [8, 12], def: 3, hit: 70, flee: 50, gold: 0, crit: 5, attack: n("棍棒", "곤봉") },
   { id: "imperial_blade", name: n("帝国の剣士", "제국의 검사"), hp: 120, atk: [12, 17], def: 5, hit: 75, flee: 30, gold: 0, crit: 10, attack: n("剣", "검"), boss: true, noScale: true },
 ];
 
-/** 段階ごとの倍率と商人の等級確率。tier 4 = 王都 (最終章) */
-export const TIERS: Record<1 | 2 | 3 | 4, { power: number; gold: number; shop: [number, number, number, number] }> = {
+/** 段階ごとの倍率と商人の等級確率。tier 6 = 王都 (最終章) */
+export const TIERS: Record<1 | 2 | 3 | 4 | 5 | 6, { power: number; gold: number; shop: [number, number, number, number] }> = {
   1: { power: 1.0, gold: 1.0, shop: [70, 25, 5, 0] },
-  2: { power: 1.4, gold: 1.5, shop: [45, 37, 15, 3] },
-  3: { power: 1.8, gold: 2.0, shop: [20, 40, 30, 10] },
-  4: { power: 1.8, gold: 2.0, shop: [20, 40, 30, 10] },
+  2: { power: 1.2, gold: 1.25, shop: [55, 33, 10, 2] },
+  3: { power: 1.4, gold: 1.5, shop: [45, 37, 15, 3] },
+  4: { power: 1.6, gold: 1.75, shop: [30, 40, 24, 6] },
+  5: { power: 1.8, gold: 2.0, shop: [20, 40, 30, 10] },
+  6: { power: 1.8, gold: 2.0, shop: [20, 40, 30, 10] },
 };
 
 /** 1人プレイは敵の体力を ×0.6 (一人で戦うので) */

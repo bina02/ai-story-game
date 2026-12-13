@@ -11,7 +11,7 @@ export const BASE = {
 };
 
 export const MAX_TURNS = 30;
-export const PLANNED_TURNS = 16;
+export const PLANNED_TURNS = 22;
 
 export function equipped(s: GameState): ItemDef[] {
   return [s.equip.weapon, s.equip.armor, s.equip.accessory].filter((x): x is string => !!x).map(item);
@@ -137,7 +137,8 @@ export function tryRevive(s: GameState): ReviveKind | null {
 export function strongEvidence(f: Record<string, boolean>): boolean {
   const weak = (f.regent_order ? 1 : 0) + (f.spy_confession ? 1 : 0);
   if (f.imperial_debt) return false; // 帝国への借りがあると一段階低く見る
-  return !!f.treaty_proof || weak >= 2;
+  // 貴族たちの疑い (public_doubt) があれば、弱い証拠1つでも十分
+  return !!f.treaty_proof || weak >= 2 || (weak >= 1 && !!f.public_doubt);
 }
 
 /** エンディング系列の判定 (上から最初に合うもの)。1人プレイなので協働専用は出ない */
@@ -163,19 +164,19 @@ export function computeProgress(s: GameState): number {
       break;
     case "align":
     case "event":
-      p = 10 + (s.tier - 1) * 22 + (Math.min(seg.step, 3) / 3) * 22;
+      p = 10 + (Math.min(s.tier, 5) - 1) * 15 + (Math.min(seg.step, 3) / 3) * 15;
       break;
     case "interlude":
-      p = 78;
+      p = 85;
       break;
     case "entry":
-      p = 82;
+      p = 87;
       break;
     case "inside":
-      p = 86;
+      p = 90;
       break;
     case "tower":
-      p = 90;
+      p = 93;
       break;
     case "throne":
       p = 95;
@@ -192,7 +193,7 @@ export function truthStars(f: Record<string, boolean>): number {
     !!(f.tower_key || f.baren_ally || f.tower_layout),
     !!(f.baren_ally || f.drain_route || f.forged_pass),
     !!f.heir_proof,
-    !!(f.rebels_join || f.knights_join || f.exile_ship),
+    !!(f.rebels_join || f.knights_join),
   ].filter(Boolean).length;
 }
 
