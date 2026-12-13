@@ -101,3 +101,12 @@ button { font: inherit; color: inherit; }
 .dex-detail { line-height: 1.9; }
 .setting { display: flex; flex-direction: column; gap: 8px; margin: 16px 0; }
 .setting select, .setting input { font-size: 16px; padding: 8px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
+
+.lang-toggle { display: inline-flex; align-self: center; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; }
+.lang-toggle button { background: transparent; border: none; padding: 8px 16px; font-size: 14px; color: var(--muted); cursor: pointer; }
+.lang-toggle button.on { background: var(--gold); color: #1a140d; font-weight: 700; }
+.title-screen .lang-toggle { position: absolute; top: calc(16px + env(safe-area-inset-top)); right: 16px; }
+.title-screen { position: relative; }
+.title-block h1.ko { font-family: "Nanum Myeongjo", "Noto Serif KR", "Batang", serif; letter-spacing: 0.12em; }
+html[lang="ko"] body { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyungjo", "Batang", serif; word-break: keep-all; }
+.setting .lang-toggle { align-self: flex-start; }

@@ -8,7 +8,8 @@ import { z } from "zod";
 import { OPS, type EndingProposal, type TurnProposal } from "../../shared/proposal";
 import type { World } from "../../shared/world";
 import type { Env } from "./env";
-import { canonText, ENDING_RULES, SYSTEM_RULES } from "./prompts";
+import type { Lang } from "../../shared/i18n";
+import { canonText, endingRules, systemRules } from "./prompts";
 
 export const DEFAULT_SCENE_MODEL = "claude-haiku-5-5";
 export const DEFAULT_ENDING_MODEL = "claude-sonnet-5-5";
@@ -70,12 +71,13 @@ export class AIOutputError extends Error {}
 export async function callTurn(
   env: Env,
   world: World,
+  lang: Lang,
   messages: Anthropic.MessageParam[],
 ): Promise<{ proposal: TurnProposal; usage: Usage }> {
   const res = await client(env).messages.parse({
     model: env.SCENE_MODEL || DEFAULT_SCENE_MODEL,
     max_tokens: 4000,
-    system: systemBlocks(world, SYSTEM_RULES),
+    system: systemBlocks(world, systemRules(lang)),
     messages,
     output_config: { effort: "low", format: zodOutputFormat(TurnSchema) },
   });
@@ -90,6 +92,7 @@ export async function callTurn(
 export async function callEnding(
   env: Env,
   world: World,
+  lang: Lang,
   input: string,
 ): Promise<{ ending: EndingProposal; usage: Usage }> {
   const res = await client(env).beta.messages.parse({
@@ -97,7 +100,7 @@ export async function callEnding(
     max_tokens: 6000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    system: systemBlocks(world, ENDING_RULES),
+    system: systemBlocks(world, endingRules(lang)),
     messages: [{ role: "user", content: input }],
     output_config: { effort: "medium", format: betaZodOutputFormat(EndingSchema) },
   });

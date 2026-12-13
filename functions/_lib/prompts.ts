@@ -4,22 +4,14 @@
 // 3) 以降 (要約・状態・直近の場面・今回の入力) は毎ターン変わる。
 
 import { needsSummaryUpdate, RECENT_SCENES } from "../../shared/engine";
-import { TIME_SLOTS, type GameState } from "../../shared/types";
+import { TIME_SLOT_NAMES, type Lang } from "../../shared/i18n";
+import type { GameState } from "../../shared/types";
 import type { World } from "../../shared/world";
 
-export const SYSTEM_RULES = `あなたは選択式ノベルゲームの語り手（ゲームマスター）です。
+const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームの語り手（ゲームマスター）です。
 プレイヤーは毎ターン、あなたが作った3つの選択肢から1つを選びます。自由入力はありません。
 
-# 出力
-- 出力はすべて日本語。JSON のキーと id だけは英小文字（例: baren, north_tower）。
-- scene: 200〜400文字。二人称「あなた」でプレイヤーの人物を描く。直前の選択の結果から書き始める。
-- choices: ちょうど3つ。各25文字以内。tag（bold/careful/social/wild）は2種類以上を混ぜる。
-  action は attack/move/talk/observe/use のどれか、target は対象の id（なければ "none"）。
-  3つは本当に違う方向の行動にする。「何もしない」のような退屈な選択肢は禁止。
-- 文体の例（この雰囲気で）:
-  「雨が石畳を叩いている。松明の明かりが揺れ、城門の影が長く伸びた。」
-  「バレンは槍を下ろさない。『名を名乗れ。でなければ通さん』」
-  「指輪が掌の中で冷たく光った。これを見せれば、すべてが変わる――あるいは、すべてが終わる。」
+{{OUTPUT}}
 
 # 一貫性の規則（最重要）
 - 事実はコードが管理する。あなたは物語を書き、状態の変化は state_changes で「提案」するだけ。
@@ -65,7 +57,38 @@ export const SYSTEM_RULES = `あなたは選択式ノベルゲームの語り手
 - 性的な描写はしない。
 
 # 要約
-- need_summary=true のときだけ summary_update に、これまでの物語の要約（400文字以内、日本語）を書く。それ以外は null。`;
+- need_summary=true のときだけ summary_update に、これまでの物語の要約（400文字以内、出力言語で）を書く。それ以外は null。`;
+
+/** 出力言語ごとの部分。規則の本文は日本語で書いてあるが、出力はこの言語に従う。 */
+const OUTPUT_RULES: Record<Lang, string> = {
+  ja: `# 出力
+- 出力（scene・choices の text・reason・ending_reason・summary_update・register の name/desc・reveal_fact）はすべて日本語。
+  JSON のキーと id だけは英小文字（例: baren, north_tower）。
+- scene: 200〜400文字。二人称「あなた」でプレイヤーの人物を描く。直前の選択の結果から書き始める。
+- choices: ちょうど3つ。各25文字以内。tag（bold/careful/social/wild）は2種類以上を混ぜる。
+  action は attack/move/talk/observe/use のどれか、target は対象の id（なければ "none"）。
+  3つは本当に違う方向の行動にする。「何もしない」のような退屈な選択肢は禁止。
+- 文体の例（この雰囲気で）:
+  「雨が石畳を叩いている。松明の明かりが揺れ、城門の影が長く伸びた。」
+  「バレンは槍を下ろさない。『名を名乗れ。でなければ通さん』」
+  「指輪が掌の中で冷たく光った。これを見せれば、すべてが変わる――あるいは、すべてが終わる。」`,
+  ko: `# 出力（重要: 韓国語）
+- 出力（scene・choices の text・reason・ending_reason・summary_update・register の name/desc・reveal_fact）はすべて韓国語（한국어）で書く。
+  日本語を混ぜないこと。この規則の本文が日本語でも、出力は必ず韓国語。正史も韓国語版を使う。
+  JSON のキーと id だけは英小文字（例: baren, north_tower）。
+- scene: 200〜400字（韓国語）。二人称「당신」でプレイヤーの人物を描く。直前の選択の結果から書き始める。
+- choices: ちょうど3つ。各25字以内。tag（bold/careful/social/wild）は2種類以上を混ぜる。
+  action は attack/move/talk/observe/use のどれか、target は対象の id（なければ "none"）。
+  3つは本当に違う方向の行動にする。「何もしない」のような退屈な選択肢は禁止。
+- 文体の例（この雰囲気で）:
+  「빗줄기가 돌바닥을 때리고 있다. 횃불이 흔들리며 성문의 그림자가 길게 늘어졌다.」
+  「바렌은 창을 내리지 않는다. "이름을 대라. 아니면 못 지나간다."」
+  「반지가 손바닥 안에서 차갑게 빛났다. 이걸 보여주면 모든 것이 바뀐다――아니면, 모든 것이 끝난다.」`,
+};
+
+export function systemRules(lang: Lang): string {
+  return SYSTEM_RULES_BODY.replace("{{OUTPUT}}", OUTPUT_RULES[lang]);
+}
 
 /** 正史を固定のキー順で直列化する (キャッシュを効かせるため)。 */
 export function canonText(world: World): string {
@@ -96,7 +119,7 @@ export function turnInput(state: GameState, world: World, choiceText: string | n
 
   const current = {
     turn: state.turn,
-    time: TIME_SLOTS[state.time],
+    time: TIME_SLOT_NAMES[state.lang][state.time],
     stage: state.stage,
     is_final_scene: isFinal,
     need_summary: needsSummaryUpdate(state),
@@ -125,23 +148,30 @@ export function turnInput(state: GameState, world: World, choiceText: string | n
     state.turn === 1
       ? `# 今回の入力\nオープニングの場面を書く。${world.opening}\nプレイヤーは「${world.characters.find((c) => c.id === state.characterId)!.name}」を演じる。`
       : `# 今回の入力\nプレイヤーの選択:「${choiceText}」\nこの選択の結果から次の場面を書く。`,
+    state.lang === "ko" ? "（出力はすべて韓国語で）" : "",
   ];
-  return lines.join("\n\n");
+  return lines.filter(Boolean).join("\n\n");
 }
 
 export function retryNote(problems: string[]): string {
   return `前回の応答は次の規則に違反していたので採用されなかった。直して最初から書き直すこと。\n- ${problems.join("\n- ")}`;
 }
 
-export const ENDING_RULES = `あなたは選択式ノベルゲームの語り手です。物語の結末（エンディング）を書きます。
-- 出力はすべて日本語。
-- text: 600〜1000文字。二人称「あなた」。プレイヤーの選択が結末をどう決めたかが伝わるように書く。
-- title: エンディング名（12文字以内、例:「暁の帰還」）。
+const ENDING_LANG: Record<Lang, string> = {
+  ja: "- 出力はすべて日本語。\n- text: 600〜1000文字。二人称「あなた」。",
+  ko: "- 出力はすべて韓国語（한국어）。日本語を混ぜないこと。\n- text: 600〜1000字（韓国語）。二人称「당신」。",
+};
+
+export function endingRules(lang: Lang): string {
+  return `あなたは選択式ノベルゲームの語り手です。物語の結末（エンディング）を書きます。
+${ENDING_LANG[lang]}プレイヤーの選択が結末をどう決めたかが伝わるように書く。
+- title: エンディング名（12文字以内、例:「${lang === "ko" ? "새벽의 귀환" : "暁の帰還"}」）。
 - category: happy / tragic / twist / open / bad のどれか。正史の endingHooks に近い結末ならその分類に合わせる。
   体力や精神力が尽きた結末は bad。
 - key_choice: 結末を決定づけたプレイヤーの選択を一文で。
 - 正史を変えない。人物の口調を守る。魔法など forbidden にあるものは出さない。
 - 15歳以上向け。残酷な描写（傷・流血・拷問）や性的な描写はしない。`;
+}
 
 export function endingInput(state: GameState, world: World, finalChoice: string | null, reason: string): string {
   const npcs = Object.values(state.npcs).map((n) => ({ name: n.name, alive: n.alive, trust: n.affinity }));
@@ -155,7 +185,7 @@ export function endingInput(state: GameState, world: World, finalChoice: string 
     `# 最終状態\n${JSON.stringify({
       character: playerCharacterText(world, state.characterId),
       stats: state.stats,
-      time: TIME_SLOTS[state.time],
+      time: TIME_SLOT_NAMES[state.lang][state.time],
       location: state.places[state.location]?.name,
       npcs,
       flags,
@@ -163,7 +193,7 @@ export function endingInput(state: GameState, world: World, finalChoice: string 
     })}`,
     `# 結末に入る理由\n${reason}`,
     finalChoice ? `# 最後の選択\n「${finalChoice}」` : "",
-    "この物語のエンディングを書いてください。",
+    state.lang === "ko" ? "この物語のエンディングを韓国語で書いてください。" : "この物語のエンディングを書いてください。",
   ]
     .filter(Boolean)
     .join("\n\n");

@@ -10,6 +10,7 @@ export type LogEntry = { turn: number; choice: string | null; scene: string };
 export type DexEntry = EndingView & {
   key: string; // worldId + category + 重要フラグ (同じ結末の判定用)
   characterId: string;
+  lang?: "ja" | "ko";
   count: number;
   firstSeen: string;
 };
@@ -54,7 +55,7 @@ export function addToDex(save: ServerResponse, ending: EndingView, keyFlags: str
   if (found) {
     found.count++;
   } else {
-    dex.push({ ...ending, key, characterId: save.state.characterId, count: 1, firstSeen: new Date().toISOString() });
+    dex.push({ ...ending, key, characterId: save.state.characterId, lang: save.state.lang ?? "ja", count: 1, firstSeen: new Date().toISOString() });
   }
   localStorage.setItem(DEX_KEY, JSON.stringify(dex));
   return !found;
