@@ -24,3 +24,15 @@ describe("戦う理由の台詞", () => {
     expect(b.text).toContain(MIDBOSSES.find((m) => m.enemy.id === "mb_hagel")!.enemy.name.ko);
   });
 });
+
+import { makeShop, makeDarkShop } from "../shared/shop";
+describe("商人が来る台詞", () => {
+  it("初めてはロッコが名乗り、2回目からは名前で出る。闇の行商は別の台詞", () => {
+    const s = createInitialState("rian", "ko", 1);
+    const a = makeShop(s, { seed: 1 }, "map");
+    expect(a.arrival?.text).toContain("이 몸은 떠돌이 상인 로코입죠");
+    const b = makeShop(s, { seed: 2 }, "map");
+    expect(b.arrival?.text).toContain("로코가 짐수레 위에서");
+    expect(makeDarkShop(s, { seed: 3 }, "event").arrival?.title).toBe("뒷골목 행상");
+  });
+});

@@ -57,7 +57,7 @@ export function makeShop(s: GameState, rng: Rng, then: ShopState["then"]): ShopS
     const it = pickOf([...gear, ...cons].filter((x) => x.rarity === r));
     if (it) stock.push(it.id);
   }
-  return { stock: stock.map((id) => ({ item: id, price: price(s, item(id), false) })), dark: false, bought: [], then };
+  return { stock: stock.map((id) => ({ item: id, price: price(s, item(id), false) })), dark: false, bought: [], then, arrival: merchantArrival(s, then, false) };
 }
 
 /** 闇取引: レア〜エピックの装備2つを半額で */
@@ -68,7 +68,28 @@ export function makeDarkShop(s: GameState, rng: Rng, then: ShopState["then"]): S
     const it = pick(rng, pool);
     if (!stock.includes(it.id)) stock.push(it.id);
   }
-  return { stock: stock.map((id) => ({ item: id, price: price(s, item(id), true) })), dark: true, bought: [], then };
+  return { stock: stock.map((id) => ({ item: id, price: price(s, item(id), true) })), dark: true, bought: [], then, arrival: merchantArrival(s, then, true) };
+}
+
+/** 店が開く前の台詞。ロッコは初めてなら名乗り、2回目からは名前で出る */
+export function merchantArrival(s: GameState, then: ShopState["then"], dark: boolean): { title: string; text: string } {
+  const ja = s.lang === "ja";
+  if (dark) {
+    return ja
+      ? { title: "闇の行商", text: "物陰から、外套の襟を立てた男が手招きする。荷を解くと、紋章を削り取った武具が並んでいた。" }
+      : { title: "뒷골목 행상", text: "그늘에서 외투 깃을 세운 남자가 손짓한다. 보따리를 풀자 문장을 깎아 낸 무구들이 나온다." };
+  }
+  const known = (s.introduced ?? []).includes("roko");
+  if (!known) s.introduced = [...(s.introduced ?? []), "roko"];
+  const title = ja ? "流れの商人" : "떠돌이 상인";
+  if (then === "finale") {
+    return ja
+      ? { title, text: known ? "王都の城門が見える丘で、ロッコの荷車が待っていた。「最後の買い物でさぁ、旦那。悔いのないように」" : "王都の城門が見える丘に、鈴をつけた荷車が止まっている。「おいらは流れの商人ロッコでさぁ。最後の買い物、悔いのないように」" }
+      : { title, text: known ? "왕도 성문이 보이는 언덕에서 로코의 짐수레가 기다리고 있었다. \"마지막 장보기입죠, 나리. 후회 없도록 고르십쇼.\"" : "왕도 성문이 보이는 언덕에 방울 달린 짐수레가 서 있다. \"이 몸은 떠돌이 상인 로코입죠. 마지막 장보기, 후회 없도록 고르십쇼.\"" };
+  }
+  return ja
+    ? { title, text: known ? "聞き覚えのある鈴の音が近づいてくる。ロッコが荷車の上から手を振った。「旦那、まだご無事で！ 新しい品が入ってるんでさぁ」" : "道の向こうから、鈴の音と荷車の軋みが近づいてくる。荷を山ほど積んだ小男が、帽子を取って頭を下げた。「おいらは流れの商人ロッコでさぁ。旦那、ちょいと見ていきなせぇ」" }
+    : { title, text: known ? "귀에 익은 방울 소리가 가까워진다. 로코가 짐수레 위에서 손을 흔든다. \"나리, 무사하셨습죠! 새 물건 들어왔습니다요.\"" : "길 저편에서 방울 소리와 짐수레 삐걱임이 다가온다. 짐을 산더미처럼 실은 작은 남자가 모자를 벗고 고개를 숙인다. \"이 몸은 떠돌이 상인 로코입죠. 나리, 잠깐 구경하고 가십쇼.\"" };
 }
 
 export type GiveResult = "ok" | "bag_full";

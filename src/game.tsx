@@ -689,6 +689,20 @@ function ItemLine({ it, lang, t }: { it: ItemDef; lang: Lang; t: UIText }) {
 
 function ShopView({ t, s, busy, changes, onAction }: { t: UIText; s: GameState; busy: boolean; changes: ChangeView[]; onAction: (a: Action) => void }) {
   const shop = s.shop!;
+  // 店を開く前に、商人が来たことを会話窓で知らせる (何も買っていないときだけ)
+  const arrivalKey = `${s.turn}-${shop.then}-${shop.stock.map((x) => x.item).join(",")}`;
+  const [arrived, setArrived] = useState<string | null>(null);
+  if (shop.arrival && !shop.bought.length && arrived !== arrivalKey) {
+    return (
+      <section className="shop">
+        <section className="dialog-box combat-intro" aria-live="polite">
+          <strong className="combat-intro-title">🔔 {shop.arrival.title}</strong>
+          <p className="combat-intro-text">{shop.arrival.text}</p>
+        </section>
+        <button className="btn primary combat-intro-go" onClick={() => setArrived(arrivalKey)}>{t.openShop}</button>
+      </section>
+    );
+  }
   return (
     <section className="shop">
       <h2>{shop.dark ? t.darkShopTitle : t.shopTitle}</h2>

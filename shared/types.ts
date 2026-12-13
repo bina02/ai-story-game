@@ -135,6 +135,7 @@ export type ShopState = {
   dark: boolean; // 闇取引 (半額)
   bought: string[];
   then: "map" | "finale" | "event";
+  arrival?: { title: string; text: string }; // 店が開く前に会話窓で見せる、商人が来る台詞
 };
 
 export type EndingView = {

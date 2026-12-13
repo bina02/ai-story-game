@@ -92,6 +92,7 @@ export const UI = {
     // 商店
     shopTitle: "流れの商人ロッコ",
     darkShopTitle: "故買屋の闇取引",
+    openShop: "品物を見る",
     shopHello: "「へい、旦那！ いい品が入ってますぜ。見ていきなせぇ」",
     darkHello: "「盗品だが、物は確かだ。半値でいい」",
     buy: "買う",
@@ -207,6 +208,7 @@ export const UI = {
     holyNote: "어둠의 존재에게 20 피해",
     shopTitle: "떠돌이 상인 로코",
     darkShopTitle: "장물아비의 뒷거래",
+    openShop: "물건을 본다",
     shopHello: "\"어서 옵쇼, 나리! 좋은 물건 들어왔습죠. 구경하고 가십쇼\"",
     darkHello: "\"훔친 물건이지만 품질은 확실해. 반값이면 돼\"",
     buy: "산다",
