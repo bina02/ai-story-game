@@ -62,6 +62,10 @@ export type SceneBrief = {
   extra: string[]; // その他の指示 (最終章の状況など)
   /** この場面に必ず入れる描写・台詞 (AIは言い回しを整えてよい。デモはそのまま出す) */
   beats: string[];
+  /** この事件だけの人物 (名前と身の上)。名前のある人物として出してよい */
+  cast?: { id: string; name: string; story: string }[];
+  /** 同じ段階の別の場所の人物。一度だけ短く顔を出してもよい (必須ではない) */
+  cameo?: { id: string; name: string; story: string } | null;
 };
 
 /** エンディングの入力 */

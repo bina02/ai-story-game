@@ -49,6 +49,7 @@ const LOG = {
     noFlee: "逃げ場はない。",
     plead: "イレーネとソルの名を口にすると、ヴォルグの手が止まった。灰の奥で、アズレムが怒りの声を上げる。",
     prayer: "聖女の祈りの言葉を唱えると、灰の息が光に散った！",
+    nameWard: "オルサに教わったとおり互いの名を呼び合うと、灰の息が半分ほどそれた。",
     candle: (e: string) => `${e}は娘の部屋の蝋燭を思い出し、ふと動きを止めた。`,
     foeFirst: (e: string) => `${e}が先に仕掛けてきた！`,
     gold: (g: number) => `金貨 +${g}`,
@@ -94,6 +95,7 @@ const LOG = {
     noFlee: "도망칠 곳이 없다.",
     plead: "이레네와 솔의 이름을 꺼내자 볼그의 손이 멈췄다. 재 깊은 곳에서 아즈렘이 분노의 목소리를 낸다.",
     prayer: "성녀의 기도문을 외자 재의 숨결이 빛에 흩어졌다!",
+    nameWard: "오르사에게 배운 대로 서로의 이름을 부르자 재의 숨결이 절반쯤 비껴갔다.",
     candle: (e: string) => `${e}이(가) 딸의 방 촛불을 떠올리고 문득 움직임을 멈췄다.`,
     foeFirst: (e: string) => `${e}이(가) 먼저 덤벼들었다!`,
     gold: (g: number) => `금화 +${g}`,
@@ -156,6 +158,7 @@ export function startCombat(s: GameState, enemyId: string, opts: CombatOpts = {}
     salt: !!e.demonic && !e.breath && !!s.buffs.salt,
     saltBreath: !!e.breath && !!s.buffs.salt,
     prayer: !!e.breath && !!s.flags.saint_prayer,
+    nameWard: !!e.breath && !!s.flags.orsa_trust,
     noFlee: !!e.noFlee,
     foeFirst: !!opts.foeFirst,
     foeSkip: opts.foeSkip ?? 0,
@@ -248,8 +251,14 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
         fx.push({ t: "block" });
         return false;
       }
-      const hp = BREATH_HP;
-      const mind = BREATH_MIND;
+      let hp = BREATH_HP;
+      let mind = BREATH_MIND;
+      if (c.nameWard) {
+        c.nameWard = false;
+        hp = Math.ceil(hp / 2);
+        mind = Math.ceil(mind / 2);
+        lines.push(T.nameWard);
+      }
       s.hp = Math.max(0, s.hp - hp);
       s.mind = Math.max(0, s.mind - mind);
       lines.push(T.breath(foe, hp, mind));

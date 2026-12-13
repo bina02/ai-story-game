@@ -60,6 +60,7 @@ import {
   tryRevive,
 } from "./rules";
 import { QUIET_SIGNS, V2 } from "./data/eventsV2";
+import { castBrief, castMember, castOf, rollCameo } from "./cast";
 import { aftermathNotes, bChoice, bChoices, canShake, CRYSTAL_HP, drainGuided, gateAftermath, HIDDEN_NOTE, MOTIVE_WILE, motiveHide, motiveTwist } from "./deep";
 import { bondList, pickReunion, recordBonds, reunionAt, reunionExtra } from "./reunion";
 import { buy, equip, giveItem, makeDarkShop, makeShop, rollMerchant, useItem } from "./shop";
@@ -102,7 +103,7 @@ const TXT = {
     } as Record<PlayableId, string>,
     meeting: "出会い",
     meetingGoal: "追っ手を退け、ともに森へ向かう",
-    meetingDone: "出会った二人は、ともに黒の森へ向かう",
+    meetingDone: "出会った二人は、ともに次の土地へ向かう",
     meetingCoop: "場面の終わりで、二人が初めて肩を並べて戦う（協力の戦闘）。",
     memo: (who: string, m: string) => `${who}が、自分のこの一日をひとことで話す（「${m}」）。`,
     wantedPoster: "村の掲示板に、ミラ自身の手配書が貼られている。顔を隠して動く。",
@@ -180,7 +181,7 @@ const TXT = {
     } as Record<PlayableId, string>,
     meeting: "만남",
     meetingGoal: "추격대를 물리치고 함께 숲으로 향한다",
-    meetingDone: "만난 두 사람은 함께 검은 숲으로 향한다",
+    meetingDone: "만난 두 사람은 함께 다음 땅으로 향한다",
     meetingCoop: "장면 끝에서 두 사람이 처음으로 어깨를 나란히 하고 싸운다(협동 전투).",
     memo: (who: string, m: string) => `${who}이(가) 자기의 하루를 한마디로 이야기한다(「${m}」).`,
     wantedPoster: "마을 게시판에 미라 자신의 수배 전단이 붙어 있다. 얼굴을 가리고 움직인다.",
@@ -600,13 +601,16 @@ export function finaleCombatOpts(s: GameState, enemyId: string): CombatOpts {
   }
   if (enemyId === "shade_hound") {
     // 解き放った狼の遠吠え、坑道に残した印があれば先手を取れる
-    const first = f.wolf_freed || f.drain_marks;
+    const first = f.wolf_freed || f.drain_marks || f.bram_bell; // 砦の鐘を鳴らしていれば、猟犬が一瞬すくむ
     return reunionAt(s, "drain")?.kind === "wronged" ? { foeFirst: !first } : first ? { foeSkip: 1 } : {};
   }
   if (enemyId === "ash_knight") {
-    if (s.seg.kind !== "tower") return {};
+    // 鎖の馬車から解き放った騎士たち・マグダの騎士たちが加勢する (それぞれ体力 ×0.9、両方で ×0.8)
+    const help = f.knights_freed && f.magda_join ? 0.8 : f.knights_freed || f.magda_join ? 0.9 : 1;
+    if (s.seg.kind !== "tower") return help < 1 ? { hpMult: help } : {};
     // 鍵があれば裏口から先制、騎士は手負い (体力 60/80)。塔の構造を知っていれば先制だけ
-    const o: CombatOpts = f.tower_key || f.baren_ally ? { foeSkip: 1, hpMult: KNIGHT_KEY_HP / enemyDef(enemyId).hp } : f.tower_layout || f.guard_family ? { foeSkip: 1 } : {};
+    const o: CombatOpts = f.tower_key || f.baren_ally ? { foeSkip: 1, hpMult: KNIGHT_KEY_HP / enemyDef(enemyId).hp } : f.tower_layout || f.guard_family || f.tower_pass ? { foeSkip: 1 } : {};
+    if (help < 1) o.hpMult = (o.hpMult ?? 1) * help;
     // 看守の一家が無事なら看守が扉を開ける (先制)。監督の名・塔に残した塩と鐘は防御 -1 ずつ
     if (f.guard_family) o.foeSkip = 1;
     const dm = (f.overseer_name ? -1 : 0) + (f.tower_salt ? -1 : 0);
@@ -622,12 +626,13 @@ export function finaleCombatOpts(s: GameState, enemyId: string): CombatOpts {
       // 義賊・騎士の加勢 (裏切り者が残っていれば半分)、オーウェンを救えば騎士がさらに強い
       hpMult:
         (f.rebels_join ? (f.rebels_half && !f.rou_false_date ? 0.925 : 0.85) : 1) *
-        (f.knights_join ? 0.9 : f.knights_half ? 0.95 : 1) *
+        // 鎖の馬車から解いた騎士とマグダの騎士がそろえば、騎士たちの誓いと同じ
+        (f.knights_join || (f.knights_freed && f.magda_join) ? 0.9 : f.knights_half || f.knights_freed || f.magda_join ? 0.95 : 1) *
         (f.owen_located ? 0.95 : 1),
       hpAdd: f.crystal_delivered ? CRYSTAL_HP : 0, // 黒魔石が届いている
       // 兆しを集めて弱点を知っている (-2)、玉座の間の再会で助けがある (-1)
       defMod: ((s.omens ?? 0) >= OMENS_WEAKNESS ? -2 : 0) + (reunionAt(s, "throne")?.kind === "helped" && ["elsa", "rou"].includes(reunionAt(s, "throne")!.id) ? -1 : 0),
-      foeSkip: f.volg_note ? 1 : 0, // 娘の紙片を見たヴォルグが一瞬ためらう
+      foeSkip: f.volg_note || f.volg_letter ? 1 : 0, // 娘の紙片・墓に置いた手紙を突きつけられたヴォルグが一瞬ためらう
       bell: !!f.silver_bell,
     };
   return {};
@@ -753,8 +758,10 @@ function condOk(s: GameState, c: Cond | undefined): boolean {
 export function drawEvent(s: GameState, mapId: string, rng: Rng): EventDef {
   // 相棒のミラが去ったあとは、ミラの告解は起きない
   const noMira = s.characterId === "rian" && !!s.companion?.left;
-  // 盗賊に依頼主を吐かせていれば、宰相の別邸では待ち伏せがない
-  const noAmbush = mapId === "regent_manor" && !!s.flags.thieves_named;
+  // 盗賊に依頼主を吐かせていれば、5段階 (王都の近く) では待ち伏せがない
+  const noAmbush = mapDef(mapId).tier === 5 && !!s.flags.thieves_named;
+  // 国境の砦で偽の手配書を流していれば、次の段階では待ち伏せが半分
+  const decoy = mapDef(mapId).tier === 2 && !!s.flags.false_poster;
   const all = EVENTS.filter((e) => e.map === mapId && !s.seenEvents.includes(e.id) && condOk(s, e.requires) && !(noMira && e.id === "mo_confession"));
   const cands = noAmbush && all.some((e) => e.kind !== "ambush") ? all.filter((e) => e.kind !== "ambush") : all;
   // 黒手に居場所が漏れていると、次のマップで襲われやすい (一度だけ)
@@ -764,13 +771,13 @@ export function drawEvent(s: GameState, mapId: string, rng: Rng): EventDef {
     rng,
     cands.map((e) => ({
       item: e,
-      weight: e.weight * (e.weightMods ?? []).reduce((m, w) => (condOk(s, w.if) ? m * w.mult : m), 1) * (alert && e.kind === "ambush" ? 2 : 1),
+      weight: e.weight * (e.weightMods ?? []).reduce((m, w) => (condOk(s, w.if) ? m * w.mult : m), 1) * (alert && e.kind === "ambush" ? 2 : 1) * (decoy && e.kind === "ambush" ? 0.5 : 1),
     })),
   );
   return picked ?? QUIET_DAY;
 }
 
-/** 行き先はプレイヤーが選ばない。今の段階の2つのマップから運命 (乱数) で決まる */
+/** 行き先はプレイヤーが選ばない。今の段階の3つのマップから運命 (乱数) で決まる */
 export function pickMap(s: GameState, rng: { seed: number }): string {
   const cands = MAPS.filter((m) => m.tier === s.tier && !s.visited.includes(m.id));
   return pick(rng, cands).id;
@@ -795,8 +802,8 @@ async function arrive(s: GameState, mapId: string, ai: AiPort, changes: ChangeVi
   s.mind = Math.min(100, s.mind + 15);
   if (s.mind > before) changes.push({ label: `${STAT_NAMES[s.lang].mind} +${s.mind - before}`, reason: TXT[s.lang].mindRest, tone: "up" });
   allyRest(s, ALLY_REST.hp, ALLY_REST.mind);
-  // 森で煙を読んでいれば、修道院で「地中の道」にすぐ気づく (水路の地図)
-  if (mapId === "monastery" && s.flags.smoke_read && !s.flags.drain_route) {
+  // 森で煙を読んでいれば、4段階で「地中の道」にすぐ気づく (水路の地図)
+  if (mapDef(mapId).tier === 4 && s.flags.smoke_read && !s.flags.drain_route) {
     s.flags.drain_route = true;
     changes.push({ label: CHANGE_TEXT[s.lang].flag(FLAG_NAMES.drain_route?.[s.lang] ?? "drain_route"), reason: mapDef(mapId).name[s.lang], tone: "info" });
   }
@@ -833,6 +840,7 @@ function makeEventSeg(s: GameState, ev: EventDef, mapId: string): Segment {
     if (!s.npcs[id]) s.npcs[id] = { affinity: initialAffinity(s, id), met: true, relation: null };
   }
   if (ev.npc) sg.betrayIntent = chance(rng, betrayChance(s, ev.npc) * 100);
+  if (V2[ev.id]) sg.cameo = rollCameo(ev.id, rng);
   s.rng = rng.seed;
   return sg;
 }
@@ -863,7 +871,7 @@ async function advance(s: GameState, ai: AiPort, changes: ChangeView[]): Promise
     if (s.shop) s.phase = "shop";
     else out = await storyStep(s, null, ai, changes);
   } else if (k === "event" && beforeMeeting(s)) {
-    // 国境の村の終わり: 相棒との出会い (区間を1つ足す。商人はその後)
+    // 1段階のマップの終わり: 相棒との出会い (区間を1つ足す。商人はその後)
     s.seg = seg("meeting", "meeting", s.seg.map, 2);
     s.rng = rng.seed;
     return storyStep(s, null, ai, changes);
@@ -1227,7 +1235,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       break;
     }
     case "meeting": {
-      // 国境の村の終わり: 追い詰められたミラのところへリアンが割って入り、二人で戦う
+      // 1段階のマップの終わり: 追い詰められたミラのところへリアンが割って入り、二人で戦う
       const c = s.companion!;
       b = blankBrief(s, T.meeting, MEETING, T.meetingGoal, placeName(s, sg.map));
       if (!c.joined) {
@@ -1274,12 +1282,16 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       b.eventId = ev.id;
       b.eventKind = ev.kind;
       b.npcs = npcBrief(s, ev.npcs, sg.betrayIntent ? ev.npc ?? null : null);
+      b.cast = castOf(ev.id).map((m) => castBrief(m, s.lang));
+      // 同じ段階の別の事件の人物は、途中の場面 (2〜4) にだけ顔を出せる
+      const cm = sg.cameo && sg.step >= 2 && sg.step <= 4 ? castMember(sg.cameo) : null;
+      if (cm) b.cameo = castBrief(cm, s.lang);
       const cmb = ev.combat;
       if (cmb) b.enemy = enemyName(cmb.enemy);
       const status = sg.combat?.status ?? "none";
       const v = V2[ev.id];
       if (ev.kind === "quiet" && sg.step === 1) b.beats.push(QUIET_SIGNS[Math.min(s.tier, 5)][s.lang]);
-      // 合流前 (国境の村): 相棒はまだいない。相棒の名が出る描写は外し、その人の視点の描写に替える
+      // 合流前 (1段階): 相棒はまだいない。相棒の名が出る描写は外し、その人の視点の描写に替える
       const alone = beforeMeeting(s);
       const pov = (x: string) => (alone ? dropName(x, character(s.companion!.id).name[s.lang]) : x);
       if (alone) {
@@ -1451,6 +1463,15 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
           if (met.kind === "helped" && met.id === "sera") f.heir_witness = true;
           if (met.kind === "helped" && met.id === "zaid") f.spy_confession = true;
         }
+        // 侍女名簿のアダが証人として立つ。地下礼拝堂のリネが黒手の名簿を自分の口で読み上げる
+        if (f.ada_witness && !f.heir_witness) {
+          f.heir_witness = true;
+          b.extra.push(ja ? "侍女名簿のアダが人々の前に進み出て、レナとリアンのことを証言する。" : "궁녀 명부의 아다가 사람들 앞에 나서서 레나와 리안에 대해 증언한다.");
+        }
+        if (f.rine_witness && !f.public_doubt) {
+          f.public_doubt = true;
+          b.extra.push(ja ? "救貧院育ちのリネが、礼拝堂の祭壇の下にあった黒手の名簿を読み上げる。人々がざわめく。" : "구빈원에서 자란 리네가 예배당 제단 밑에 있던 흑수 명부를 읽어 내려간다. 사람들이 술렁인다.");
+        }
         // 写しだけ受け取った出生記録は、セラの証言があってはじめて認められる
         if (f.heir_copy && !f.heir_witness && s.bonds?.sera?.kind === "helped") {
           f.heir_witness = true;
@@ -1464,7 +1485,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         b.extra.push(
           strongEvidence(f)
             ? ja ? "強い証拠（灰の契約書など）を人々の前に突きつける。" : "강한 증거(재의 계약서 등)를 사람들 앞에 내민다."
-            : f.regent_order || f.spy_confession || f.treaty_proof
+            : f.regent_order || f.spy_confession || f.black_roster || f.treaty_proof
               ? ja ? "証拠は弱く、人々は半信半疑だ。" : "증거가 약해 사람들은 반신반의한다."
               : ja ? "証拠はない。" : "증거는 없다.",
         );
@@ -1473,6 +1494,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         if (f.rebels_join) b.extra.push(ja ? "ロウの義賊たちが加勢に駆けつける。" : "로우의 의적들이 가세하러 달려온다.");
         if (f.knights_join) b.extra.push(ja ? "騎士団の生き残りが隣に並ぶ。" : "기사단의 생존자들이 곁에 선다.");
         if (f.volg_note) b.extra.push(ja ? "娘の部屋の紙片のことを突きつけると、ヴォルグが一瞬ためらう。" : "딸의 방에서 찾은 쪽지 이야기를 꺼내자 볼그가 한순간 망설인다.");
+        else if (f.volg_letter) b.extra.push(ja ? "墓に置かれていた手紙の一節を口にすると、ヴォルグが一瞬ためらう。" : "무덤에 놓여 있던 편지 한 구절을 입에 올리자 볼그가 한순간 망설인다.");
         b.beats.push(T.volgRise);
         sg.combat = { enemy: "volg_demon", status: "none" };
         b.combatNext = enemyName("volg_demon");

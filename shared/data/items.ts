@@ -94,6 +94,8 @@ export const ITEMS: ItemDef[] = [
   { id: "holy_water", name: n("聖水", "성수"), rarity: "rare", slot: "consumable", holyWater: 20, price: 60, inShop: true },
   { id: "whetstone", name: n("研ぎ石", "숫돌"), rarity: "epic", slot: "consumable", whet: true, price: 60, inShop: true },
   // 性向イベント専用 (売っていない)
+  // 国境の砦の老騎士ブラムが託す見張り台の小さな鐘 (v4)
+  { id: "post_bell", name: n("砦の鐘", "초소의 종"), rarity: "rare", slot: "accessory", holy: 1, price: 0, inShop: false },
   { id: "dawn_sword", name: n("夜明けの聖剣", "새벽의 성검"), rarity: "legendary", slot: "weapon", atk: 12, holy: 3, price: 0, inShop: false },
   { id: "guard_armor", name: n("近衛の鎧", "근위대의 갑옷"), rarity: "epic", slot: "armor", def: 6, bossGuard: 15, price: 0, inShop: false },
   { id: "black_eagle", name: n("灰喰らいの大剣", "재 먹은 대검"), rarity: "legendary", slot: "weapon", atk: 14, mindOnGet: 20, price: 0, inShop: false },

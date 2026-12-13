@@ -36,7 +36,7 @@ describe("縁の記録", () => {
   });
   it("恨みを持たない人物 (アンセルム・マーサ・エルザ・セラ) は恨まない", () => {
     const s = st();
-    recordBonds(s, eventDef("mo_relic"), "fail", false, false);
+    recordBonds(s, eventDef("mo_confession"), "refuse", false, false);
     expect(s.bonds!.anselm.kind).toBe("none");
   });
   it("決闘で断られたロウは現れない。ザイドは断って勝てば恩、金を受け取れば恨み", () => {

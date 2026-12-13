@@ -5,6 +5,7 @@
 
 import type { L } from "../i18n";
 import type { Effect, OutcomeId } from "./events";
+import { MOVED, NEW_V2 } from "./eventsV4";
 
 const n = (ja: string, ko: string): L => ({ ja, ko });
 
@@ -29,7 +30,7 @@ export type EventV2 = {
   after: L;
 };
 
-export const V2: Record<string, EventV2> = {
+const BASE_V2: Record<string, EventV2> = {
   // ===== 1 国境の村 (感覚の異常) =====
   bv_escort: {
     hook: n(
@@ -399,6 +400,15 @@ export const V2: Record<string, EventV2> = {
     after: n("断って勝ったなら、ザイドが去り際に言う。「正午の日食……帝国の天文官たちも不吉だと言っていた」。", "거절하고 이기면 자이드가 떠나며 말한다. \"정오의 일식… 제국 천문관들도 불길하다고 했지.\""),
   },
 };
+
+/** v4: 新しいマップへ移した事件は場所と人物に合わせて文を差し替え、新しい事件15個を足す */
+export const V2: Record<string, EventV2> = { ...BASE_V2, ...NEW_V2 };
+for (const [id, m] of Object.entries(MOVED)) {
+  const base = BASE_V2[id];
+  if (!base || !m.v2) continue;
+  const { bLabels, ...texts } = m.v2;
+  V2[id] = { ...base, ...texts, b: base.b.map((o, i) => (bLabels?.[i] ? { ...o, label: bLabels[i]! } : o)) };
+}
 
 /** 静かな一日に入れる小さな兆し (段階ごと) */
 export const QUIET_SIGNS: Record<number, L> = {

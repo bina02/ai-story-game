@@ -218,12 +218,13 @@ describe("修道院の告解: ミラが塔の造りを知りたい理由", () =>
   });
 });
 
-describe("5つのマップと新しい事件", () => {
-  it("マップは段階ごとに1つ、計5つ。どのマップにも事件が6つ", async () => {
+describe("15のマップと事件", () => {
+  it("マップは段階ごとに3つ、計15。どのマップにも事件が3つ", async () => {
     const { MAPS } = await import("../shared/data/world");
     const { EVENTS } = await import("../shared/data/events");
-    expect(MAPS.map((m) => m.tier)).toEqual([1, 2, 3, 4, 5]);
-    for (const m of MAPS) expect(EVENTS.filter((e) => e.map === m.id)).toHaveLength(6);
+    expect(MAPS.map((m) => m.tier)).toEqual([1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5]);
+    for (const m of MAPS) expect(EVENTS.filter((e) => e.map === m.id)).toHaveLength(3);
+    expect(EVENTS).toHaveLength(45);
   });
   it("貴族の疑いがあれば弱い証拠1つでも強い証拠になる", async () => {
     const { strongEvidence } = await import("../shared/rules");

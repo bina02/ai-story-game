@@ -1,6 +1,7 @@
 // 事件の骨組み (人が決め、コードが守る)。AI はこの中で場面・台詞・選択肢を書く。
 
 import type { L } from "../i18n";
+import { MOVED, NEW_EVENTS } from "./eventsV4";
 
 export type EventKind = "request" | "character" | "ambush" | "discovery" | "alignment" | "quiet";
 export type OutcomeId = "success" | "fail" | "cooperate" | "refuse" | "betray" | "win" | "flee" | "found" | "accept" | "done" | "half";
@@ -47,7 +48,7 @@ export type EventDef = {
 
 const n = (ja: string, ko: string): L => ({ ja, ko });
 
-export const EVENTS: EventDef[] = [
+const BASE_EVENTS: EventDef[] = [
   // ---- 国境の村 ----
   {
     id: "bv_escort",
@@ -61,7 +62,8 @@ export const EVENTS: EventDef[] = [
     npcs: ["elna"],
     combat: { enemy: "pursuer", start: "choice" },
     outcomes: {
-      success: { label: n("避難民は国境を越えた", "피난민은 국경을 넘었다"), effects: { gold: 40, affinity: 15, alignment: 5 } },
+      // v4: 砦の書記への手紙 (通行証) は国境の砦へ移ったので、エルナはお礼に砦の書記ロベンの書いた通行証を渡す
+      success: { label: n("避難民は国境を越えた。エルナがお礼に通行証をくれた", "피난민은 국경을 넘었다. 엘나가 답례로 통행증을 주었다"), effects: { gold: 25, affinity: 15, alignment: 5, flags: ["forged_pass"] } },
       fail: { label: n("一家は村に引き返した", "가족은 마을로 되돌아갔다"), effects: { mind: -5 } },
     },
   },
@@ -523,6 +525,28 @@ export const EVENTS: EventDef[] = [
       },
     },
   },
+];
+
+/**
+ * 事件45個 (v4): 元の30個のうち14個を新しいマップへ移し (場所と人物の名前を差し替え)、新しい事件15個を足す。
+ * 1マップにつき3個。1回の訪問ではそのうち1個だけを経験する。
+ */
+export const EVENTS: EventDef[] = [
+  ...BASE_EVENTS.map((e): EventDef => {
+    const m = MOVED[e.id];
+    if (!m) return e;
+    const outcomes = { ...e.outcomes };
+    for (const [k, label] of Object.entries(m.outcomeLabels ?? {})) {
+      const o = outcomes[k as OutcomeId];
+      if (o && label) outcomes[k as OutcomeId] = { ...o, label };
+    }
+    const moved: EventDef = { ...e, map: m.map, title: m.title ?? e.title, premise: m.premise ?? e.premise, npcs: m.npcs ?? e.npcs, outcomes };
+    if (m.npc === null) delete moved.npc;
+    else if (m.npc) moved.npc = m.npc;
+    if (m.combat) moved.combat = m.combat;
+    return moved;
+  }),
+  ...NEW_EVENTS,
 ];
 
 /** 候補がないときの既定事件 */

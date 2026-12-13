@@ -7,6 +7,7 @@
 import type { L } from "../i18n";
 import type { Effect, OutcomeId } from "./events";
 import type { BOption } from "./eventsV2";
+import { MOVED, NEW_V3 } from "./eventsV4";
 
 const n = (ja: string, ko: string): L => ({ ja, ko });
 
@@ -29,7 +30,7 @@ export type HiddenOption = {
 
 export type EventV3 = { motive: L; b: BOverride[]; hidden: HiddenOption };
 
-export const V3: Record<string, EventV3> = {
+const BASE_V3: Record<string, EventV3> = {
   // ===== 1 国境の村 =====
   bv_escort: {
     motive: n("母親の夫は北の塔の看守で、まだ生きている。灰に憑かれる寸前だ。", "어머니의 남편은 북탑 간수이고, 아직 살아 있다. 재에 홀리기 직전이다."),
@@ -247,3 +248,14 @@ export const V3: Record<string, EventV3> = {
     },
   },
 };
+
+/** v4: 移した事件の選択肢の文を差し替え (夜の渡し舟は中身ごと)、新しい事件15個を足す */
+export const V3: Record<string, EventV3> = { ...BASE_V3, ...NEW_V3 };
+for (const [id, m] of Object.entries(MOVED)) {
+  const base = BASE_V3[id];
+  if (!base || !m.v3) continue;
+  const { bLabels, hiddenLabel, motive, b, hidden } = m.v3;
+  const bs = (b ?? base.b).map((o, i) => (bLabels?.[i] ? { ...o, label: bLabels[i]! } : o));
+  const h = hidden ?? base.hidden;
+  V3[id] = { motive: motive ?? base.motive, b: bs, hidden: hiddenLabel ? { ...h, label: hiddenLabel } : h };
+}

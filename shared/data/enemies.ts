@@ -44,6 +44,10 @@ export const ENEMIES: EnemyDef[] = [
   { id: "tower_guard", name: n("北の塔の看守", "북탑의 간수"), hp: 45, atk: [8, 12], def: 3, hit: 70, flee: 50, gold: 0, crit: 5, attack: n("棍棒", "곤봉") },
   { id: "shade_hound", name: n("影の猟犬", "그림자 들개"), hp: 28, atk: [6, 9], def: 0, hit: 75, flee: 55, gold: 10, crit: 5, attack: n("影の牙", "그림자 송곳니"), demonic: true },
   { id: "ash_possessed", name: n("灰に憑かれた者", "재에 홀린 자"), hp: 35, atk: [7, 11], def: 1, hit: 65, flee: 60, gold: 15, crit: 5, attack: n("つるはし", "곡괭이"), demonic: true, faints: true },
+  // ヴォルグの下級の契約者「黒手」。黒い手袋の下に灰の印を隠し、影が一拍遅れてついてくる。倒すと契約が切れて気を失う
+  { id: "black_hand", name: n("黒手", "흑수"), hp: 38, atk: [7, 11], def: 2, hit: 70, flee: 55, gold: 25, crit: 8, attack: n("黒い手袋の短剣", "검은 장갑의 단검"), demonic: true, faints: true },
+  // 名前を刻まれた墓から歩き出す死者 (灰色の沼)。灰に憑かれた者より弱い
+  { id: "nameless", name: n("名のない者", "이름 없는 자"), hp: 25, atk: [5, 8], def: 0, hit: 65, flee: 60, gold: 5, crit: 5, attack: n("冷たい手", "차가운 손"), demonic: true, faints: true },
   // 北の塔の中ボス。塔へ行かなければ玉座の間でヴォルグの前に立ちはだかる
   { id: "ash_knight", name: n("灰の騎士", "재의 기사"), hp: 80, atk: [10, 14], def: 4, hit: 70, flee: 40, gold: 0, crit: 10, attack: n("灰の剣", "재의 검"), boss: true, noScale: true, demonic: true, faints: true },
   // 最終ボス

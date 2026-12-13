@@ -148,7 +148,7 @@ function partnerCanDrag(s: GameState): boolean {
 // ---- エンディング ----
 
 export function strongEvidence(f: Record<string, boolean>): boolean {
-  const weak = (f.regent_order ? 1 : 0) + (f.spy_confession ? 1 : 0);
+  const weak = (f.regent_order ? 1 : 0) + (f.spy_confession || f.black_roster ? 1 : 0); // 黒手の名簿は密偵の自白と同じ重み
   if (f.imperial_debt) return false; // 帝国への借りがあると一段階低く見る
   // 貴族たちの疑い (public_doubt) があれば、弱い証拠1つでも十分
   return !!f.treaty_proof || weak >= 2 || (weak >= 1 && !!f.public_doubt);
@@ -160,7 +160,7 @@ export function dawnEligible(s: GameState): boolean {
   const c = s.companion;
   const f = s.flags;
   if (!c || !c.joined || c.left || c.trust < DAWN_TRUST) return false;
-  return !!f.king_rescued && strongEvidence(f) && !!(f.heir_proof || f.heir_witness) && !!(f.mira_tells_truth || s.characterId === "mira") && s.alignment > -30;
+  return !!f.king_rescued && strongEvidence(f) && !!(f.heir_proof || f.heir_witness || f.ada_witness) && !!(f.mira_tells_truth || s.characterId === "mira") && s.alignment > -30;
 }
 
 /** エンディング系列の判定 (上から最初に合うもの) */
@@ -172,7 +172,7 @@ export function decideFamily(s: GameState, reason: EndReason): EndingFamilyId {
   if (dawnEligible(s)) return "dawn_coronation";
   if (f.king_rescued && strongEvidence(f)) return "kings_return";
   // セラの証言 (最終章の再会) は出生記録の代わりになる
-  if (!f.king_rescued && (f.heir_proof || f.heir_witness) && (f.mira_tells_truth || s.characterId === "mira")) return "hidden_prince";
+  if (!f.king_rescued && (f.heir_proof || f.heir_witness || f.ada_witness) && (f.mira_tells_truth || s.characterId === "mira")) return "hidden_prince";
   return "exile";
 }
 

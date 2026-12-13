@@ -5,6 +5,7 @@ import { CHANGE_TEXT, STAT_NAMES, type Lang } from "./i18n";
 import type { SceneBrief, StateChange, TurnProposal } from "./proposal";
 import { affinityGainMult, clamp, derived, mindLoss } from "./rules";
 import type { ChangeView, GameState } from "./types";
+import { characterTiers } from "./cast";
 
 export const MAX_REGISTER_PER_TURN = 2;
 export const MAX_EXTRAS = 6;
@@ -51,12 +52,25 @@ export function findLeaks(s: GameState, b: SceneBrief, texts: string[]): string[
   // 告解でミラがすべてを話す場面 (明かさない指示がない) では、王が生きていると言ってよい
   const confessing = b.eventId === "mo_confession" && !b.extra.some((x) => x.includes("明かさない") || x.includes("밝히지 않는다"));
   if (s.characterId === "rian" && !f.mira_tells_truth && !confessing) hide.push(...SECRETS.king[s.lang]);
-  // 洗礼の記録と告解は、リアンの出生が明かされる事件
-  const birthEvent = b.eventId === "mo_records" || b.eventId === "mo_confession";
-  if (!f.heir_proof && !f.heir_copy && !f.heir_witness && !birthEvent) hide.push(...SECRETS.heir[s.lang]);
+  // 洗礼の記録・告解・侍女名簿は、リアンの出生が明かされる事件
+  const birthEvent = b.eventId === "mo_records" || b.eventId === "mo_confession" || b.eventId === "ar_ledger";
+  if (!f.heir_proof && !f.heir_copy && !f.heir_witness && !f.ada_witness && !birthEvent) hide.push(...SECRETS.heir[s.lang]);
   const hits = new Set<string>();
   for (const w of hide) if (!given.includes(w) && texts.some((t) => t.includes(w))) hits.add(w);
   return [...hits];
+}
+
+/** 人物は自分の段階 (マップの tier) の中でだけ場面に出る。最終章 (tier 6) とコードが渡した npcs は除く */
+export function findOffTier(s: GameState, b: SceneBrief, mentions: { id: string; acting: boolean }[]): string[] {
+  if (s.tier >= 6) return [];
+  const given = new Set(b.npcs.map((n) => n.id));
+  const out: string[] = [];
+  for (const m of mentions) {
+    if (!m.acting || given.has(m.id)) continue;
+    const tiers = characterTiers(m.id);
+    if (tiers && !tiers.has(s.tier)) out.push(m.id);
+  }
+  return out;
 }
 
 /** この場面で AI が選択肢を書く必要があるか */
@@ -91,6 +105,7 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
 
   // 端役の登録 (1ターン最大2つ、1プレイ最大6人)。名前のある人物は正史の人物しか出せない
   const ids = knownIds(s);
+  for (const c of [...(b.cast ?? []), ...(b.cameo ? [b.cameo] : [])]) ids.add(c.id);
   const canonNames = new Set(CHARACTERS.map((c) => c.name[s.lang]));
   const registeredNow = new Set<string>();
   let regCount = 0;
@@ -110,6 +125,8 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
   for (const m of p.mentions) {
     if (!all.has(m.id)) fatal.push(`未登録の要素「${m.id}」が登場した。名前のない端役なら register_npc で先に登録すること。`);
   }
+  const offTier = findOffTier(s, b, p.mentions);
+  if (offTier.length) fatal.push(`ほかの段階の人物「${offTier.join("、")}」を場面に登場させた。人物は自分の段階の場所でしか登場しない（名前を話題に出すだけならよい）。`);
 
   const npcIds = new Set(b.npcs.map((n) => n.id));
   let goldBudget = Math.max(0, IMPROV_GOLD_PER_MAP - s.improvGold);

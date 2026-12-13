@@ -1,5 +1,5 @@
 // 1人プレイの AI の相棒 (設計文書「1인 플레이의 AI 동료」)。
-// 選ばなかったほうの主人公が、国境の村の終わりの「出会い」で合流する。
+// 選ばなかったほうの主人公が、1段階のマップの終わりの「出会い」で合流する。
 // 行動 (戦闘・好み・信頼) はすべてコードが決め、台詞は場面の呼び出しの中で AI が書く (AI の呼び出しは増えない)。
 
 import { eventDef, EVENTS, type EventDef, type OutcomeId } from "./data/events";
@@ -54,7 +54,7 @@ export function allyActive(s: GameState): boolean {
   return !!s.companion && s.companion.joined && !s.companion.left;
 }
 
-/** 合流前 (国境の村をひとりで旅している) */
+/** 合流前 (1段階のマップをひとりで旅している) */
 export function beforeMeeting(s: GameState): boolean {
   return !!s.companion && !s.companion.joined && !s.companion.left;
 }
@@ -206,13 +206,14 @@ export function trustAfterFixed(s: GameState, which: "a" | "b", i: number): numb
 const GOOD: OutcomeId[] = ["success", "cooperate", "found", "half", "win"];
 
 /**
- * 相棒も国境の村で事件を1つ経験したことにする。プレイヤーと重ならない事件を選び、
+ * 相棒もプレイヤーと同じ1段階のマップで事件を1つ経験したことにする。プレイヤーと重ならない事件を選び、
  * 結果は相棒の性格どおりに転がす (リアンは正面と助ける、ミラは探ると策)。
  */
 export function rollPath(s: GameState, rng: Rng): void {
   const c = s.companion;
   if (!c || c.path) return;
-  const cands = EVENTS.filter((e) => e.map === "border_village" && !s.seenEvents.includes(e.id) && V2[e.id]);
+  const map = s.visited[0] ?? "border_village";
+  const cands = EVENTS.filter((e) => e.map === map && !s.seenEvents.includes(e.id) && V2[e.id]);
   const ev = weighted(rng, cands.map((e) => ({ item: e, weight: e.weight })));
   if (!ev) return;
   // 成功の見込み: リアンは正面からでも 70%、ミラは探って策で動くので 80%
@@ -235,7 +236,7 @@ export function rollPath(s: GameState, rng: Rng): void {
   recordBonds(s, ev, outcome, false, false);
   for (const [id, b0] of Object.entries(mine)) if (b0.kind !== "none") s.bonds![id] = b0;
   // 同じ向き (どちらも助けた、どちらもうまくいった) なら信頼 +10
-  const mineOut = s.history.find((h) => h.map === "border_village")?.outcome ?? null;
+  const mineOut = s.history.find((h) => h.map === map)?.outcome ?? null;
   if (mineOut && GOOD.includes(mineOut) === GOOD.includes(outcome)) c.trust = clamp(c.trust + TRUST_MATCH, 0, 100);
 }
 
@@ -333,8 +334,8 @@ export function campConfession(s: GameState): string | null {
 
 /** ミラが去ったあとのリアンには、ミラが動く選択肢を自分の動きに替える */
 const SOLO_RIAN: Record<string, { a?: Record<number, L>; b?: Record<number, L> }> = {
-  fo_wolves: { b: { 2: n("松明の火を当てる", "횃불을 비춘다") } },
-  mi_cavein: { a: { 1: n("耳を澄まして鉱脈の音を探る", "귀를 기울여 광맥의 소리를 살핀다") } },
+  fo_wolves: { b: { 1: n("松明の火を当てる", "횃불을 비춘다") } },
+  mi_crystal: { a: { 1: n("耳を当てて原石の歌を聞く", "귀를 대고 원석의 노래를 듣는다") } },
   mo_records: { a: { 2: n("騎士団の紋章を見せる", "기사단 문장을 보인다") } },
   rm_letters: { a: { 2: n("エルザに見張りを頼み、錠をこじ開ける", "엘자에게 망을 부탁하고 자물쇠를 비틀어 연다") } },
   rm_vault: { a: { 2: n("松明で罠の糸を照らす", "횃불로 함정 줄을 비춘다") } },

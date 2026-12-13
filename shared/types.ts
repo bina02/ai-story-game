@@ -46,6 +46,7 @@ export type Segment = {
   threat?: boolean; // この事件で人物を脅した (悪の選択をした)
   wanted?: boolean; // ミラが検問所で正面から動いた (お尋ね者なので成功判定 -10%)
   camped?: boolean; // この区間の野営を済ませた
+  cameo?: string | null; // 同じ段階の別の事件の人物が顔を出す (出なくてもよい)
 };
 
 /** 1人プレイの AI の相棒 (選ばなかったほうの主人公) */
@@ -118,6 +119,7 @@ export type CombatState = {
   foeFirst?: boolean; // 敵の先制 (1ラウンド目、こちらより先に動く)
   ally?: boolean; // AI の相棒も一緒に戦う
   prayer?: boolean; // 聖女の祈りの言葉: 灰の息をもう一度防ぐ
+  nameWard?: boolean; // 沼の産婆オルサに教わった「名を呼ぶ」守り: 灰の息の被害を一度だけ半分にする
   pleaded?: boolean; // ヴォルグに妻と娘の話をした
   allyDown?: boolean; // 相棒が倒れた (戦闘のあと体力 10 で目を覚ます)
 };
