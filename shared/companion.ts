@@ -270,6 +270,7 @@ const SAY = {
     talk: "相棒と話をする",
     watch: "ひとりで見張りに立つ",
     gone: "相棒はもういない。ひとりで旅を続けている。",
+    confess: "焚き火のそばで、ミラがついに打ち明ける。「陛下は生きておられます。北の塔の地下に」。修道院で言えなかったことを、信頼したリアンにだけ話す。",
   },
   ko: {
     prefer: (who: string, label: string, m: Mood) =>
@@ -282,6 +283,7 @@ const SAY = {
     talk: "동료와 이야기를 나눈다",
     watch: "혼자 경계를 선다",
     gone: "동료는 이제 없다. 혼자 여행을 계속하고 있다.",
+    confess: "모닥불 곁에서 미라가 마침내 털어놓는다. \"폐하는 살아 계세요. 북탑 지하에.\" 수도원에서 말하지 못한 것을, 믿게 된 리안에게만 말한다.",
   },
 } satisfies Record<Lang, unknown>;
 
@@ -298,7 +300,9 @@ export function preferExtra(s: GameState, labels: string[], which: "a" | "b"): s
   const who = allyName(s);
   const m = mood(s.companion!.trust);
   const T = SAY[s.lang];
-  return p.like.length ? T.prefer(who, labels[p.like[0]], m) : T.noPrefer(who);
+  // 探らなかったときは3つめの道が出ていないので、出ている選択肢だけから推す
+  const like = p.like.filter((i) => i < labels.length);
+  return like.length ? T.prefer(who, labels[like[0]], m) : T.noPrefer(who);
 }
 
 export function moodExtra(s: GameState): string | null {
@@ -315,6 +319,31 @@ export function leaveExtra(s: GameState): string {
 export function campExtra(s: GameState): string {
   return SAY[s.lang].camp(allyName(s));
 }
+/**
+ * 1人プレイのリアン: 修道院では告解か洗礼の記録のどちらか1つしか起きない。
+ * 信頼 60 以上のミラは、修道院の後 (段階 4 以上) の野営で王のことを打ち明ける (隠された王子・暁の戴冠式に届く)
+ */
+export const CONFESS_TIER = 4;
+export function campConfession(s: GameState): string | null {
+  if (s.characterId !== "rian" || !allyActive(s) || s.flags.mira_tells_truth) return null;
+  if (s.tier < CONFESS_TIER || s.companion!.trust < TRUST_HIGH) return null;
+  s.flags.mira_tells_truth = true;
+  return SAY[s.lang].confess;
+}
+
+/** ミラが去ったあとのリアンには、ミラが動く選択肢を自分の動きに替える */
+const SOLO_RIAN: Record<string, { a?: Record<number, L>; b?: Record<number, L> }> = {
+  fo_wolves: { b: { 2: n("松明の火を当てる", "횃불을 비춘다") } },
+  mi_cavein: { a: { 1: n("耳を澄まして鉱脈の音を探る", "귀를 기울여 광맥의 소리를 살핀다") } },
+  mo_records: { a: { 2: n("騎士団の紋章を見せる", "기사단 문장을 보인다") } },
+  rm_letters: { a: { 2: n("エルザに見張りを頼み、錠をこじ開ける", "엘자에게 망을 부탁하고 자물쇠를 비틀어 연다") } },
+  rm_vault: { a: { 2: n("松明で罠の糸を照らす", "횃불로 함정 줄을 비춘다") } },
+};
+export function soloLabel(s: GameState, evId: string, which: "a" | "b", i: number): string | null {
+  if (s.characterId !== "rian" || !s.companion?.left) return null;
+  return SOLO_RIAN[evId]?.[which]?.[i]?.[s.lang] ?? null;
+}
+
 export function goneExtra(s: GameState): string {
   return SAY[s.lang].gone;
 }

@@ -19,10 +19,12 @@ import {
   CAMP_CHOICES,
   CAMP_TALK_MIND,
   CAMP_WATCH_HP,
+  campConfession,
   campExtra,
   addTrust,
   giveToAlly,
   goneExtra,
+  soloLabel,
   leaveExtra,
   moodExtra,
   newCompanion,
@@ -1185,6 +1187,11 @@ function campBrief(s: GameState, b: SceneBrief, changes: ChangeView[]) {
     return;
   }
   b.extra.push(campExtra(s));
+  const confess = campConfession(s);
+  if (confess) {
+    b.beats.push(confess);
+    changes.push({ label: CHANGE_TEXT[s.lang].flag(FLAG_NAMES.mira_tells_truth[s.lang]), reason: allyName(s), tone: "up" });
+  }
   b.fixedChoices = CAMP_CHOICES(s.lang);
   b.fixedIds = ["camp_talk", "camp_watch"];
 }
@@ -1305,7 +1312,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       }
       if (v && sg.step === 2 && !sg.approach) {
         // 相棒を前提にした選択肢は、合流前なら替えの文にする
-        b.fixedChoices = v.a.map((x, i) => (alone && ev.id === "bv_fever" && i === 2 && s.characterId === "rian" ? T.feverRian : x[s.lang]));
+        b.fixedChoices = v.a.map((x, i) => (alone && ev.id === "bv_fever" && i === 2 && s.characterId === "rian" ? T.feverRian : soloLabel(s, ev.id, "a", i) ?? x[s.lang]));
         b.fixedIds = ["a0", "a1", "a2"];
         const px = preferExtra(s, b.fixedChoices, "a");
         if (px) b.extra.push(px);
@@ -1318,7 +1325,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       }
       if (v && sg.step === 4 && sg.bPick === undefined) {
         const bs = bChoices(s, ev.id);
-        b.fixedChoices = bs.map((x) => x.label[s.lang]);
+        b.fixedChoices = bs.map((x, i) => soloLabel(s, ev.id, "b", i) ?? x.label[s.lang]);
         b.fixedIds = bs.map((_, i) => `b${i}` as FixedChoice);
         if (bs.some((x) => x.hidden)) b.extra.push(HIDDEN_NOTE(s.lang));
         const px = preferExtra(s, b.fixedChoices, "b");
@@ -1438,7 +1445,10 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
           if (met.kind === "helped" && met.id === "zaid") f.spy_confession = true;
         }
         // 写しだけ受け取った出生記録は、セラの証言があってはじめて認められる
-        if (f.heir_copy && s.bonds?.sera?.kind === "helped") f.heir_witness = true;
+        if (f.heir_copy && !f.heir_witness && s.bonds?.sera?.kind === "helped") {
+          f.heir_witness = true;
+          if (met?.id !== "sera") b.extra.push(ja ? "セラの書いた証言の手紙が届き、洗礼の記録の写しが本物だと裏付けられる。" : "세라가 쓴 증언 편지가 도착해, 세례 기록 사본이 진짜임이 뒷받침된다.");
+        }
         b.npcs = npcBrief(s, [...(f.king_rescued ? ["volg", "edric"] : ["volg"]), ...(met ? [met.id] : [])], null);
         const rx = reunionExtra(s, "throne");
         if (rx) b.extra.push(rx);
@@ -1452,7 +1462,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
               : ja ? "証拠はない。" : "증거는 없다.",
         );
         if (f.king_rescued) b.extra.push(ja ? "救い出した王が姿を現す。" : "구해 낸 왕이 모습을 드러낸다.");
-        if (f.heir_proof && (f.mira_tells_truth || s.characterId === "mira")) b.extra.push(ja ? "リアンの出生の秘密が明かされる。" : "리안의 출생의 비밀이 밝혀진다.");
+        if ((f.heir_proof || f.heir_witness) && (f.mira_tells_truth || s.characterId === "mira")) b.extra.push(ja ? "リアンの出生の秘密が明かされる。" : "리안의 출생의 비밀이 밝혀진다.");
         if (f.rebels_join) b.extra.push(ja ? "ロウの義賊たちが加勢に駆けつける。" : "로우의 의적들이 가세하러 달려온다.");
         if (f.knights_join) b.extra.push(ja ? "騎士団の生き残りが隣に並ぶ。" : "기사단의 생존자들이 곁에 선다.");
         if (f.volg_note) b.extra.push(ja ? "娘の部屋の紙片のことを突きつけると、ヴォルグが一瞬ためらう。" : "딸의 방에서 찾은 쪽지 이야기를 꺼내자 볼그가 한순간 망설인다.");

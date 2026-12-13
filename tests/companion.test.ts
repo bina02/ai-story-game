@@ -223,3 +223,44 @@ describe("暁の戴冠式 (1人でも)", () => {
     expect(decideFamily(state, "boss_win")).toBe("kings_return");
   });
 });
+
+describe("すべての分岐の見直しで直したところ", () => {
+  it("1人プレイのリアンでも、信頼 60 以上のミラは修道院の後の野営で王のことを打ち明ける", async () => {
+    const { state } = await play("rian", 11, {
+      until: (s) => s.tier >= 5,
+      each: (s) => {
+        if (s.companion?.joined && !s.companion.left) s.companion.trust = Math.max(s.companion.trust, 70);
+      },
+    });
+    expect(state.flags.mira_tells_truth).toBe(true);
+    const at = briefs.find((x) => x.b.beats.some((t) => t.includes("陛下は生きておられます")));
+    expect(at).toBeDefined();
+    expect(at!.tier).toBeGreaterThanOrEqual(4);
+  });
+
+  it("信頼が足りなければ野営では打ち明けない", async () => {
+    const { state } = await play("rian", 11, {
+      until: (s) => s.tier >= 5,
+      each: (s) => {
+        if (s.companion?.joined && !s.companion.left) s.companion.trust = Math.min(Math.max(s.companion.trust, 35), 55);
+      },
+    });
+    expect(briefs.some((x) => x.b.beats.some((t) => t.includes("陛下は生きておられます")))).toBe(false);
+    if (!state.seenEvents.includes("mo_confession")) expect(state.flags.mira_tells_truth).toBeFalsy();
+  });
+
+  it("相棒が推す選択肢は、画面に出ている選択肢から選ぶ (探らなかったときの3つめの道を推さない)", async () => {
+    await play("rian", 5, { until: (s) => s.tier >= 3, pick: (s) => s.choices.find((c) => c.fixed === "a0")?.id });
+    for (const x of briefs) for (const e of x.b.extra) expect(e).not.toContain("undefined");
+  });
+
+  it("ミラが去ったあとのリアンには、ミラが動く選択肢が出ない", async () => {
+    const { state } = await play("rian", 7, {
+      each: (s) => {
+        if (s.companion?.joined && s.tier >= 2) s.companion.left = true;
+      },
+    });
+    expect(state.ended).toBe(true);
+    for (const x of briefs.filter((y) => y.tier >= 2)) for (const c of x.b.fixedChoices ?? []) expect(c).not.toMatch(/^ミラが|ミラが錠/);
+  });
+});
