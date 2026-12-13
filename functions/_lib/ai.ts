@@ -6,7 +6,6 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { OPS, type EndingProposal, type TurnProposal } from "../../shared/proposal";
-import type { World } from "../../shared/world";
 import type { Env } from "./env";
 import type { Lang } from "../../shared/i18n";
 import { canonText, endingRules, systemRules } from "./prompts";
@@ -36,16 +35,16 @@ export const TurnSchema = z.object({
       tag: z.enum(["bold", "careful", "social", "wild"]),
       action: z.enum(["attack", "move", "talk", "observe", "use"]),
       target: z.string(),
+      moral: z.enum(["good", "neutral", "evil"]),
+      moral_size: z.enum(["small", "big"]),
+      starts_combat: z.boolean(),
     }),
   ),
-  ending_signal: z.enum(["none", "approaching", "now"]),
-  ending_reason: z.string(),
   summary_update: nullableString,
 });
 
 export const EndingSchema = z.object({
   title: z.string(),
-  category: z.enum(["happy", "tragic", "twist", "open", "bad"]),
   text: z.string(),
   key_choice: z.string(),
 });
@@ -57,10 +56,10 @@ function client(env: Env) {
 }
 
 /** 固定部分 (規則 + 正史)。2つ目のブロックの末尾までがキャッシュされる。 */
-function systemBlocks(world: World, rules: string): Anthropic.TextBlockParam[] {
+function systemBlocks(lang: Lang, rules: string): Anthropic.TextBlockParam[] {
   return [
     { type: "text", text: rules },
-    { type: "text", text: canonText(world), cache_control: { type: "ephemeral" } },
+    { type: "text", text: canonText(lang), cache_control: { type: "ephemeral" } },
   ];
 }
 
@@ -69,14 +68,13 @@ export class AIOutputError extends Error {}
 /** ターン呼び出し (既定 Haiku 5.5)。messages は今回の入力 (+ 再生成時の指摘)。 */
 export async function callTurn(
   env: Env,
-  world: World,
   lang: Lang,
   model: string,
   messages: Anthropic.MessageParam[],
 ): Promise<{ proposal: TurnProposal; usage: Usage }> {
   const common = {
     max_tokens: 4000,
-    system: systemBlocks(world, systemRules(lang)),
+    system: systemBlocks(lang, systemRules(lang)),
     messages,
   };
   // Haiku はサーバー側フォールバックがないので通常の呼び出し。Sonnet / Opus は拒否時にフォールバックさせる。
@@ -103,7 +101,6 @@ export async function callTurn(
 /** エンディング呼び出し (既定 Sonnet 5.5)。拒否された場合はサーバー側フォールバックに任せる。 */
 export async function callEnding(
   env: Env,
-  world: World,
   lang: Lang,
   input: string,
 ): Promise<{ ending: EndingProposal; usage: Usage }> {
@@ -112,7 +109,7 @@ export async function callEnding(
     max_tokens: 6000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    system: systemBlocks(world, endingRules(lang)),
+    system: systemBlocks(lang, endingRules(lang)),
     messages: [{ role: "user", content: input }],
     output_config: { effort: "medium", format: betaZodOutputFormat(EndingSchema) },
   });

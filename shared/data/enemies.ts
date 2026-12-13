@@ -1,0 +1,52 @@
+// 敵の正史。数値は序盤マップ基準。段階 (tier) の倍率は TIERS にある。
+
+import type { L } from "../i18n";
+
+export type EnemyDef = {
+  id: string;
+  name: L;
+  hp: number;
+  atk: [number, number];
+  def: number;
+  hit: number; // 命中率 (%)
+  flee: number; // プレイヤーの逃走成功率 (%)
+  gold: number;
+  crit: number; // 会心率 (%)
+  attack: L; // 攻撃の名前 (ログ用)
+  boss?: boolean;
+  duel?: boolean; // 負けても気絶ではなく決闘の敗北
+  noScale?: boolean; // 段階の倍率をかけない
+};
+
+const n = (ja: string, ko: string): L => ({ ja, ko });
+
+export const ENEMIES: EnemyDef[] = [
+  { id: "wolves", name: n("狼の群れ", "늑대 무리"), hp: 25, atk: [5, 8], def: 0, hit: 70, flee: 50, gold: 10, crit: 5, attack: n("牙", "송곳니") },
+  { id: "bandit", name: n("野盗", "도적"), hp: 30, atk: [5, 9], def: 1, hit: 65, flee: 70, gold: 15, crit: 5, attack: n("短刀", "단도") },
+  { id: "pursuer", name: n("宰相の追っ手", "재상의 추격대"), hp: 35, atk: [6, 10], def: 2, hit: 65, flee: 60, gold: 20, crit: 5, attack: n("槍", "창") },
+  { id: "mercenary", name: n("傭兵", "용병"), hp: 45, atk: [7, 11], def: 3, hit: 70, flee: 55, gold: 25, crit: 5, attack: n("大剣", "대검") },
+  { id: "spy", name: n("帝国の密偵", "제국의 밀정"), hp: 30, atk: [8, 12], def: 1, hit: 75, flee: 40, gold: 25, crit: 5, attack: n("毒の刃", "독 묻은 칼날") },
+  { id: "rou_duel", name: n("ロウ", "로우"), hp: 40, atk: [7, 11], def: 2, hit: 70, flee: 60, gold: 0, crit: 5, attack: n("剣", "검"), duel: true },
+  { id: "gate_guard", name: n("城門の衛兵", "성문 경비병"), hp: 50, atk: [8, 12], def: 3, hit: 70, flee: 50, gold: 0, crit: 5, attack: n("槍", "창") },
+  { id: "tower_guard", name: n("北の塔の看守", "북탑의 간수"), hp: 45, atk: [8, 12], def: 3, hit: 70, flee: 50, gold: 0, crit: 5, attack: n("棍棒", "곤봉") },
+  { id: "imperial_blade", name: n("帝国の剣士", "제국의 검사"), hp: 120, atk: [12, 17], def: 5, hit: 75, flee: 30, gold: 0, crit: 10, attack: n("剣", "검"), boss: true, noScale: true },
+];
+
+/** 段階ごとの倍率と商人の等級確率。tier 4 = 王都 (最終章) */
+export const TIERS: Record<1 | 2 | 3 | 4, { power: number; gold: number; shop: [number, number, number, number] }> = {
+  1: { power: 1.0, gold: 1.0, shop: [70, 25, 5, 0] },
+  2: { power: 1.4, gold: 1.5, shop: [45, 37, 15, 3] },
+  3: { power: 1.8, gold: 2.0, shop: [20, 40, 30, 10] },
+  4: { power: 1.8, gold: 2.0, shop: [20, 40, 30, 10] },
+};
+
+/** 1人プレイは敵の体力を ×0.6 (一人で戦うので) */
+export const SOLO_HP = 0.6;
+/** 1人プレイは敵の攻撃力も ×0.7 (2人なら反撃が二人に分かれるため。プレイテストで調整) */
+export const SOLO_ATK = 0.7;
+
+export function enemy(id: string): EnemyDef {
+  const e = ENEMIES.find((x) => x.id === id);
+  if (!e) throw new Error(`unknown enemy: ${id}`);
+  return e;
+}

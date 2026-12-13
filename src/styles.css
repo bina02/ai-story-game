@@ -51,15 +51,26 @@ button { font: inherit; color: inherit; }
 .portrait { flex: 0 0 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 28px;
   background: linear-gradient(135deg, #3a2e22, #1f1a16); border: 1px solid var(--gold); color: var(--gold); }
 
-.status { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: 32px 1fr 1fr 1fr; gap: 10px; align-items: center;
-  padding: 10px 0; background: linear-gradient(var(--bg) 80%, transparent); }
+.status { position: sticky; top: 0; z-index: 2; padding: 8px 0 6px; background: linear-gradient(var(--bg) 88%, transparent); }
+.status-row { display: grid; grid-template-columns: 28px 1fr 1fr 52px 40px; gap: 10px; align-items: center; }
+.status-row2 { display: flex; flex-wrap: nowrap; align-items: center; gap: 5px; margin: 6px 0 4px; overflow: hidden; }
+.status-row2 .link.small { margin-left: auto; white-space: nowrap; padding: 2px; }
+.chip { white-space: nowrap; font-size: 11px; padding: 2px 7px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-family: system-ui, sans-serif; }
+.chip.align-good { color: var(--gold); border-color: #6b5a33; }
+.chip.align-evil { color: var(--red); border-color: #5a2a24; }
+.chip.truth { letter-spacing: 0.05em; }
+.bag-btn { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); font-size: 20px; cursor: pointer; }
 .stat { display: flex; flex-direction: column; font-size: 12px; }
 .stat-label { color: var(--muted); }
-.stat-value { font-size: 18px; font-weight: 700; font-family: system-ui, sans-serif; }
-.meter { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.stat-value { font-size: 17px; font-weight: 700; font-family: system-ui, sans-serif; }
+.stat-value small { font-size: 11px; color: var(--muted); font-weight: 400; }
+.meter { display: block; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
 .meter span { display: block; height: 100%; background: var(--green); transition: width 0.6s; }
-.stat-mental .meter span { background: var(--blue); }
-.stat-money .stat-value { color: var(--gold); }
+.stat-mind .meter span { background: var(--blue); }
+.stat-gold .stat-value { color: var(--gold); }
+.progress { position: relative; height: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+.progress span { display: block; height: 100%; background: linear-gradient(90deg, #6b5a33, var(--gold)); transition: width 0.8s; }
+.progress em { position: absolute; inset: 0; font-style: normal; font-size: 11px; white-space: nowrap; display: grid; place-items: center; color: var(--text); font-family: system-ui, sans-serif; }
 .where { display: flex; align-items: center; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
 
 .scene { font-size: var(--story-font); line-height: 2; min-height: 30vh; white-space: pre-wrap; }
@@ -126,3 +137,79 @@ html[lang="ko"] body { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyu
 .credit-name a { color: var(--gold); }
 .credits ul { margin: 8px 0 0; padding-left: 1.2em; color: var(--muted); font-size: 14px; line-height: 1.8; }
 .credits .note a { color: var(--muted); }
+
+/* 物語の選択肢 */
+.choice.combat { border-color: #6a3a30; }
+.choice.combat::before { content: ""; }
+.choice .sword { color: var(--red); }
+.choice.fixed { border-color: #6b5a33; }
+.btn.danger { background: var(--red); border-color: var(--red); color: #1a0d0b; }
+.btn small { display: block; font-size: 11px; font-weight: 400; opacity: 0.8; }
+.btn.small { padding: 6px 10px; font-size: 13px; }
+
+/* 戦闘 */
+.combat { display: flex; flex-direction: column; gap: 14px; animation: fade 0.3s; }
+.enemy { display: flex; gap: 14px; align-items: center; padding: 14px; border-radius: 12px; background: var(--panel); border: 1px solid #5a2a24; }
+.enemy.boss { border-color: var(--gold); box-shadow: 0 0 18px #d8b46a33; }
+.enemy-portrait { flex: 0 0 64px; height: 64px; border-radius: 12px; display: grid; place-items: center; font-size: 28px; background: linear-gradient(135deg, #3a1f1a, #1f1a16); color: var(--red); border: 1px solid #5a2a24; }
+.enemy-info { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.enemy-info h2 { margin: 0; font-size: 20px; }
+.enemy-info small { color: var(--muted); font-family: system-ui, sans-serif; }
+.enemy-hp { height: 8px; }
+.enemy-hp span { background: var(--red); }
+.combat-log { list-style: none; padding: 10px 12px; margin: 0; min-height: 130px; background: #191512; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; line-height: 1.8; }
+.combat-log li { color: var(--muted); }
+.combat-log li.new { color: var(--text); animation: fade 0.3s; }
+.combat-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.combat-buttons .btn { padding: 18px 12px; font-size: 18px; font-weight: 700; }
+.btn.attack { background: #5a2a24; border-color: var(--red); }
+.btn.flee { background: #1d2733; border-color: var(--blue); }
+.combat-result { display: flex; flex-direction: column; gap: 12px; text-align: center; }
+.result { font-size: 26px; margin: 0; letter-spacing: 0.1em; }
+.result-win { color: var(--gold); }
+.result-flee { color: var(--blue); }
+.result-lose { color: var(--red); }
+
+/* 地図 */
+.map-title { font-size: 20px; margin: 12px 0 4px; color: var(--gold); }
+.map-card { flex-direction: column; }
+.map-card h3 { margin: 0 0 6px; font-size: 20px; }
+.card .meta, .card p.meta { font-size: 12px; margin-top: 6px; color: var(--muted); font-family: system-ui, sans-serif; }
+.map-card .go { align-self: flex-end; color: var(--gold); font-size: 14px; }
+
+/* 商店・持ち物 */
+.shop h2 { color: var(--gold); margin: 12px 0 4px; }
+.gold-line strong { color: var(--gold); font-size: 18px; }
+.stock { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-direction: column; gap: 10px; }
+.stock li { display: flex; gap: 10px; align-items: center; padding: 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
+.stock .item { flex: 1; }
+.btn.buy { flex: 0 0 96px; padding: 10px 8px; font-size: 14px; }
+.item { display: flex; flex-direction: column; gap: 2px; }
+.item strong { font-size: 15px; }
+.item small { font-family: system-ui, sans-serif; font-size: 11px; color: var(--muted); }
+.rarity-common strong { color: #c9c2b6; }
+.rarity-rare strong { color: #6fa8e0; }
+.rarity-epic strong { color: #b48ae0; }
+.rarity-legendary strong { color: var(--gold); }
+.rarity-rare .rarity { color: #6fa8e0; }
+.rarity-epic .rarity { color: #b48ae0; }
+.rarity-legendary .rarity { color: var(--gold); }
+.overlay { position: fixed; inset: 0; z-index: 10; background: #000a; display: flex; align-items: flex-end; justify-content: center; }
+.panel { width: 100%; max-width: 560px; max-height: 85dvh; overflow-y: auto; background: var(--bg); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; padding: 14px 18px calc(24px + env(safe-area-inset-bottom)); animation: rise 0.25s; }
+@keyframes rise { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.panel h3 { font-size: 14px; color: var(--gold); margin: 16px 0 8px; letter-spacing: 0.1em; }
+.stats-line { font-size: 13px; color: var(--muted); font-family: system-ui, sans-serif; line-height: 1.7; }
+.slot { margin-bottom: 10px; }
+.slot-name { font-size: 12px; color: var(--muted); }
+.slot-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 6px 0; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); }
+.slot-item .item { flex: 1; }
+.equipped { font-size: 12px; color: var(--gold); }
+
+/* 図鑑 */
+.dex-card.locked { opacity: 0.55; cursor: default; }
+.dex-card .coop { color: var(--blue); }
+.cat-dark { border-color: #7a4ea8; }
+.dex-detail section { border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 12px; }
+.game > .btn, .combat-result .btn, .shop > .btn { width: 100%; margin-top: 8px; }
+.slot { display: flex; flex-direction: column; gap: 2px; }
+.slot-name { margin-right: 8px; }

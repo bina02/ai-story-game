@@ -1,0 +1,195 @@
+import { describe, expect, it } from "vitest";
+import { combatRound, startCombat } from "../shared/combat";
+import { item } from "../shared/data/items";
+import { demoEnding, demoTurn } from "../shared/demo";
+import { act, buildBrief, createInitialState, drawEvent, type AiPort } from "../shared/game";
+import type { StateChange, TurnProposal } from "../shared/proposal";
+import { betrayChance, decideFamily, derived, tryRevive } from "../shared/rules";
+import { equip, giveItem, makeShop } from "../shared/shop";
+import { applyChanges, validateProposal } from "../shared/validate";
+
+const demo: AiPort = { demo: true, model: null, turn: async (s, b) => demoTurn(s, b), ending: async (s, b) => demoEnding(s, b) };
+const base = { key: null, amount: null, value: null, name: null, desc: null };
+
+describe("能力値と装備", () => {
+  it("命中率は 65% + 精神力÷5 (最大90%)", () => {
+    const s = createInitialState("rian", "ja", 1);
+    expect(derived(s).hit).toBe(85);
+    s.mind = 0;
+    expect(derived(s).hit).toBe(65);
+  });
+  it("攻撃力・防御力は装備でだけ上がる。杖はミラ専用", () => {
+    const s = createInitialState("rian", "ja", 1);
+    giveItem(s, "knight_longsword");
+    giveItem(s, "chainmail");
+    expect(derived(s).atk).toEqual([12, 16]);
+    expect(derived(s).def).toBe(6);
+    giveItem(s, "oak_staff");
+    expect(equip(s, "oak_staff")).toBe(false);
+  });
+  it("リアンの商店には杖が並ばず、1つは必ず消耗品", () => {
+    for (let seed = 1; seed < 50; seed++) {
+      const s = createInitialState("rian", "ja", seed);
+      s.tier = 3;
+      const shop = makeShop(s, { seed }, "map");
+      expect(shop.stock).toHaveLength(4);
+      expect(shop.stock.some((x) => item(x.item).slot === "consumable")).toBe(true);
+      expect(shop.stock.some((x) => item(x.item).user === "mira")).toBe(false);
+    }
+  });
+});
+
+describe("戦闘", () => {
+  it("段階で敵が強くなり、1人プレイは体力 ×0.6", () => {
+    const s = createInitialState("rian", "ja", 1);
+    s.tier = 1;
+    expect(startCombat(s, "bandit").maxHp).toBe(18);
+    s.tier = 3;
+    expect(startCombat(s, "bandit").maxHp).toBe(32);
+  });
+  it("ミラの攻撃は精神力を3使う", () => {
+    const s = createInitialState("mira", "ja", 7);
+    startCombat(s, "bandit");
+    const before = s.mind;
+    combatRound(s, "attack");
+    expect(s.mind).toBe(before - 3);
+  });
+  it("煙玉があれば最初の逃走は必ず成功", () => {
+    const s = createInitialState("rian", "ja", 3);
+    s.buffs.smoke = true;
+    startCombat(s, "spy");
+    combatRound(s, "flee");
+    expect(s.combat!.result).toBe("flee");
+  });
+  it("10ラウンドで決着がつかなければ敵が退く", () => {
+    const s = createInitialState("rian", "ja", 5);
+    s.tier = 4;
+    startCombat(s, "imperial_blade");
+    s.combat!.atk = [1, 1];
+    s.combat!.hp = 9999;
+    for (let i = 0; i < 10; i++) combatRound(s, "attack");
+    expect(s.combat!.result).toBe("flee");
+  });
+  it("倒れたとき女神の護符で一度だけ復活する", () => {
+    const s = createInitialState("rian", "ja", 1);
+    giveItem(s, "goddess_charm");
+    s.hp = 0;
+    expect(tryRevive(s)).toBe("charm");
+    expect(s.hp).toBe(30);
+    expect(s.gear).not.toContain("goddess_charm");
+    s.hp = 0;
+    expect(tryRevive(s)).toBeNull();
+  });
+});
+
+describe("事件と性向", () => {
+  it("同じ種なら同じ事件が出る。出た事件は二度と出ない", () => {
+    const s = createInitialState("rian", "ja", 1);
+    const a = drawEvent(s, "old_mine", { seed: 99 }).id;
+    expect(drawEvent(s, "old_mine", { seed: 99 }).id).toBe(a);
+    s.seenEvents = ["mi_rescue", "mi_guide", "mi_cavein", "mi_bandits"];
+    expect(drawEvent(s, "old_mine", { seed: 1 }).id).toBe("quiet_day");
+  });
+  it("娘の居場所を知っていると救出の依頼が出やすい", () => {
+    const count = (flag: boolean) => {
+      let n = 0;
+      for (let seed = 0; seed < 400; seed++) {
+        const s = createInitialState("rian", "ja", 1);
+        if (flag) s.flags.daughter_location = true;
+        if (drawEvent(s, "old_mine", { seed }).id === "mi_rescue") n++;
+      }
+      return n;
+    };
+    expect(count(true)).toBeGreaterThan(count(false) * 1.5);
+  });
+  it("悪に傾くと裏切られやすく、善に傾くと裏切られにくい", () => {
+    const s = createInitialState("rian", "ja", 1);
+    expect(betrayChance(s, "gren")).toBeCloseTo(0.5);
+    s.alignment = -65;
+    expect(betrayChance(s, "gren")).toBeCloseTo(0.7);
+    s.alignment = 35;
+    expect(betrayChance(s, "gren")).toBeCloseTo(0.4);
+    expect(betrayChance(s, "elna")).toBe(0);
+  });
+  it("悪い選択で文턱を越えると、次のマップで性向イベントが起きる", async () => {
+    let s = createInitialState("rian", "ja", 1);
+    s.alignment = -28;
+    s.phase = "story";
+    s.choices = [{ id: "x", text: "奪う", tag: "wild", action: "use", target: "none", moral: "evil", moralSize: "big", startsCombat: false }];
+    s.seg.step = 1;
+    s.seg.kind = "event";
+    s.seg.id = "bv_pass";
+    s.seg.total = 3;
+    s = (await act(s, { type: "choose", choiceId: "x" }, demo)).state;
+    expect(s.alignment).toBe(-38);
+    expect(s.pendingAlign).toEqual(["al_evil30"]);
+  });
+});
+
+describe("AI の提案の検査", () => {
+  const s = createInitialState("rian", "ja", 1);
+  const brief = buildBrief(createInitialState("rian", "ja", 1), null, []);
+  const p = (changes: StateChange[]): TurnProposal => ({
+    scene: "雨が石畳を叩いている。".repeat(10),
+    mentions: [{ id: "mira", acting: true }],
+    state_changes: changes,
+    choices: [
+      { text: "名乗り出る", tag: "bold", action: "talk", target: "none", moral: "neutral", moral_size: "small", starts_combat: false },
+      { text: "隠れる", tag: "careful", action: "move", target: "none", moral: "neutral", moral_size: "small", starts_combat: false },
+      { text: "手を組む", tag: "social", action: "talk", target: "mira", moral: "good", moral_size: "small", starts_combat: false },
+    ],
+    summary_update: null,
+  });
+  it("正しい提案は通る", () => {
+    expect(validateProposal(s, brief, p([])).fatal).toEqual([]);
+  });
+  it("禁止語 (銃) や新しい名前の人物は再生成", () => {
+    expect(validateProposal(s, brief, { ...p([]), scene: "銃声が響いた。".repeat(15) }).fatal.join()).toContain("銃");
+    expect(validateProposal(s, brief, { ...p([]), mentions: [{ id: "new_hero", acting: true }] }).fatal.length).toBe(1);
+  });
+  it("即興の金貨はマップごとに20まで、体力は±10まで", () => {
+    const v = validateProposal(s, brief, p([
+      { ...base, op: "stat", target: "player", key: "gold", amount: 50, reason: "財布を拾った" },
+      { ...base, op: "stat", target: "player", key: "hp", amount: -40, reason: "転んだ" },
+    ]));
+    expect(v.accepted.map((c) => c.amount)).toEqual([20, -10]);
+  });
+  it("場面にいない人物の好感度や、ev_ 以外のフラグは捨てる", () => {
+    const v = validateProposal(s, brief, p([
+      { ...base, op: "affinity", target: "gren", amount: 10, reason: "笑った" },
+      { ...base, op: "flag", target: "player", key: "treaty_proof", value: "true", reason: "見つけた" },
+      { ...base, op: "flag", target: "player", key: "ev_door_open", value: "true", reason: "開けた" },
+    ]));
+    expect(v.accepted.map((c) => c.key ?? c.target)).toEqual(["ev_door_open"]);
+    const s2 = structuredClone(s);
+    applyChanges(s2, v.accepted);
+    expect(s2.flags.treaty_proof).toBeUndefined();
+  });
+});
+
+describe("エンディング系列", () => {
+  const s = () => createInitialState("rian", "ja", 1);
+  it("王を救い強い証拠があってボスに勝てば「王の帰還」", () => {
+    const x = s();
+    Object.assign(x.flags, { king_rescued: true, treaty_proof: true });
+    expect(decideFamily(x, "boss_win")).toBe("kings_return");
+    x.flags.imperial_debt = true; // 帝国への借りがあると証拠が一段下がる
+    expect(decideFamily(x, "boss_win")).toBe("exile");
+  });
+  it("悪 -60 以下で黒い取引があれば「闇の王冠」", () => {
+    const x = s();
+    x.alignment = -70;
+    x.flags.black_pact = true;
+    expect(decideFamily(x, "boss_win")).toBe("dark_crown");
+  });
+  it("王を救えなくても出生記録と告白があれば「隠された王子」", () => {
+    const x = s();
+    Object.assign(x.flags, { heir_proof: true, mira_tells_truth: true });
+    expect(decideFamily(x, "boss_win")).toBe("hidden_prince");
+  });
+  it("ボスから逃げれば「二人の亡命」、倒れれば「宰相の即位」", () => {
+    expect(decideFamily(s(), "boss_flee")).toBe("exile");
+    expect(decideFamily(s(), "down")).toBe("regent_crowned");
+    expect(decideFamily(s(), "entry_fail")).toBe("regent_crowned");
+  });
+});

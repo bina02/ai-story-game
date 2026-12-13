@@ -1,59 +1,64 @@
 // プロンプトの組み立て。
 // 1) システム規則 と 2) 世界観の正史 は毎ターン同じバイト列にする (プロンプトキャッシュ)。
 //    日付やセッション id など変わる値は絶対に入れないこと。
-// 3) 以降 (要約・状態・直近の場面・今回の入力) は毎ターン変わる。
+// 3) 以降 (要約・状態・直近の場面・この場面の条件) は毎ターン変わる。
 
-import { needsSummaryUpdate, RECENT_SCENES } from "../../shared/engine";
-import { TIME_SLOT_NAMES, type Lang } from "../../shared/i18n";
+import { ENDING_FAMILIES } from "../../shared/data/endings";
+import { item } from "../../shared/data/items";
+import { CAPITAL_PLACES, character, CHARACTERS, FIXED_FACTS, FORBIDDEN, MAPS, PREMISE, TITLE } from "../../shared/data/world";
+import { needsSummaryUpdate, RECENT_SCENES } from "../../shared/game";
+import { ALIGN_NAMES, FLAG_NAMES, type Lang } from "../../shared/i18n";
+import type { EndingBrief, SceneBrief } from "../../shared/proposal";
+import { alignZone, derived } from "../../shared/rules";
 import type { GameState } from "../../shared/types";
-import type { World } from "../../shared/world";
 
-const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームの語り手（ゲームマスター）です。
+const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームのゲームマスター（語り手）です。
 プレイヤーは毎ターン、あなたが作った3つの選択肢から1つを選びます。自由入力はありません。
+物語の大きな骨組み（マップ、事件、結果、戦闘、報酬、エンディング系列）はコードが決めます。
+あなたはコードが渡す「この場面の条件」の中で、場面・台詞・選択肢・小さな出来事を自由に書きます。
 
 {{OUTPUT}}
 
-# 一貫性の規則（最重要）
-- 事実はコードが管理する。あなたは物語を書き、状態の変化は state_changes で「提案」するだけ。
-- 正史（fixedFacts、人物の名前・口調・性格・秘密）は絶対に変えない。人物の一人称と語尾を必ず守る。
-- 場面に初めて出る人物・場所・物は、同じ応答の state_changes で先に register_npc / register_place / register_item する。
-  1ターンに登録できるのは最大2つ。むやみに増やさない。
-- 場面で言及した人物・場所・物の id はすべて mentions に入れる。その人物が場面で行動・発言したら acting=true。
-- 死亡した人物（alive=false）は行動も発言もしない。
-- プレイヤーが持っていない物は使えない。
-- 数値の変化（stat / affinity）は場面で起きた出来事のせいでなければならず、reason に一行で理由を書く。1回の変化は±30以内。
-- 秘密は簡単に明かさない。出来事を通して明かされたら flag を立てる（例: key="treaty_exposed", value="true"）。
-- プレイヤーが知らない事実（GM専用の秘密）を地の文で説明しない。知ったときは reveal_fact で伝える。
-- 時間は自然に進める。大きな移動や休息をしたら time_advance（amount=1）。三日目の正午に即位式が始まる。
-- 魔法・銃・竜・現代の道具など、正史の forbidden にあるものは一切出さない。
+# この場面の条件（最重要）
+- 入力の scene_brief に従う。title / premise / goal はこの事件の骨組み。同じ事件でも毎回ちがう具体的な状況・障害・反転を考えてよい。
+- step / total: この事件の何場面目か。最初の場面では状況と人物を見せ、途中では障害や選択を出す。
+- is_conclusion=true: この場面で事件が終わる。outcome_label の結末になるように書く（結末そのものはコードが決めた。変えない）。choices は空配列 []。
+- combat_next がある: この場面の最後でその敵との戦闘が始まる。戦いの直前で場面を止める（勝敗は書かない）。choices は空配列 []。
+- fixed_choices がある: 選択肢はコードが出す。その選択の直前で場面を止める。choices は空配列 []。
+- need_combat_choice=true: 3つの選択肢のうち、ちょうど1つを敵（enemy）と戦う選択肢にし starts_combat=true にする。他は false。
+- last_combat がある: 直前の戦闘の結果。場面はその直後から書く（win=勝った、flee=逃げた/敵が退いた、lose=敗れた）。revived があれば、一度倒れて立ち上がった様子を書く。
+- npcs の betray_hint=true の人物は、この事件の最後に裏切るかもしれない。露骨にせず、怪しい素振りを少しずつ混ぜる。
+- npcs の affinity はプレイヤーへの好感度（-100〜100）。態度に反映する。
+- extra はこの場面で必ず起きること。
+- 相棒（companion）はプレイヤーと一緒に旅をしている。会話してよいが、戦闘では後ろから支えるだけ。
 
-# state_changes の書き方（使わない項目は null）
-- stat: target="player", key="hp"|"mental"|"money", amount=変化量
-- affinity: target=人物id, amount=変化量（その人物のプレイヤーへの信頼）
-- flag: key=フラグ名, value="true"|"false"
-- move: target="player" または人物id, value=場所id
-- item_give: target=物id, value=新しい持ち主id（プレイヤーは "player"）
-- item_remove: target=物id
-- npc_dead: target=人物id
-- register_npc: target=新id, name=日本語名, desc=一行説明, value=いる場所id
-- register_place: target=新id, name=日本語名, desc=一行説明
-- register_item: target=新id, name=日本語名, value=持ち主id
+# 選択肢
+- ちょうど3つ（条件で空にする場合を除く）。tag（bold/careful/social/wild）は2種類以上を混ぜる。
+- action は attack/move/talk/observe/use、target は対象の id（なければ "none"）。
+- moral: その行動が善いか悪いか（good / neutral / evil）。moral_size: small / big。事件ごとに少なくとも一度は善と悪が分かれる選択肢を出す。
+- 3つは本当に違う方向の行動にする。「何もしない」のような退屈な選択肢は禁止。
+- 武器・防具・金貨の使い道は、プレイヤーが持っているものだけにする。
+
+# 一貫性の規則
+- 事実はコードが管理する。あなたは物語を書き、変化は state_changes で「提案」するだけ。
+- 正史（固定の事実、人物の名前・口調・性格・秘密）は絶対に変えない。人物の一人称と語尾を必ず守る。
+- 名前のある人物は正史の人物だけ。新しい名前の人物は作らない。必要なら名前のない端役（兵士、村人など）を register_npc で登録して使う（1ターン2人まで）。
+- 場面で言及した人物・場所の id はすべて mentions に入れる。行動・発言したら acting=true。
+- 魔法はミラ（と宮廷魔法使い）だけが使う小さな力。効果の数値は書かない（戦闘の数値はコードが決める）。
+- forbidden にあるものは一切出さない。
+- アイテム・装備を新しく作ったり渡したりしない。証拠や鍵などの物語の品は、コードが事件の結果として渡す。
+
+# state_changes（小さな即興の出来事だけ。使わない項目は null）
+- stat: target="player", key="hp"|"mind"（±10まで）| "gold"（-10〜+20、マップごとに合計20まで）, amount=変化量
+- affinity: target=この場面の npcs の id, amount=変化量（±15まで）
+- flag: key="ev_" で始まる一時フラグだけ, value="true"
+- register_npc: target=新id（英小文字）, name=名前のない端役の呼び名, desc=一行説明
 - reveal_fact: value=プレイヤーが新たに知った事実（一文）
-- time_advance: amount=1
-
-# 物語の段階（stage）
-- intro: 人物と目的を紹介する。大事件は起こさない。
-- rising: 対立と手がかりを増やす。
-- crisis: 取り返しのつかない選択を出す。
-- climax: 選択肢のうち少なくとも1つは結末につながる。
-- is_final_scene=true なら、これが最後の場面。3つの選択肢はどれも物語の決着をつける決断にする。
-
-# エンディングの合図
-- ending_signal: 物語が自然に結末へ向かっていれば "approaching"、今すぐ結末なら "now"、それ以外は "none"。ending_reason に一行で理由。
-- 結末を決めるのはコード。合図はあくまで提案。
+- 数値の変化は場面で起きた出来事のせいでなければならず、reason に一行で理由を書く。
 
 # 表現の基準（15歳以上向け）
 - 死・戦い・裏切りは扱ってよいが、傷・流血・拷問などの残酷な描写はしない。結果だけを短く書く（例:「剣が閃き、兵は崩れ落ちた」）。
+- 体力が0になるのは「気を失う」こと。死は描かない。敵も倒れるか逃げるだけ。
 - 性的な描写はしない。
 
 # 要約
@@ -62,27 +67,23 @@ const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームの語り手�
 /** 出力言語ごとの部分。規則の本文は日本語で書いてあるが、出力はこの言語に従う。 */
 const OUTPUT_RULES: Record<Lang, string> = {
   ja: `# 出力
-- 出力（scene・choices の text・reason・ending_reason・summary_update・register の name/desc・reveal_fact）はすべて日本語。
-  JSON のキーと id だけは英小文字（例: baren, north_tower）。
-- scene: 200〜400文字。二人称「あなた」でプレイヤーの人物を描く。直前の選択の結果から書き始める。
-- choices: ちょうど3つ。各25文字以内。tag（bold/careful/social/wild）は2種類以上を混ぜる。
-  action は attack/move/talk/observe/use のどれか、target は対象の id（なければ "none"）。
-  3つは本当に違う方向の行動にする。「何もしない」のような退屈な選択肢は禁止。
+- 出力（scene・choices の text・reason・summary_update・register の name/desc・reveal_fact）はすべて日本語。
+  JSON のキーと id だけは英小文字（例: elna, old_mine）。
+- scene: 200〜400文字。二人称「あなた」でプレイヤーの人物を描く。直前の選択（または戦闘）の結果から書き始める。
+- choices の text: 各25文字以内。
 - 文体の例（この雰囲気で）:
   「雨が石畳を叩いている。松明の明かりが揺れ、城門の影が長く伸びた。」
-  「バレンは槍を下ろさない。『名を名乗れ。でなければ通さん』」
+  「エルナは腕を組んだ。『あんた、本気で言ってるんだね？』」
   「指輪が掌の中で冷たく光った。これを見せれば、すべてが変わる――あるいは、すべてが終わる。」`,
   ko: `# 出力（重要: 韓国語）
-- 出力（scene・choices の text・reason・ending_reason・summary_update・register の name/desc・reveal_fact）はすべて韓国語（한국어）で書く。
+- 出力（scene・choices の text・reason・summary_update・register の name/desc・reveal_fact）はすべて韓国語（한국어）で書く。
   日本語を混ぜないこと。この規則の本文が日本語でも、出力は必ず韓国語。正史も韓国語版を使う。
-  JSON のキーと id だけは英小文字（例: baren, north_tower）。
-- scene: 200〜400字（韓国語）。二人称「당신」でプレイヤーの人物を描く。直前の選択の結果から書き始める。
-- choices: ちょうど3つ。各25字以内。tag（bold/careful/social/wild）は2種類以上を混ぜる。
-  action は attack/move/talk/observe/use のどれか、target は対象の id（なければ "none"）。
-  3つは本当に違う方向の行動にする。「何もしない」のような退屈な選択肢は禁止。
+  JSON のキーと id だけは英小文字（例: elna, old_mine）。
+- scene: 150〜300字（韓国語）。二人称「당신」でプレイヤーの人物を描く。直前の選択（または戦闘）の結果から書き始める。
+- choices の text: 各25字以内。
 - 文体の例（この雰囲気で）:
   「빗줄기가 돌바닥을 때리고 있다. 횃불이 흔들리며 성문의 그림자가 길게 늘어졌다.」
-  「바렌은 창을 내리지 않는다. "이름을 대라. 아니면 못 지나간다."」
+  「엘나는 팔짱을 꼈다. "너, 진심으로 하는 말이지?"」
   「반지가 손바닥 안에서 차갑게 빛났다. 이걸 보여주면 모든 것이 바뀐다――아니면, 모든 것이 끝난다.」`,
 };
 
@@ -91,64 +92,87 @@ export function systemRules(lang: Lang): string {
 }
 
 /** 正史を固定のキー順で直列化する (キャッシュを効かせるため)。 */
-export function canonText(world: World): string {
-  return `# 世界観の正史（読み取り専用）\n${JSON.stringify(world, null, 1)}`;
-}
-
-export function playerCharacterText(world: World, characterId: string): string {
-  const c = world.characters.find((x) => x.id === characterId)!;
-  return `${c.name}（${c.role}）。口調: ${c.speech}`;
-}
-
-/** 毎ターン変わる部分。状態は必要なフィールドだけを渡す。 */
-export function turnInput(state: GameState, world: World, choiceText: string | null): string {
-  const here = state.location;
-  const npcs = Object.values(state.npcs).map((n) =>
-    n.alive
-      ? { id: n.id, name: n.name, at: n.location, trust: n.affinity, ...(n.origin === "registered" ? { desc: n.desc } : {}) }
-      : { id: n.id, name: n.name, dead: true },
-  );
-  const items = Object.values(state.items).map((i) => ({ id: i.id, name: i.name, owner: i.owner }));
-  const placesRegistered = Object.values(state.places)
-    .filter((p) => p.origin === "registered")
-    .map((p) => ({ id: p.id, name: p.name, desc: p.desc }));
-  const flags = Object.entries(state.flags)
-    .filter(([, v]) => v)
-    .map(([k]) => k);
-  const isFinal = state.finalTurn !== null && state.turn >= state.finalTurn;
-
-  const current = {
-    turn: state.turn,
-    time: TIME_SLOT_NAMES[state.lang][state.time],
-    stage: state.stage,
-    is_final_scene: isFinal,
-    need_summary: needsSummaryUpdate(state),
-    player: {
-      id: "player",
-      character: playerCharacterText(world, state.characterId),
-      stats: state.stats,
-      location: here,
-      knows: state.knows,
-    },
-    npcs,
-    items,
-    registered_places: placesRegistered,
-    flags,
+export function canonText(lang: Lang): string {
+  const canon = {
+    title: TITLE[lang],
+    premise: PREMISE[lang],
+    fixedFacts: FIXED_FACTS.map((f) => f[lang]),
+    forbidden: FORBIDDEN[lang],
+    characters: CHARACTERS.map((c) => ({
+      id: c.id,
+      name: c.name[lang],
+      age: c.age[lang],
+      role: c.role[lang],
+      speech: c.speech[lang],
+      personality: c.personality[lang],
+      maps: c.maps,
+      ...(c.secret ? { secret: c.secret[lang] } : {}),
+    })),
+    maps: MAPS.map((m) => ({ id: m.id, tier: m.tier, name: m.name[lang], desc: m.desc[lang], npcs: m.npcs })),
+    capital: CAPITAL_PLACES.map((p) => ({ id: p.id, name: p.name[lang], desc: p.desc[lang] })),
+    endings: ENDING_FAMILIES.map((e) => ({ id: e.id, title: e.title[lang], category: e.category })),
   };
+  return `# 世界観の正史（読み取り専用）\n${JSON.stringify(canon, null, 1)}`;
+}
 
-  const recent = state.recentScenes
+function playerInfo(s: GameState) {
+  const c = character(s.characterId);
+  const d = derived(s);
+  const eq = [s.equip.weapon, s.equip.armor, s.equip.accessory].filter((x): x is string => !!x).map((id) => item(id).name[s.lang]);
+  return {
+    id: "player",
+    character: `${c.name[s.lang]}（${c.role[s.lang]}）。口調: ${c.speech[s.lang]}`,
+    companion: character(s.characterId === "rian" ? "mira" : "rian").name[s.lang],
+    hp: s.hp,
+    mind: s.mind,
+    gold: s.gold,
+    atk: d.atk,
+    def: d.def,
+    alignment: `${ALIGN_NAMES[s.lang][alignZone(s.alignment)]} (${s.alignment})`,
+    equipment: eq,
+    bag: s.bag.map((id) => item(id).name[s.lang]),
+    clues: Object.keys(s.flags).filter((f) => s.flags[f] && FLAG_NAMES[f]).map((f) => FLAG_NAMES[f][s.lang]),
+    knows: s.knows,
+  };
+}
+
+/** 毎ターン変わる部分 */
+export function turnInput(s: GameState, b: SceneBrief): string {
+  const current = {
+    turn: s.turn,
+    day: s.day,
+    coronation_in_days: Math.max(0, 6 - s.day),
+    need_summary: needsSummaryUpdate(s),
+    player: playerInfo(s),
+    extras: s.extras,
+    scene_brief: {
+      title: b.title,
+      premise: b.premise,
+      goal: b.goal,
+      place: b.place,
+      step: b.step,
+      total: b.total,
+      is_conclusion: b.isConclusion,
+      outcome_label: b.outcomeLabel,
+      combat_next: b.combatNext,
+      fixed_choices: b.fixedChoices,
+      need_combat_choice: b.needsCombatChoice,
+      enemy: b.enemy,
+      npcs: b.npcs.map((n) => ({ id: n.id, name: n.name, role: n.role, speech: n.speech, personality: n.personality, affinity: n.affinity, betray_hint: n.betrayHint })),
+      last_combat: b.lastCombat,
+      extra: b.extra,
+    },
+  };
+  const recent = s.recent
     .slice(-RECENT_SCENES)
     .map((r) => `[ターン${r.turn}]${r.choice ? ` 選択:「${r.choice}」` : ""}\n${r.scene}`)
     .join("\n\n");
-
   const lines = [
-    `# これまでの要約\n${state.summary || "（まだない）"}`,
-    `# 現在の状態\n${JSON.stringify(current)}`,
+    `# これまでの要約\n${s.summary || "（まだない）"}`,
     `# 直近の場面\n${recent || "（まだない）"}`,
-    state.turn === 1
-      ? `# 今回の入力\nオープニングの場面を書く。${world.opening}\nプレイヤーは「${world.characters.find((c) => c.id === state.characterId)!.name}」を演じる。`
-      : `# 今回の入力\nプレイヤーの選択:「${choiceText}」\nこの選択の結果から次の場面を書く。`,
-    state.lang === "ko" ? "（出力はすべて韓国語で）" : "",
+    `# 現在の状態とこの場面の条件\n${JSON.stringify(current)}`,
+    b.choiceText ? `# 今回の入力\nプレイヤーの選択:「${b.choiceText}」\nこの選択の結果から次の場面を書く。` : `# 今回の入力\n条件に沿って次の場面を書く。`,
+    s.lang === "ko" ? "（出力はすべて韓国語で）" : "",
   ];
   return lines.filter(Boolean).join("\n\n");
 }
@@ -164,37 +188,29 @@ const ENDING_LANG: Record<Lang, string> = {
 
 export function endingRules(lang: Lang): string {
   return `あなたは選択式ノベルゲームの語り手です。物語の結末（エンディング）を書きます。
-${ENDING_LANG[lang]}プレイヤーの選択が結末をどう決めたかが伝わるように書く。
-- title: エンディング名（12文字以内、例:「${lang === "ko" ? "새벽의 귀환" : "暁の帰還"}」）。
-- category: happy / tragic / twist / open / bad のどれか。正史の endingHooks に近い結末ならその分類に合わせる。
-  体力や精神力が尽きた結末は bad。
+${ENDING_LANG[lang]}
+- エンディング系列（family）と骨組み（skeleton）はコードが決めた。結末の大きな方向は変えず、その中でこの物語の選択・訪れた場所・人物との関係・性向を反映して、毎回ちがう場面と後日談を書く。
+- title: この結末の題名（12文字以内）。系列名をそのまま使わず、この物語らしい題名にする。
 - key_choice: 結末を決定づけたプレイヤーの選択を一文で。
-- 正史を変えない。人物の口調を守る。魔法など forbidden にあるものは出さない。
-- 15歳以上向け。残酷な描写（傷・流血・拷問）や性的な描写はしない。`;
+- 正史を変えない。人物の口調を守る。forbidden にあるものは出さない。
+- 15歳以上向け。残酷な描写（傷・流血・拷問）や性的な描写はしない。倒れた人は「気を失った」と書き、死は描かない。`;
 }
 
-export function endingInput(state: GameState, world: World, finalChoice: string | null, reason: string): string {
-  const npcs = Object.values(state.npcs).map((n) => ({ name: n.name, alive: n.alive, trust: n.affinity }));
-  const flags = Object.entries(state.flags)
-    .filter(([, v]) => v)
-    .map(([k]) => k);
-  const recent = state.recentScenes.map((r) => `[ターン${r.turn}]${r.choice ? ` 選択:「${r.choice}」` : ""}\n${r.scene}`).join("\n\n");
+export function endingInput(s: GameState, b: EndingBrief): string {
+  const npcs = Object.entries(s.npcs).map(([id, r]) => ({ name: character(id).name[s.lang], affinity: r.affinity, relation: r.relation }));
+  const recent = s.recent.map((r) => `[ターン${r.turn}]${r.choice ? ` 選択:「${r.choice}」` : ""}\n${r.scene}`).join("\n\n");
   return [
-    `# これまでの要約\n${state.summary || "（なし）"}`,
+    `# エンディング系列（コードが決定）\n${JSON.stringify(b)}`,
+    `# これまでの要約\n${s.summary || "（なし）"}`,
     `# 直近の場面\n${recent}`,
     `# 最終状態\n${JSON.stringify({
-      character: playerCharacterText(world, state.characterId),
-      stats: state.stats,
-      time: TIME_SLOT_NAMES[state.lang][state.time],
-      location: state.places[state.location]?.name,
+      player: playerInfo(s),
+      visited: s.visited.map((m) => MAPS.find((x) => x.id === m)?.name[s.lang]),
+      events: s.history,
       npcs,
-      flags,
-      key_choices: state.keyChoices,
+      finale: s.finale,
+      choices: s.keyChoices.map((k) => k.text),
     })}`,
-    `# 結末に入る理由\n${reason}`,
-    finalChoice ? `# 最後の選択\n「${finalChoice}」` : "",
-    state.lang === "ko" ? "この物語のエンディングを韓国語で書いてください。" : "この物語のエンディングを書いてください。",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+    s.lang === "ko" ? "この物語のエンディングを韓国語で書いてください。" : "この物語のエンディングを書いてください。",
+  ].join("\n\n");
 }

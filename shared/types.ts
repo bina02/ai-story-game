@@ -1,11 +1,15 @@
 // クライアントとサーバーで共有する型。
+import type { EndingCategory, EndingFamilyId } from "./data/endings";
+import type { OutcomeId } from "./data/events";
+import type { PlayableId } from "./data/world";
 import type { Lang } from "./i18n";
-
-export type StatKey = "hp" | "mental" | "money";
-export type Stats = Record<StatKey, number>;
 
 export type ChoiceTag = "bold" | "careful" | "social" | "wild";
 export type ChoiceAction = "attack" | "move" | "talk" | "observe" | "use";
+export type Moral = "good" | "neutral" | "evil";
+
+/** コードが用意する選択肢 (AI の選択肢の代わりに出す) */
+export type FixedChoice = "to_tower" | "to_throne" | "zaid_accept" | "zaid_refuse";
 
 export type Choice = {
   id: string;
@@ -13,75 +17,138 @@ export type Choice = {
   tag: ChoiceTag;
   action: ChoiceAction;
   target: string;
+  moral: Moral;
+  moralSize: "small" | "big";
+  startsCombat: boolean;
+  fixed?: FixedChoice;
 };
 
-export type Stage = "intro" | "rising" | "crisis" | "climax";
+export type Phase = "story" | "combat" | "map" | "shop" | "ended";
+/** 選択肢がないとき「次へ」ボタンが何をするか */
+export type Pending = "combat" | "advance" | "story" | "ending" | null;
 
-export type NpcState = {
-  id: string;
-  name: string;
-  desc: string;
-  alive: boolean;
-  location: string;
-  affinity: number; // -100〜100 (プレイヤーへの好感度)
-  origin: "canon" | "registered";
+export type SegKind = "opening" | "align" | "event" | "interlude" | "entry" | "inside" | "tower" | "throne";
+
+export type Segment = {
+  kind: SegKind;
+  id: string; // 事件 id (event / align) か、種類名
+  map: string | null;
+  step: number; // この区間で書いた場面の数
+  total: number; // 予定の場面数
+  combat: { enemy: string; status: "none" | "pending" | "won" | "fled" | "lost" } | null;
+  outcome: OutcomeId | null;
+  betrayIntent: boolean;
+  queuedEvent: string | null; // 性向イベントの後に起きるマップの事件
+  applied: boolean; // 事件の結果の効果を反映済み
 };
 
-export type PlaceState = { id: string; name: string; desc: string; origin: "canon" | "registered" };
-export type ItemState = { id: string; name: string; owner: string; origin: "canon" | "registered" };
+export type CombatState = {
+  enemy: string;
+  hp: number;
+  maxHp: number;
+  atk: [number, number];
+  def: number;
+  hit: number;
+  crit: number;
+  flee: number;
+  gold: number;
+  round: number;
+  maxRounds: number;
+  log: string[];
+  result: "win" | "flee" | "lose" | null;
+  duel: boolean;
+  boss: boolean;
+  smoke: boolean; // 煙玉 (最初の逃走は必ず成功)
+  whet: boolean; // 研ぎ石 (攻撃力 +3)
+};
+
+export type NpcRel = { affinity: number; met: boolean; relation: "cooperate" | "refuse" | "betrayed" | null };
 
 export type SceneRecord = { turn: number; choice: string | null; scene: string };
 
-export type GameState = {
-  v: 1;
-  lang: Lang; // ゲーム開始時に決まり、途中では変わらない
-  worldId: string;
-  characterId: string; // プレイヤーが演じる人物
-  turn: number; // 次に生成するターン番号 (オープニング = 1)
-  time: number; // TIME_SLOTS の添字
-  stats: Stats;
-  location: string;
-  knows: string[];
-  npcs: Record<string, NpcState>;
-  places: Record<string, PlaceState>;
-  items: Record<string, ItemState>;
-  flags: Record<string, boolean>;
-  summary: string;
-  recentScenes: SceneRecord[];
-  choices: Choice[];
-  stage: Stage;
-  approachingSince: number | null;
-  finalTurn: number | null; // コードが「この番号のターンが最後の場面」と決めたもの
-  endAfterChoice: boolean; // true なら次の選択の後はエンディングへ
-  keyChoices: { turn: number; text: string; flags: string[] }[];
-  registeredNpcCount: number;
-  ended: boolean;
+export type ShopState = {
+  stock: { item: string; price: number }[];
+  dark: boolean; // 闇取引 (半額)
+  bought: string[];
+  then: "map" | "finale" | "event";
 };
 
-export type ChangeView = { label: string; reason: string; tone: "up" | "down" | "info" };
-
 export type EndingView = {
+  family: EndingFamilyId;
+  familyTitle: string;
+  category: EndingCategory;
   title: string;
-  category: "happy" | "tragic" | "twist" | "open" | "bad";
   text: string;
   keyChoice: string;
 };
 
-export type TurnView = {
-  turn: number;
-  scene: string;
-  changes: ChangeView[];
+export type GameState = {
+  v: 2;
+  lang: Lang;
+  worldId: string;
+  characterId: PlayableId;
+  rng: number;
+  turn: number; // 書いた物語の場面の数 (戦闘ラウンド・商店は数えない)
+  day: number; // 1〜6
+  tier: 1 | 2 | 3 | 4; // 4 = 王都
+  phase: Phase;
+  pending: Pending;
+  seg: Segment;
+  queuedSeg: Segment | null; // 性向イベントの後に始まるマップの事件
+  hp: number;
+  mind: number;
+  gold: number;
+  alignment: number; // -100〜100
+  alignPassed: number[];
+  pendingAlign: string[];
+  equip: { weapon: string | null; armor: string | null; accessory: string | null };
+  gear: string[]; // 持っている装備 (装備中も含む)
+  bag: string[]; // 消耗品 (最大5)
+  buffs: { whet: boolean; smoke: boolean; torch: boolean };
+  flags: Record<string, boolean>;
+  npcs: Record<string, NpcRel>;
+  extras: { id: string; name: string; desc: string }[]; // AI が登録した名前のない端役
+  visited: string[];
+  seenEvents: string[];
+  history: { day: number; map: string; event: string; outcome: OutcomeId | null }[];
+  merchantMiss: number;
+  shop: ShopState | null;
+  combat: CombatState | null;
+  lastCombat: { enemy: string; result: "win" | "flee" | "lose"; rounds: number; revived: string | null } | null;
+  revived: string | null; // 使った復活の条件
+  improvGold: number; // このマップで AI が渡した金貨
+  summary: string;
+  recent: SceneRecord[];
   choices: Choice[];
+  keyChoices: { turn: number; text: string }[];
+  knows: string[];
+  progress: number; // 0〜100
+  finale: { route: "baren" | "drain" | "pass" | "pass_fail" | "force" | null; tower: "key" | "fight" | "skipped" | null };
+  endReason: EndReason | null;
   ending: EndingView | null;
+  ended: boolean;
+};
+
+export type EndReason = "boss_win" | "boss_flee" | "down" | "entry_fail" | "turn_limit";
+
+export type ChangeView = { label: string; reason: string; tone: "up" | "down" | "info" };
+
+export type TurnView = {
+  scene: string; // 今回書かれた場面 (なければ "")
+  changes: ChangeView[];
+  combatLog: string[]; // 今回の戦闘ラウンドのログ
   demo: boolean;
-  model?: string | null; // この場面を書いたモデル (デモでは null)
+  model?: string | null;
 };
 
-export type ServerResponse = {
-  state: GameState;
-  sig: string;
-  view: TurnView;
-};
+export type ServerResponse = { state: GameState; sig: string; view: TurnView };
 
-/** 時間帯の数 (名前は i18n.ts の TIME_SLOT_NAMES)。最後が三日目の正午 = 即位式。 */
-export const TIME_SLOT_COUNT = 7;
+export type Action =
+  | { type: "choose"; choiceId: string }
+  | { type: "continue" }
+  | { type: "combat"; move: "attack" | "flee" }
+  | { type: "map"; mapId: string }
+  | { type: "buy"; itemId: string }
+  | { type: "leave_shop" }
+  | { type: "equip"; itemId: string }
+  | { type: "use"; itemId: string };

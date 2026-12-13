@@ -1,5 +1,5 @@
 import type { Lang } from "../shared/i18n";
-import type { ServerResponse } from "../shared/types";
+import type { Action, ServerResponse } from "../shared/types";
 
 export class ApiError extends Error {
   constructor(public code: string, message: string) {
@@ -26,8 +26,7 @@ async function post(path: string, body: unknown): Promise<ServerResponse> {
   return data as ServerResponse;
 }
 
-export const startGame = (characterId: string, lang: Lang, model: string) =>
-  post("/api/start", { worldId: "fallen_kingdom", characterId, lang, model });
+export const startGame = (characterId: string, lang: Lang, model: string) => post("/api/start", { characterId, lang, model });
 
-export const chooseAction = (save: ServerResponse, choiceId: string, model: string) =>
-  post("/api/turn", { state: save.state, sig: save.sig, choiceId, model });
+export const sendAction = (save: ServerResponse, action: Action, model: string) =>
+  post("/api/act", { state: save.state, sig: save.sig, action, model });

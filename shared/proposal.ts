@@ -1,19 +1,9 @@
-// AI が返す「提案」の形。AI は状態を直接変えず、この JSON を返すだけ。
+// AI が返す「提案」の形と、コードが AI に渡す「この場面の条件」。
+// AI は状態を直接変えず、この JSON を返すだけ。
 
-export const OPS = [
-  "stat",
-  "affinity",
-  "flag",
-  "move",
-  "item_give",
-  "item_remove",
-  "npc_dead",
-  "register_npc",
-  "register_place",
-  "register_item",
-  "reveal_fact",
-  "time_advance",
-] as const;
+import type { ChoiceAction, ChoiceTag, Moral } from "./types";
+
+export const OPS = ["stat", "affinity", "flag", "register_npc", "reveal_fact"] as const;
 export type Op = (typeof OPS)[number];
 
 export type StateChange = {
@@ -29,9 +19,12 @@ export type StateChange = {
 
 export type ProposedChoice = {
   text: string;
-  tag: "bold" | "careful" | "social" | "wild";
-  action: "attack" | "move" | "talk" | "observe" | "use";
+  tag: ChoiceTag;
+  action: ChoiceAction;
   target: string;
+  moral: Moral;
+  moral_size: "small" | "big";
+  starts_combat: boolean;
 };
 
 export type TurnProposal = {
@@ -39,14 +32,40 @@ export type TurnProposal = {
   mentions: { id: string; acting: boolean }[];
   state_changes: StateChange[];
   choices: ProposedChoice[];
-  ending_signal: "none" | "approaching" | "now";
-  ending_reason: string;
   summary_update: string | null;
 };
 
-export type EndingProposal = {
+export type EndingProposal = { title: string; text: string; key_choice: string };
+
+/** コードが決めた「この場面で書くこと」。AI への入力とデモの文章の両方に使う */
+export type SceneBrief = {
+  segKind: string;
+  eventId: string | null;
+  eventKind: string | null;
   title: string;
-  category: "happy" | "tragic" | "twist" | "open" | "bad";
-  text: string;
-  key_choice: string;
+  premise: string;
+  goal: string;
+  place: string;
+  step: number;
+  total: number;
+  isConclusion: boolean; // この場面で区間が終わる (選択肢は不要)
+  outcomeLabel: string | null; // 終わり方 (コードが決めた結果)
+  outcome: string | null;
+  needsCombatChoice: boolean; // 戦闘につながる選択肢 (starts_combat) を1つ入れる
+  combatNext: string | null; // この場面のあと戦闘が始まる (敵の名前)
+  fixedChoices: string[] | null; // コードが選択肢を出す (AI は choices を空にする)
+  npcs: { id: string; name: string; role: string; speech: string; personality: string; affinity: number; betrayHint: boolean }[];
+  enemy: string | null;
+  lastCombat: { enemy: string; result: string; rounds: number; revived: string | null } | null;
+  choiceText: string | null; // 直前のプレイヤーの選択
+  extra: string[]; // その他の指示 (最終章の状況など)
+};
+
+/** エンディングの入力 */
+export type EndingBrief = {
+  family: string;
+  familyTitle: string;
+  category: string;
+  skeleton: string;
+  reason: string;
 };
