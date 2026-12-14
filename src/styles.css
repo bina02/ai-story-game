@@ -368,3 +368,4 @@ html[lang="ko"] body { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyu
 .combat-intro-choice { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
 .combat-intro-text { margin: 0; font-size: var(--story-font, 17px); line-height: 1.9; }
 .combat-intro-go { width: 100%; margin-top: 12px; }
+.status-day { margin: 4px 0 0; text-align: center; font: 12px system-ui, sans-serif; color: var(--muted); }

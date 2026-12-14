@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { enemy as enemyDef } from "../shared/data/enemies";
 import { item, itemEffect, type ItemDef } from "../shared/data/items";
 import { character, MAPS } from "../shared/data/world";
-import { ALIGN_NAMES, STAT_NAMES, type Lang } from "../shared/i18n";
+import { STAT_NAMES, type Lang } from "../shared/i18n";
 import { SCENE_MODELS } from "../shared/models";
-import { alignZone, derived, truthStars } from "../shared/rules";
+import { derived } from "../shared/rules";
 import type { Action, ChangeView, GameState, ServerResponse } from "../shared/types";
 import type { UIText } from "./i18n";
 import { sound } from "./sound";
@@ -121,8 +121,6 @@ function StatusBar(props: { t: UIText; s: GameState; onTitle: () => void; onBag:
   const { t, s } = props;
   const N = STAT_NAMES[s.lang];
   const d = derived(s);
-  const zone = alignZone(s.alignment);
-  const stars = truthStars(s);
   const place = s.seg.map ? MAPS.find((m) => m.id === s.seg.map)?.name[s.lang] : null;
   return (
     <header className="status">
@@ -139,12 +137,6 @@ function StatusBar(props: { t: UIText; s: GameState; onTitle: () => void; onBag:
       <div className="status-row2">
         <span className="chip">{t.atk} {d.atk[0]}–{d.atk[1]}</span>
         <span className="chip">{t.def} {d.def}</span>
-        <span className={`chip align-${zone}`} title={t.alignment}>
-          {ALIGN_NAMES[s.lang][zone]} {s.alignment > 0 ? "+" : ""}{s.alignment}
-        </span>
-        <span className="chip truth" title={t.truth}>
-          {t.truth} {"●".repeat(stars)}{"○".repeat(5 - stars)}
-        </span>
         {allyActive(s) && (
           <span className="chip ally" title={`${character(s.companion!.id).name[s.lang]}: ${MOOD_NAME[mood(s.companion!.trust)][s.lang]}`}>
             {MOOD_FACE[mood(s.companion!.trust)]}
@@ -152,12 +144,9 @@ function StatusBar(props: { t: UIText; s: GameState; onTitle: () => void; onBag:
         )}
         <button className="link small" onClick={props.onLog}>{props.showLog ? t.close : t.log}</button>
       </div>
-      <div className="progress" aria-label={t.progress}>
-        <span style={{ width: `${s.progress}%` }} />
-        <em>
-          {t.day(s.day)}・{t.days(6 - s.day)}{place ? `・${place}` : ""}　{s.progress}%
-        </em>
-      </div>
+      <p className="status-day">
+        {t.day(s.day)}・{t.days(6 - s.day)}{place ? `・${place}` : ""}
+      </p>
     </header>
   );
 }

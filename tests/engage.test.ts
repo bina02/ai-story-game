@@ -44,3 +44,24 @@ describe("リアンの始まり", () => {
     expect(combatIntro(s, "pursuer").text).toContain("천을 감은 리안의 왼손");
   });
 });
+
+import { demoEnding, demoTurn } from "../shared/demo";
+import { act, startGame, type AiPort } from "../shared/game";
+const demo: AiPort = { demo: true, model: null, turn: async (s, b) => demoTurn(s, b), ending: async (s, b) => demoEnding(s, b) };
+
+describe("始まりの戦いは、選んだ行動の結果のあとに起きる", () => {
+  for (const char of ["rian", "mira"] as const) {
+    it(char, async () => {
+      let { state } = await startGame(char, "ko", 5, demo);
+      expect(state.choices.length).toBeGreaterThan(0);
+      ({ state } = await act(state, { type: "choose", choiceId: state.choices[0].id }, demo));
+      // すぐには戦わない: 結果の場面が出て「싸운다」で戦闘へ
+      expect(state.phase).toBe("story");
+      expect(state.pending).toBe("combat");
+      ({ state } = await act(state, { type: "continue" }, demo));
+      expect(state.phase).toBe("combat");
+      expect(state.combat!.maxHp).toBe(15);
+      expect(state.combat!.enemy).toBe(char === "mira" ? "tower_guard" : "pursuer");
+    });
+  }
+});
