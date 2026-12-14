@@ -4,8 +4,8 @@ import { item } from "../shared/data/items";
 import { scriptEnding as demoEnding, scriptTurn as demoTurn } from "../shared/story";
 import { act, buildBrief, createInitialState, drawEvent, type AiPort } from "../shared/game";
 import type { StateChange, TurnProposal } from "../shared/proposal";
-import { betrayChance, decideFamily, derived, tryRevive } from "../shared/rules";
-import { equip, giveItem, makeShop, sell, sellPrice } from "../shared/shop";
+import { betrayChance, decideFamily, derived, strongEvidence, tryRevive } from "../shared/rules";
+import { buy, equip, giveItem, makeShop, sell, sellPrice } from "../shared/shop";
 import { applyChanges, validateProposal } from "../shared/validate";
 
 const demo: AiPort = { demo: true, model: null, turn: async (s, b) => demoTurn(s, b), ending: async (s, b) => demoEnding(s, b) };
@@ -32,7 +32,10 @@ describe("能力値と装備", () => {
       const s = createInitialState("rian", "ja", seed);
       s.tier = 3;
       const shop = makeShop(s, { seed }, "map");
-      expect(shop.stock).toHaveLength(6);
+      // 3段階からは、良い装備 (エピック以上) がなければ1つ足す
+      expect(shop.stock.length).toBeGreaterThanOrEqual(6);
+      expect(shop.stock.length).toBeLessThanOrEqual(7);
+      expect(shop.stock.some((x) => item(x.item).slot !== "consumable" && ["epic", "legendary"].includes(item(x.item).rarity))).toBe(true);
       expect(shop.stock.some((x) => item(x.item).slot === "consumable")).toBe(true);
       expect(shop.stock.some((x) => item(x.item).user === "mira")).toBe(false);
     }
@@ -54,14 +57,14 @@ describe("能力値と装備", () => {
 });
 
 describe("戦闘", () => {
-  it("段階で敵が強くなり、1人プレイは雑魚の体力 ×0.7・ボスは ×0.6", () => {
+  it("段階で敵が強くなり、1人プレイは雑魚の体力 ×0.6・ボスは ×0.6", () => {
     const s = createInitialState("rian", "ja", 1);
     s.tier = 1;
-    expect(startCombat(s, "bandit").maxHp).toBe(Math.round(30 * 1.1 * 0.7));
+    expect(startCombat(s, "bandit").maxHp).toBe(Math.round(30 * 1.1 * 0.6));
     s.tier = 3;
-    expect(startCombat(s, "bandit").maxHp).toBe(Math.round(30 * 1.4 * 0.7));
+    expect(startCombat(s, "bandit").maxHp).toBe(Math.round(30 * 1.4 * 0.6));
     s.tier = 5;
-    expect(startCombat(s, "bandit").maxHp).toBe(Math.round(30 * 1.8 * 0.7));
+    expect(startCombat(s, "bandit").maxHp).toBe(Math.round(30 * 1.8 * 0.6));
     expect(startCombat(s, "volg_demon").maxHp).toBe(Math.round(130 * 0.6));
   });
   it("ミラの攻撃は精神力を3使う", () => {
@@ -78,14 +81,24 @@ describe("戦闘", () => {
     combatRound(s, "flee");
     expect(s.combat!.result).toBe("flee");
   });
-  it("10ラウンドで決着がつかなければ敵が退く", () => {
+  it("10ラウンドで決着がつかなければ敵が退く (ボスは時間切れにならない)", () => {
     const s = createInitialState("rian", "ja", 5);
     s.tier = 4;
-    startCombat(s, "ash_knight");
+    startCombat(s, "mercenary");
     s.combat!.atk = [1, 1];
     s.combat!.hp = 9999;
     for (let i = 0; i < 10; i++) combatRound(s, "attack");
     expect(s.combat!.result).toBe("flee");
+    // 灰の騎士・ヴォルグは最後まで戦う (10ラウンドで「逃げた」ことになり追放の結末になっていた)
+    for (const boss of ["ash_knight", "volg_demon"]) {
+      const b = createInitialState("rian", "ja", 5);
+      b.tier = 6;
+      startCombat(b, boss);
+      b.combat!.atk = [1, 1];
+      b.combat!.hp = 9999;
+      for (let i = 0; i < 25; i++) combatRound(b, "attack");
+      expect(b.combat!.result).toBeNull();
+    }
   });
   it("倒れたとき女神の護符で一度だけ復活する", () => {
     const s = createInitialState("rian", "ja", 1);
@@ -262,5 +275,41 @@ describe("15のマップと事件", () => {
     }
     // 攻撃 10〜14 ×0.7 (1人) = 7〜10、防御 2 の半分 1 → 最大 9、会心で 18
     expect(maxDmg).toBeGreaterThanOrEqual(9);
+  });
+});
+
+describe("100판 플레이테스트 뒤의 수정", () => {
+  it("즉위식 전날의 로코는 증거 두 가지를 팔고, 둘 다 사면 강한 증거가 된다", () => {
+    const s = createInitialState("rian", "ko", 3);
+    s.tier = 6;
+    s.gold = 1000;
+    s.shop = makeShop(s, { seed: 3 }, "finale");
+    const ids = s.shop.stock.map((x) => x.item);
+    expect(ids).toContain("info_order");
+    expect(ids).toContain("info_roster");
+    expect(strongEvidence(s.flags)).toBe(false);
+    expect(buy(s, "info_order")).toBe("ok");
+    expect(buy(s, "info_order")).toBe("sold");
+    expect(buy(s, "info_roster")).toBe("ok");
+    expect(s.bag).not.toContain("info_order");
+    expect(strongEvidence(s.flags)).toBe(true);
+    // 이미 재의 계약서가 있으면 팔지 않는다
+    const t = createInitialState("rian", "ko", 3);
+    t.tier = 6;
+    t.flags.treaty_proof = true;
+    expect(makeShop(t, { seed: 3 }, "finale").stock.some((x) => item(x.item).flag)).toBe(false);
+    // 길 위의 상점에는 나오지 않는다
+    const u = createInitialState("rian", "ko", 3);
+    u.tier = 4;
+    expect(makeShop(u, { seed: 3 }, "map").stock.some((x) => item(x.item).flag)).toBe(false);
+  });
+  it("악한 길을 끝까지 걸어 재상을 쓰러뜨리면 검은 왕관", () => {
+    const s = createInitialState("rian", "ko", 3);
+    s.alignment = -60;
+    expect(decideFamily(s, "boss_win")).toBe("dark_crown");
+    s.alignment = -45;
+    expect(decideFamily(s, "boss_win")).not.toBe("dark_crown");
+    s.alignment = -60;
+    expect(decideFamily(s, "down")).toBe("regent_crowned");
   });
 });

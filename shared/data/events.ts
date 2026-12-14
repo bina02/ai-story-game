@@ -586,7 +586,7 @@ export const ALIGN_EVENTS: (EventDef & { threshold: number })[] = [
     goal: n("騎士たちの誓いを受ける", "기사들의 맹세를 받는다"),
     weight: 1,
     npcs: [],
-    outcomes: { done: { label: n("「近衛の鎧」を授かり、騎士たちが最終決戦に加わる", "「근위대의 갑옷」을 받고, 기사들이 최후의 결전에 함께한다"), effects: { items: ["guard_armor"], flags: ["knights_join"] } } },
+    outcomes: { done: { label: n("「近衛の鎧」を授かり、騎士たちが最終決戦に加わる", "「근위대의 갑옷」을 받고, 기사들이 최후의 결전에 함께한다"), effects: { items: ["guard_armor"], flags: ["knights_join", "public_doubt"] } } },
   },
   {
     id: "al_good90",

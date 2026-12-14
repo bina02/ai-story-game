@@ -536,7 +536,7 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
   return (
     <section className="combat">
       <div className={`stage ${anim.stage}${c.boss ? " boss" : ""}${stageBg ? " has-bg" : ""}`} key={c.enemy} style={stageBg ? { backgroundImage: `url(${stageBg})` } : undefined}>
-        <div className="stage-round">{t.round(Math.min(c.round, c.maxRounds))}/{c.maxRounds}</div>
+        <div className="stage-round">{c.maxRounds >= 100 || (c.boss && c.maxRounds === 10) ? t.round(c.round) : `${t.round(Math.min(c.round, c.maxRounds))}/${c.maxRounds}`}</div>
         <div className="plate plate-foe">
           <strong>{e.name[s.lang]}</strong>
           <span className="meter enemy-hp">
@@ -698,8 +698,8 @@ function ShopView({ t, s, busy, changes, onAction }: { t: UIText; s: GameState; 
       <ul className="stock">
         {shop.stock.map(({ item: id, price }) => {
           const it = item(id);
-          const sold = it.slot !== "consumable" && (shop.bought.includes(id) || s.gear.includes(id));
-          const bagFull = it.slot === "consumable" && s.bag.length >= 5;
+          const sold = it.flag ? shop.bought.includes(id) : it.slot !== "consumable" && (shop.bought.includes(id) || s.gear.includes(id));
+          const bagFull = !it.flag && it.slot === "consumable" && s.bag.length >= 5;
           const poor = s.gold < price;
           return (
             <li key={id}>

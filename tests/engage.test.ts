@@ -38,10 +38,15 @@ describe("商人が来る台詞", () => {
 });
 
 describe("リアンの始まり", () => {
-  it("列で手のひらを改める追っ手が、布を巻いた左手に目を留める", () => {
+  it("直前の場面の台詞を繰り返さず、どの始まりの場面にも合う (列に触れない)", () => {
     const s = createInitialState("rian", "ko", 1);
     expect(s.seg.kind).toBe("opening");
-    expect(combatIntro(s, "pursuer").text).toContain("천을 감은 리안의 왼손");
+    const text = combatIntro(s, "pursuer").text;
+    expect(text).toContain("검자루");
+    expect(text).not.toContain("줄을");
+    expect(text).not.toContain("왼손을 보여");
+    const m = createInitialState("mira", "ko", 1);
+    expect(combatIntro(m, "tower_guard").text).not.toContain("탈옥이다");
   });
 });
 

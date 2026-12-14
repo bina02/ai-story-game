@@ -384,6 +384,8 @@ export function createInitialState(characterId: PlayableId, lang: Lang, seed: nu
 
 /** 中ボスに勝ったあとの回復 */
 export const MIDBOSS_HEAL = 15;
+/** 중간 보스가 서는 단계 */
+export const MIDBOSS_TIERS: number[] = [2, 4, 5];
 
 function seg(kind: Segment["kind"], id: string, map: string | null, total: number): Segment {
   return { kind, id, map, step: 0, total, combat: null, outcome: null, betrayIntent: false, queuedEvent: null, applied: false };
@@ -952,6 +954,11 @@ async function advance(s: GameState, ai: AiPort, changes: ChangeView[]): Promise
     // 段階の終わり: 3人の候補から1人の中ボスが立ちはだかる (商人はその後)
     const boss = pick(rng, MIDBOSSES.filter((m) => m.tier === s.tier));
     s.seg = seg("midboss", boss.enemy.id, s.seg.map, 2);
+    // 중간 보스는 2·4·5단계에만 선다. 1·3단계는 싸움 없이 밤을 맞는다 (싸움이 너무 잦다는 플레이테스트 결과)
+    if (!MIDBOSS_TIERS.includes(s.tier)) {
+      s.seg.quiet = true;
+      s.seg.step = 1;
+    }
     s.rng = rng.seed;
     return storyStep(s, null, ai, changes);
   } else if (k === "midboss") {
@@ -967,7 +974,14 @@ async function advance(s: GameState, ai: AiPort, changes: ChangeView[]): Promise
     } else {
       s.tier = CAPITAL_TIER;
       s.day = 5;
-      s.seg = seg("interlude", "interlude", null, 1);
+      const inter = seg("interlude", "interlude", null, 1);
+      if (s.pendingAlign.length) {
+        // 마지막 사건에서 넘은 선악의 문턱도 놓치지 않는다 (예전에는 다음 지도에 도착할 때만 일어나서 왕도 앞에서는 사라졌다)
+        const al = s.pendingAlign.shift()!;
+        s.seg = seg("align", al, s.seg.map, 2);
+        s.seg.queuedEvent = "interlude";
+        s.queuedSeg = inter;
+      } else s.seg = inter;
       s.rng = rng.seed;
       return storyStep(s, null, ai, changes);
     }
@@ -1353,8 +1367,9 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         const won = sg.combat?.status === "won";
         if (won) b.beats.push(mb.after[s.lang]);
         b.isConclusion = true;
-        b.outcome = won ? "win" : "flee";
-        b.outcomeLabel = won ? T.midbossWin(foe) : T.midbossFled(foe);
+        b.outcome = sg.quiet ? "done" : won ? "win" : "flee";
+        b.outcomeLabel = sg.quiet ? "" : won ? T.midbossWin(foe) : T.midbossFled(foe);
+        if (sg.quiet) b.cast = [];
         // 段階の終わりの夜は野営 (中ボスのあと)
         campBrief(s, b, changes);
         if (won && !sg.applied) {
@@ -1799,12 +1814,41 @@ function markFirstMeet(s: GameState, b: SceneBrief) {
 /** 野営をどう過ごしたかの一文 (AI を呼ばない野営でも、何があったかを会話窓に残す) */
 function campLine(s: GameState, talk: boolean): string {
   const ally = allyActive(s) ? allyName(s) : null;
+  const k = (Math.min(Math.max(s.tier, 1), 5) - 1) % 5; // 밤마다 다른 글 (야영은 다섯 번)
   if (s.lang === "ja") {
     if (!ally) return talk ? "焚き火を見つめながら、これまでのことを思い返した。" : "ひとりで夜通し見張りに立った。何事もなく夜が明けた。";
-    return talk ? `焚き火のそばで、${ally}と遅くまで話した。少しだけ、互いのことがわかった気がする。` : `${ally}を休ませ、ひとりで夜通し見張りに立った。何事もなく夜が明けた。`;
+    return talk
+      ? [
+          `焚き火のそばで、${ally}と遅くまで話した。少しだけ、互いのことがわかった気がする。`,
+          `ゆうべは火が消えるまで、${ally}と話した。たいした話ではなかったが、足が少し軽くなった。`,
+          `${ally}と交わしたゆうべの話が、歩いているあいだも頭に残っていた。`,
+          `ゆうべ火のそばで${ally}と交わした言葉のいくつかは、まだ耳に残っていた。`,
+          `${ally}と夜ふけまで話したせいで眠りは足りなかったが、心は前の日より軽かった。`,
+        ][k]
+      : [
+          `${ally}を休ませ、ひとりで夜通し見張りに立った。何事もなく夜が明けた。`,
+          `ゆうべはひとりで火の番をした。${ally}の寝息は静かで、夜が明けるまでだれも来なかった。`,
+          `夜通し見張りに立ったせいで、目が重かった。それでも体は前の日より軽かった。`,
+          `ゆうべは${ally}を先に休ませて、火のそばを守った。明け方に少し眠っただけで、体はずいぶん楽になった。`,
+          `ひとりで守った夜は静かだった。夜が明けると、${ally}が先に起きて荷をまとめていた。`,
+        ][k];
   }
   if (!ally) return talk ? "모닥불을 바라보며 지금까지의 일을 되짚었다." : "혼자 밤새 망을 봤다. 별일 없이 날이 밝았다.";
-  return talk ? `모닥불 곁에서 ${josa(ally, "과")} 늦게까지 이야기를 나눴다. 서로를 조금은 알게 된 것 같다.` : `${josa(ally, "을")} 재우고 혼자 밤새 망을 봤다. 별일 없이 날이 밝았다.`;
+  return talk
+    ? [
+        `모닥불 곁에서 ${josa(ally, "과")} 늦게까지 이야기를 나눴다. 서로를 조금은 알게 된 것 같다.`,
+        `지난밤에는 ${josa(ally, "과")} 불이 꺼질 때까지 이야기했다. 대단한 이야기는 아니었지만 걸음이 조금 가벼워졌다.`,
+        `${josa(ally, "과")} 나눈 지난밤의 이야기가 걷는 동안에도 머리에 남았다.`,
+        `지난밤 불 곁에서 ${josa(ally, "과")} 나눈 말 가운데 몇 마디는 아직 귀에 남아 있었다.`,
+        `${josa(ally, "과")} 밤늦도록 이야기한 탓에 잠은 모자랐지만, 마음은 전날보다 덜 무거웠다.`,
+      ][k]
+    : [
+        `${josa(ally, "을")} 재우고 혼자 밤새 망을 봤다. 별일 없이 날이 밝았다.`,
+        `지난밤에는 혼자 불을 지켰다. ${ally}의 숨소리는 고르게 들렸고, 날이 밝을 때까지 아무도 오지 않았다.`,
+        `밤새 망을 본 탓에 눈이 뻑뻑했다. 그래도 몸은 전날보다 가벼웠다.`,
+        `지난밤에는 ${josa(ally, "을")} 먼저 재우고 불 곁을 지켰다. 새벽녘에 잠깐 눈을 붙인 것만으로도 몸이 한결 나았다.`,
+        `혼자 지킨 밤은 조용했다. 날이 밝자 ${josa(ally, "이")} 먼저 일어나 짐을 꾸리고 있었다.`,
+      ][k];
 }
 
 /**

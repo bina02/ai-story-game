@@ -53,14 +53,17 @@ export type StoryPack = {
   meeting: { intro: string; after: string; memo: string };
   midboss: Record<string, MidbossStory>;
   /** 흑수 간부를 쓰러뜨렸을 때 */
-  blackhandDown: string;
-  camp: { night: string; leave: string; confess: string };
+  /** 여러 번 쓰러뜨릴 수 있으므로 차례대로 다른 글 */
+  blackhandDown: string[];
+  /** night: 단계마다 다른 밤 (1~5). road: 중간 보스가 없는 단계에서 그 땅을 떠나는 글. alone: 동료 없이 맞는 밤 */
+  camp: { night: string[]; road: string[]; alone: string; leave: string; confess: string };
   /** 동료가 선택지 직전에 건네는 한마디 ({x} = 선택지). trust / normal / cold */
   prefer: { rian: Record<"trust" | "normal" | "cold", string[]>; mira: Record<"trust" | "normal" | "cold", string[]> };
   noPrefer: { rian: string[]; mira: string[] };
   hiddenHint: string[];
   combat: { win: string[]; flee: string[]; lose: string[]; revived: string };
   betrayEnd: { win: string; flee: string };
+  /** 상인이 가까이 왔다는 귀띔 (단계마다 다른 글, 마지막은 즉위식 전야) */
   merchant: string[];
   interlude: string;
   finale: Record<string, string>;

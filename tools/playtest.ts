@@ -35,8 +35,9 @@ function pickChoice(s: GameState, p: Persona, r: { v: number }): number {
     const by = (m: Choice["moral"]) => cs.map((c, i) => (c.moral === m ? i : -1)).filter((i) => i >= 0);
     const hidden = bChoices(s, s.seg.id).findIndex((b) => b.hidden);
     if (p === "detective" && hidden >= 0) return hidden;
-    if (p === "good") { const g = by("good"); if (g.length) return g[Math.floor(rnd(r) * g.length)]; }
-    if (p === "evil") { const e = by("evil"); if (e.length) return e[Math.floor(rnd(r) * e.length)]; }
+    // 착한 사람은 착한 길이 없으면 나쁘지 않은 길을, 나쁜 사람은 그 반대를 고른다
+    if (p === "good") { const g = by("good").length ? by("good") : by("neutral"); if (g.length) return g[Math.floor(rnd(r) * g.length)]; }
+    if (p === "evil") { const e = by("evil").length ? by("evil") : by("neutral"); if (e.length) return e[Math.floor(rnd(r) * e.length)]; }
     if (p === "brawler") return 0;
     return any();
   }
@@ -48,6 +49,9 @@ function shopAction(s: GameState, p: Persona): Action {
   const shop = s.shop!;
   const left = shop.stock.filter((x) => !shop.bought.includes(x.item) && x.price <= s.gold);
   const potions = s.bag.filter((x) => x === "potion" || x === "hi_potion").length;
+  // 증거를 파는 날에는 증거부터 산다 (평범한 플레이어라면 그럴 것이다)
+  const info = left.find((x) => item(x.item).flag);
+  if (info) return { type: "buy", itemId: info.item };
   const pot = left.find((x) => item(x.item).heal && s.bag.length < 5);
   if (pot && potions < 2) return { type: "buy", itemId: pot.item };
   const score = (id: string) => { const it = item(id); return (it.atk ?? 0) * 2 + (it.def ?? 0) * 2 + (it.maxHp ?? 0) / 10 + (it.crit ?? 0) / 5 + (it.hit ?? 0) / 5; };

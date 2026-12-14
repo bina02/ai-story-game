@@ -106,8 +106,8 @@ function eventScene(P: StoryPack, s: GameState, b: SceneBrief, parts: string[]) 
       parts.push(st.intro);
       break;
     case 2:
+      // 동료의 조언은 결단 (선택 B) 앞에서만 한다. 선택 A 앞에서까지 하면 한 판에 열 번 가까이 같은 꼴의 말이 나온다
       if (st.ask) parts.push(st.ask);
-      parts.push(preferLine(P, s, b));
       break;
     case 3: {
       const i = Math.max(0, ["front", "probe", "wile"].indexOf(sg.approach ?? "front"));
@@ -162,10 +162,17 @@ export function scriptTurn(s: GameState, b: SceneBrief): TurnProposal {
       if (!b.isConclusion) parts.push(m?.intro ?? def?.intro[s.lang] ?? b.premise);
       else {
         const won = sg.combat?.status === "won";
-        parts.push(won ? (m?.win ?? def?.after[s.lang] ?? "") : (m?.fled ?? rot(P.combat.flee, s)));
-        if (b.tags.includes("blackhand")) parts.push(P.blackhandDown);
+        const t = Math.min(s.tier, 5) - 1;
+        // 중간 보스가 없는 단계: 싸움 없이 그 땅을 떠나 밤을 맞는다
+        if (sg.quiet) parts.push(P.camp.road[t === 0 ? 0 : 1] ?? "");
+        else parts.push(won ? (m?.win ?? def?.after[s.lang] ?? "") : (m?.fled ?? rot(P.combat.flee, s)));
+        if (b.tags.includes("blackhand")) {
+          const n = Object.keys(s.flags).filter((k) => k.startsWith("down_mb_") && s.flags[k]).length;
+          parts.push(P.blackhandDown[Math.max(0, n - 1) % P.blackhandDown.length]);
+        }
         if (b.tags.includes("leave")) parts.push(P.camp.leave);
-        if (b.tags.includes("camp")) parts.push(P.camp.night);
+        if (b.tags.includes("camp")) parts.push(P.camp.night[t % P.camp.night.length]);
+        else if (sg.quiet && !b.tags.includes("leave")) parts.push(P.camp.alone);
         if (b.tags.includes("confess")) parts.push(P.camp.confess);
       }
       break;
@@ -200,7 +207,8 @@ export function scriptTurn(s: GameState, b: SceneBrief): TurnProposal {
         if (b.tags.includes("tower_win")) parts.push(f.tower_win);
         if (b.lastCombat?.result === "win" && !b.tags.includes("tower_win")) parts.push(f.knight_down);
         else parts.push(f.throne_enter);
-        parts.push(f.eclipse);
+        // 대전에서 재의 기사와 먼저 싸웠다면 일식은 이미 그 장면에서 시작됐다 (같은 문장을 두 번 쓰지 않는다)
+        if (!(b.lastCombat?.result === "win" && !b.tags.includes("tower_win"))) parts.push(f.eclipse);
         for (const t of ["evidence_strong", "evidence_weak", "evidence_none", "king", "heir", "ada", "rine", "sera_letter", "rebels", "knights"]) if (b.tags.includes(t)) parts.push(f[t]);
         parts.push(reunionLine(P, s, "throne"));
         for (const t of ["volg_note", "volg_letter"]) if (b.tags.includes(t)) parts.push(f[t]);
@@ -214,7 +222,7 @@ export function scriptTurn(s: GameState, b: SceneBrief): TurnProposal {
       break;
   }
   if (b.lastCombat?.revived) parts.push(P.combat.revived);
-  if (b.tags.includes("merchant") && (b.isConclusion || sg.kind === "interlude")) parts.push(rot(P.merchant, s));
+  if (b.tags.includes("merchant") && (b.isConclusion || sg.kind === "interlude")) parts.push(P.merchant[sg.kind === "interlude" ? P.merchant.length - 1 : (Math.min(s.tier, 5) - 1) % P.merchant.length]);
   const scene = render(parts.filter(Boolean).join("\n"), s);
   return { scene, mentions: [], state_changes: [], choices, summary_update: null };
 }

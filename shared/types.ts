@@ -45,6 +45,7 @@ export type Segment = {
   twisted?: boolean; // 反転の効果を反映済み
   threat?: boolean; // この事件で人物を脅した (悪の選択をした)
   wanted?: boolean; // ミラが検問所で正面から動いた (お尋ね者なので成功判定 -10%)
+  quiet?: boolean; // 중간 보스가 없는 단계의 끝 (싸움 없이 야영만 한다)
   camped?: boolean; // この区間の野営を済ませた
   cameo?: string | null;
   cameoSeen?: boolean; // カメオの人物が記憶を得た // 同じ段階の別の事件の人物が顔を出す (出なくてもよい)
