@@ -52,7 +52,7 @@ describe("別々に始まるオープニング", () => {
     for (const char of ["rian", "mira"] as const) {
       const { state } = await play(char, 3, { until: (s) => s.seg.kind !== "opening" });
       const op = briefs.filter((x) => x.kind === "opening");
-      expect(op.length).toBe(2);
+      expect(op.length).toBe(3);
       expect(op[0].b.npcs).toHaveLength(0);
       expect(op[0].b.extra.join()).toContain("まだ相棒");
       expect(op[0].b.premise).toContain(char === "rian" ? "城門の外" : "北の塔の地下");
@@ -120,7 +120,8 @@ describe("国境の村の終わりの出会い", () => {
 describe("野営と信頼", () => {
   it("野営で話すと信頼 +5、相棒は選択 A・B の前に好みを言う", async () => {
     let talked = 0;
-    const { state } = await play("rian", 7, {
+    // ほかの選択は乱数で選ぶので、信頼が下がる事件を引かない種を使う (オープニングが3場面になって種を替えた)
+    const { state } = await play("rian", 11, {
       until: (s) => s.tier >= 4,
       pick: (s) => {
         const t = s.choices.find((c) => c.fixed === "camp_talk");

@@ -153,7 +153,7 @@ export function demoTurn(s: GameState, b: SceneBrief): TurnProposal {
   let merchant = false;
   for (const x of b.extra) {
     if (/ロッコ|로코/.test(x)) { merchant = true; continue; }
-    if (/チュートリアル|튜토리얼|運命|운명|^[①②③④⑤]|プレイヤーは|플레이어는|숨은 사정|隠れた事情|まだ明かさない|아직 밝히지/.test(x)) continue;
+    if (/チュートリアル|튜토리얼|運命|운명|^[①②③④⑤]|プレイヤーは|플레이어는|プレイヤーが選んだ|플레이어가 고른|まだ戦いにならない|아직 싸움이 되지|숨은 사정|隠れた事情|まだ明かさない|아직 밝히지/.test(x)) continue;
     lines.push(x);
   }
   if (merchant) lines.push(T.merchant);

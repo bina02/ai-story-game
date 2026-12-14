@@ -101,8 +101,16 @@ const TXT = {
     escaped: "追っ手を振り切り、王都を脱出した",
     escapedMira: "城壁の割れ目から、南の国境へ逃げ延びた",
     tutorial: {
-      rian: "どの選択肢を選んでも、この後、旅人の左手を改めていた追っ手が、布を巻いたリアンの左手に目を留めて襲ってくる（チュートリアルの戦闘）。旅人の列と、追っ手が手のひらを改める様子、列が少しずつ近づく緊張を場面に入れること。",
-      mira: "どの選択肢を選んでも、この後すぐ北の塔の看守たちが追いついてくる（城壁の割れ目での脱出の戦い。チュートリアルの戦闘）。足音と松明の気配を場面に入れること。",
+      rian: "この場面ではまだ戦いにならない。旅人の列と、追っ手が手のひらをひとりずつ改める様子、自分の番が少しずつ近づく緊張を描く。選択肢は、この場をどう切り抜けようとするか（例: 列を抜けて別の門を探す、ほかの旅人に紛れて手を隠す、堂々と布を巻いたまま通ろうとする）。",
+      mira: "この場面ではまだ戦いにならない。足音と松明の気配が近づく中、どう逃げるかを選ばせる（例: 城壁の割れ目へ走る、物陰でやり過ごす、光の魔法で目をくらませる）。",
+    } as Record<PlayableId, string>,
+    tutorialFound: {
+      rian: "列はゆっくり進む。布を巻いた左手に、追っ手の視線が止まった。「おい、布を解け。左手を見せろ」",
+      mira: "物陰を抜けた先で、松明の光が行く手をふさいだ。「いたぞ、脱獄だ！」",
+    } as Record<PlayableId, string>,
+    tutorialClash: {
+      rian: "まずプレイヤーが選んだ行動とその結果を描く（途中まではうまくいく）。そのあと、布を巻いた左手が追っ手の目に留まり、「布を解け。左手を見せろ」と剣を抜かれるまでを書いて場面を終える。次は戦闘（チュートリアル）。選択肢は出さない。",
+      mira: "まずプレイヤーが選んだ行動とその結果を描く（途中まではうまくいく）。そのあと、北の塔の看守に見つかり、「脱獄だ」と行く手をふさがれるまでを書いて場面を終える。次は戦闘（チュートリアル）。選択肢は出さない。",
     } as Record<PlayableId, string>,
     meeting: "出会い",
     midboss: (e: string) => `立ちはだかる${e}`,
@@ -184,8 +192,16 @@ const TXT = {
     escaped: "추격대를 따돌리고 왕도를 빠져나왔다",
     escapedMira: "성벽 틈으로 빠져나와 남쪽 국경으로 달아났다",
     tutorial: {
-      rian: "어느 선택지를 골라도 이 뒤, 여행자들의 왼손을 살피던 추격대가 천을 감은 리안의 왼손에 눈을 멈추고 덮쳐 온다(튜토리얼 전투). 여행자들의 줄, 추격대가 손바닥을 살피는 모습, 줄이 조금씩 줄어드는 긴장을 장면에 넣을 것.",
-      mira: "어느 선택지를 골라도 이 뒤 곧바로 북탑의 간수들이 쫓아온다(성벽 틈에서 벌어지는 탈출 전투. 튜토리얼 전투). 발소리와 횃불의 기척을 장면에 넣을 것.",
+      rian: "이 장면에서는 아직 싸움이 되지 않는다. 여행자들의 줄, 추격대가 한 사람씩 손바닥을 살피는 모습, 자기 차례가 조금씩 다가오는 긴장을 그린다. 선택지는 이 자리를 어떻게 빠져나갈지(예: 줄을 빠져나와 다른 문을 찾는다, 다른 여행자들 틈에 섞여 손을 숨긴다, 천을 감은 채 당당하게 지나가려 한다).",
+      mira: "이 장면에서는 아직 싸움이 되지 않는다. 발소리와 횃불의 기척이 다가오는 가운데 어떻게 달아날지 고르게 한다(예: 성벽 틈으로 달린다, 그늘에 숨어 지나가길 기다린다, 빛 마법으로 눈을 멀게 한다).",
+    } as Record<PlayableId, string>,
+    tutorialFound: {
+      rian: "줄이 천천히 줄어든다. 천을 감은 왼손에 추격대의 시선이 멎는다. \"이봐, 그 천 풀어. 왼손을 보여.\"",
+      mira: "그늘을 빠져나온 곳에서 횃불 빛이 길을 막는다. \"찾았다, 탈옥이다!\"",
+    } as Record<PlayableId, string>,
+    tutorialClash: {
+      rian: "먼저 플레이어가 고른 행동과 그 결과를 그린다(중간까지는 잘 풀린다). 그 뒤 천을 감은 왼손이 추격대의 눈에 띄어 \"그 천 풀어. 왼손을 보여\" 하며 칼을 뽑는 데까지 쓰고 장면을 끝낸다. 다음은 전투(튜토리얼). 선택지는 내지 않는다.",
+      mira: "먼저 플레이어가 고른 행동과 그 결과를 그린다(중간까지는 잘 풀린다). 그 뒤 북탑 간수에게 들켜 \"탈옥이다\" 하며 길이 막히는 데까지 쓰고 장면을 끝낸다. 다음은 전투(튜토리얼). 선택지는 내지 않는다.",
     } as Record<PlayableId, string>,
     meeting: "만남",
     midboss: (e: string) => `가로막는 ${e}`,
@@ -297,7 +313,7 @@ export function createInitialState(characterId: PlayableId, lang: Lang, seed: nu
     tier: 1,
     phase: "story",
     pending: null,
-    seg: seg("opening", "opening", null, 2),
+    seg: seg("opening", "opening", null, 3),
     queuedSeg: null,
     hp: 100,
     mind: b.mind,
@@ -562,7 +578,7 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
       }
     }
   }
-  if (s.seg.kind === "opening" && s.seg.step === 1) {
+  if (s.seg.kind === "opening" && s.seg.step === 1 && s.seg.total < 3) {
     // どの選択の後も追っ手が襲ってくる (チュートリアル戦闘。ミラは北の塔の看守)
     const foe = s.characterId === "mira" ? "tower_guard" : "pursuer";
     s.seg.combat = { enemy: foe, status: "pending" };
@@ -585,7 +601,7 @@ async function onContinue(s: GameState, ai: AiPort, changes: ChangeView[]): Prom
       const sc = s.seg.combat;
       if (!sc) throw new ActionError("bad_action");
       sc.status = "pending";
-      beginCombat(s, sc.enemy, s.seg.kind === "event" ? eventCombatOpts(s) : finaleCombatOpts(s, sc.enemy));
+      beginCombat(s, sc.enemy, s.seg.kind === "event" ? eventCombatOpts(s) : s.seg.kind === "opening" ? { fixedHp: 15 } : finaleCombatOpts(s, sc.enemy));
       return "";
     }
     case "story":
@@ -1271,7 +1287,18 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       const mira = s.characterId === "mira";
       b = blankBrief(s, mira ? T.openingMira : T.opening, OPENING[s.characterId], PREMISE, placeName(s, mira ? "north_tower" : "castle_gate"));
       if (s.companion) b.extra.push(aloneExtra(s));
-      if (sg.step === 1) {
+      if (sg.step === 1 && sg.total >= 3) {
+        b.extra.push(T.tutorial[s.characterId]);
+      } else if (sg.step === 2 && sg.total >= 3) {
+        // 選んだ行動の結果 → 見つかって戦いになるまで (次は戦闘)
+        const foe = mira ? "tower_guard" : "pursuer";
+        sg.combat = { enemy: foe, status: "none" };
+        b.enemy = enemyName(foe);
+        b.combatNext = enemyName(foe);
+        b.extra.push(T.tutorialClash[s.characterId]);
+        b.beats.push(T.tutorialFound[s.characterId]);
+      } else if (sg.step === 1) {
+        // 古いセーブ (2場面の始まり): 選べばすぐ戦闘
         b.enemy = enemyName(mira ? "tower_guard" : "pursuer");
         b.extra.push(T.tutorial[s.characterId]);
       } else {
