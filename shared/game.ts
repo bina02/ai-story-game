@@ -2,6 +2,7 @@
 // 状態の唯一の持ち主はこのコード。AI は「場面の文章と選択肢と小さな変化の提案」だけを書く (AiPort)。
 // 地図・戦闘・商店・事件の抽選・裏切り判定・エンディング系列はすべてここでコードが決める。
 
+import { combatIntro } from "./data/engage";
 import { combatRound, startCombat, type CombatOpts } from "./combat";
 import { endingFamily } from "./data/endings";
 import { ALIGN_EVENTS, eventDef, EVENTS, QUIET_DAY, type Cond, type Effect, type EventDef, type OutcomeId } from "./data/events";
@@ -100,7 +101,7 @@ const TXT = {
     escaped: "追っ手を振り切り、王都を脱出した",
     escapedMira: "城壁の割れ目から、南の国境へ逃げ延びた",
     tutorial: {
-      rian: "どの選択肢を選んでも、この後すぐ宰相の追っ手が「左手を見せろ」と襲ってくる（チュートリアルの戦闘）。追っ手の気配を場面に入れること。",
+      rian: "どの選択肢を選んでも、この後、旅人の左手を改めていた追っ手が、布を巻いたリアンの左手に目を留めて襲ってくる（チュートリアルの戦闘）。旅人の列と、追っ手が手のひらを改める様子、列が少しずつ近づく緊張を場面に入れること。",
       mira: "どの選択肢を選んでも、この後すぐ北の塔の看守たちが追いついてくる（城壁の割れ目での脱出の戦い。チュートリアルの戦闘）。足音と松明の気配を場面に入れること。",
     } as Record<PlayableId, string>,
     meeting: "出会い",
@@ -183,7 +184,7 @@ const TXT = {
     escaped: "추격대를 따돌리고 왕도를 빠져나왔다",
     escapedMira: "성벽 틈으로 빠져나와 남쪽 국경으로 달아났다",
     tutorial: {
-      rian: "어느 선택지를 골라도 이 뒤 곧바로 재상의 추격대가 \"왼손을 보여라\"며 덮쳐 온다(튜토리얼 전투). 추격대의 기척을 장면에 넣을 것.",
+      rian: "어느 선택지를 골라도 이 뒤, 여행자들의 왼손을 살피던 추격대가 천을 감은 리안의 왼손에 눈을 멈추고 덮쳐 온다(튜토리얼 전투). 여행자들의 줄, 추격대가 손바닥을 살피는 모습, 줄이 조금씩 줄어드는 긴장을 장면에 넣을 것.",
       mira: "어느 선택지를 골라도 이 뒤 곧바로 북탑의 간수들이 쫓아온다(성벽 틈에서 벌어지는 탈출 전투. 튜토리얼 전투). 발소리와 횃불의 기척을 장면에 넣을 것.",
     } as Record<PlayableId, string>,
     meeting: "만남",
@@ -554,7 +555,7 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
         const noFight = ev.id === "rm_zaid" && !!s.flags.spy_freed;
         if (opt.fight && !noFight && ev.combat && s.seg.combat?.status === "none") {
           s.seg.combat.status = "pending";
-          beginCombat(s, ev.combat.enemy, eventCombatOpts(s));
+          beginCombat(s, ev.combat.enemy, eventCombatOpts(s), c.text);
           return "";
         }
         return storyStep(s, c.text, ai, changes);
@@ -565,12 +566,12 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
     // どの選択の後も追っ手が襲ってくる (チュートリアル戦闘。ミラは北の塔の看守)
     const foe = s.characterId === "mira" ? "tower_guard" : "pursuer";
     s.seg.combat = { enemy: foe, status: "pending" };
-    beginCombat(s, foe, { fixedHp: 15 });
+    beginCombat(s, foe, { fixedHp: 15 }, c.text);
     return "";
   }
   if (c.startsCombat && s.seg.combat && s.seg.combat.status === "none") {
     s.seg.combat.status = "pending";
-    beginCombat(s, s.seg.combat.enemy);
+    beginCombat(s, s.seg.combat.enemy, undefined, c.text);
     return "";
   }
   return storyStep(s, c.text, ai, changes);
@@ -599,8 +600,9 @@ async function onContinue(s: GameState, ai: AiPort, changes: ChangeView[]): Prom
   }
 }
 
-function beginCombat(s: GameState, enemyId: string, opts?: CombatOpts) {
-  startCombat(s, enemyId, opts);
+function beginCombat(s: GameState, enemyId: string, opts?: CombatOpts, choice?: string | null) {
+  const c = startCombat(s, enemyId, opts);
+  c.intro = combatIntro(s, enemyId, choice);
   s.choices = [];
   s.pending = null;
 }
@@ -1135,7 +1137,7 @@ async function onApproach(s: GameState, i: number, text: string, ai: AiPort, cha
   // 正面から行くと、その場で戦いになる
   if (sg.approach === "front" && ev.combat?.start === "choice" && sg.combat?.status === "none") {
     sg.combat.status = "pending";
-    beginCombat(s, ev.combat.enemy, eventCombatOpts(s));
+    beginCombat(s, ev.combat.enemy, eventCombatOpts(s), text);
     return "";
   }
   return storyStep(s, text, ai, changes);
@@ -1674,11 +1676,23 @@ function toChoices(s: GameState, b: SceneBrief, p: TurnProposal): Choice[] {
   return cs;
 }
 
+/** 初めて会う人物に印をつけ、この場面のあとは名前を知っていることにする */
+function markFirstMeet(s: GameState, b: SceneBrief) {
+  const known = new Set(s.introduced ?? []);
+  const people = [...b.npcs, ...(b.cast ?? []), ...(b.cameo ? [b.cameo] : [])];
+  for (const p of people) {
+    p.firstMeet = !known.has(p.id);
+    known.add(p.id);
+  }
+  s.introduced = [...known];
+}
+
 async function storyStep(s: GameState, choiceText: string | null, ai: AiPort, changes: ChangeView[]): Promise<string> {
   s.phase = "story";
   s.seg.step += 1;
   s.turn += 1;
   const b = buildBrief(s, choiceText, changes);
+  markFirstMeet(s, b);
   if (s.arrived) {
     b.extra.unshift(TXT[s.lang].fated(b.place));
     s.arrived = false;

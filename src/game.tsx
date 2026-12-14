@@ -531,6 +531,10 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
   const meImg = useImage(IMG.char(s.characterId));
   const allyImg = useImage(s.companion ? IMG.char(s.companion.id) : null);
   const place = placeOf(s);
+  // 戦う理由を先に見せる (1ラウンド目の前だけ。「戦う」を押すと戦闘の画面になる)
+  const introKey = `${s.day}-${s.seg.kind}-${s.seg.id}-${c.enemy}-${c.maxHp}`;
+  const [introDone, setIntroDone] = useState<string | null>(null);
+  const showIntro = !!c.intro && c.round === 1 && !c.fx?.length && !c.result && introDone !== introKey;
   const stageBg = useImage(BATTLE_BG[c.enemy] ? IMG.battle(BATTLE_BG[c.enemy]) : null, place ? IMG.bg(place) : null);
   // 演出が終わるまで、新しい記録と結果は出さない
   const shown = playing ? c.log.slice(0, c.log.length - lines.length) : c.log;
@@ -603,6 +607,17 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
         {anim.shot && <div className={`shot shot-${anim.shot}`} key={`${anim.shot}-${floats.length}`} />}
         {anim.flash && <div className={`flash flash-${anim.flash}`} key={`f-${floats.length}`} />}
       </div>
+      {showIntro && c.intro ? (
+        <>
+          <section className="dialog-box combat-intro" aria-live="polite">
+            <strong className="combat-intro-title">⚔ {c.intro.title}</strong>
+            {c.intro.choice && <p className="combat-intro-choice">▶ {c.intro.choice}</p>}
+            <p className="combat-intro-text">{c.intro.text}</p>
+          </section>
+          <button className="btn primary danger combat-intro-go" onClick={() => setIntroDone(introKey)}>{t.fight}</button>
+        </>
+      ) : (
+      <>
       <ul className="combat-log" aria-live="polite">
         {recent.map((l, i) => (
           <li key={`${c.round}-${i}`} className={!playing && lines.includes(l) && i >= recent.length - lines.length ? "new" : ""}>{l}</li>
@@ -655,6 +670,8 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
           )}
         </div>
       )}
+      </>
+      )}
       <p className="note">{t.combatNote}</p>
     </section>
   );
@@ -672,6 +689,20 @@ function ItemLine({ it, lang, t }: { it: ItemDef; lang: Lang; t: UIText }) {
 
 function ShopView({ t, s, busy, changes, onAction }: { t: UIText; s: GameState; busy: boolean; changes: ChangeView[]; onAction: (a: Action) => void }) {
   const shop = s.shop!;
+  // 店を開く前に、商人が来たことを会話窓で知らせる (何も買っていないときだけ)
+  const arrivalKey = `${s.turn}-${shop.then}-${shop.stock.map((x) => x.item).join(",")}`;
+  const [arrived, setArrived] = useState<string | null>(null);
+  if (shop.arrival && !shop.bought.length && arrived !== arrivalKey) {
+    return (
+      <section className="shop">
+        <section className="dialog-box combat-intro" aria-live="polite">
+          <strong className="combat-intro-title">🔔 {shop.arrival.title}</strong>
+          <p className="combat-intro-text">{shop.arrival.text}</p>
+        </section>
+        <button className="btn primary combat-intro-go" onClick={() => setArrived(arrivalKey)}>{t.openShop}</button>
+      </section>
+    );
+  }
   return (
     <section className="shop">
       <h2>{shop.dark ? t.darkShopTitle : t.shopTitle}</h2>

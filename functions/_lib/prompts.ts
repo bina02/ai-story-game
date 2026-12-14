@@ -35,6 +35,7 @@ const SYSTEM_RULES_BODY = `あなたは選択式ノベルゲームのゲーム�
 - npcs の betray_hint=true の人物は、この事件の最後に裏切るかもしれない。露骨にせず、怪しい素振りを少しずつ混ぜる。
 - npcs の affinity はプレイヤーへの好感度（-100〜100）。態度に反映する。
 - extra はこの場面で必ず起きること。
+- firstMeet: true の人物（npcs・cast・cameo）は、主人公がこの場面で初めて会う。いきなり名前で書かない。まず見た目・仕事・しぐさで存在を見せ（例:「宿のおかみらしい女」「帳場の奥で客を見ている女」）、名前は本人が名乗るか、ほかの人がその名で呼ぶ台詞で初めて出す。名乗る前の地の文では名前を使わない。premise や hook に名前が書いてあっても、それは書き手向けの情報。firstMeet でない人物は名前で書いてよい。
 - cast はこの事件だけの人物（id・名前・身の上）。身の上と食い違うことを書かない。身の上の隠れた部分は反転（step 3）まで明かさない。
 - cameo がある: 同じ段階の別の場所の人物。この事件のあいだに一度だけ、短く顔を出してもよい（出さなくてもよい）。主役にせず、事件の結末を変えず、身の上と食い違うことを書かない。
 - 記憶カード: npcs・cast の memory はその人物の日記帳（番号つき）。人物が知っているのは日記帳とこの場面で起きたことだけ。日記帳にない出来事・人物を「覚えている」ように書かない。
@@ -203,7 +204,7 @@ export function turnInput(s: GameState, b: SceneBrief): string {
       fixed_choices: b.fixedChoices,
       need_combat_choice: b.needsCombatChoice,
       enemy: b.enemy,
-      npcs: b.npcs.map((n) => ({ id: n.id, name: n.name, role: n.role, speech: n.speech, personality: n.personality, affinity: n.affinity, betray_hint: n.betrayHint, ...(n.examples ? { examples: n.examples } : {}), ...(n.memory ? { memory: n.memory } : {}) })),
+      npcs: b.npcs.map((n) => ({ id: n.id, name: n.name, role: n.role, speech: n.speech, personality: n.personality, affinity: n.affinity, betray_hint: n.betrayHint, ...(n.examples ? { examples: n.examples } : {}), ...(n.memory ? { memory: n.memory } : {}), ...(n.firstMeet ? { firstMeet: true } : {}) })),
       last_combat: b.lastCombat,
       extra: b.extra,
       beats: b.beats,

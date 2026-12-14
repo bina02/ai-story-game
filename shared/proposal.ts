@@ -59,7 +59,7 @@ export type SceneBrief = {
   combatNext: string | null; // この場面のあと戦闘が始まる (敵の名前)
   fixedChoices: string[] | null; // コードが選択肢を出す (AI は choices を空にする)
   fixedIds?: FixedChoice[] | null; // (AI には渡さない) 固定の選択肢の種類
-  npcs: { id: string; name: string; role: string; speech: string; personality: string; affinity: number; betrayHint: boolean; memory?: { id: string; text: string }[]; examples?: string[] }[];
+  npcs: { id: string; name: string; role: string; speech: string; personality: string; affinity: number; betrayHint: boolean; memory?: { id: string; text: string }[]; examples?: string[]; firstMeet?: boolean }[];
   enemy: string | null;
   lastCombat: { enemy: string; result: string; rounds: number; revived: string | null } | null;
   choiceText: string | null; // 直前のプレイヤーの選択
@@ -67,9 +67,9 @@ export type SceneBrief = {
   /** この場面に必ず入れる描写・台詞 (AIは言い回しを整えてよい。デモはそのまま出す) */
   beats: string[];
   /** この事件だけの人物 (名前と身の上)。名前のある人物として出してよい */
-  cast?: { id: string; name: string; story: string; memory?: { id: string; text: string }[] }[];
+  cast?: { id: string; name: string; story: string; memory?: { id: string; text: string }[]; firstMeet?: boolean }[];
   /** 同じ段階の別の場所の人物。一度だけ短く顔を出してもよい (必須ではない) */
-  cameo?: { id: string; name: string; story: string } | null;
+  cameo?: { id: string; name: string; story: string; firstMeet?: boolean } | null;
 };
 
 /** エンディングの入力 */
