@@ -6,6 +6,7 @@ import { josa } from "./josa";
 import { combatIntro } from "./data/engage";
 import { combatRound, startCombat, type CombatOpts } from "./combat";
 import { endingFamily } from "./data/endings";
+import { bMoral } from "./data/moral";
 import { ALIGN_EVENTS, eventDef, EVENTS, QUIET_DAY, type Cond, type Effect, type EventDef, type OutcomeId } from "./data/events";
 import { BAG_MAX, item, ITEMS } from "./data/items";
 import { isBlackHandBoss, midBoss, MIDBOSSES, VOLG_PER_BLACKHAND } from "./data/midbosses";
@@ -73,6 +74,8 @@ import { buy, equip, giveItem, makeDarkShop, makeShop, rollMerchant, sell, useIt
 import type { Action, ChangeView, Choice, EndReason, FixedChoice, GameState, Segment, TurnView } from "./types";
 import { wantsChoices } from "./validate";
 
+/** 事件の決断 (選択 B) で善悪どちらかを選んだときに動く性向 */
+export const DECISION_ALIGN = 15;
 export const RECENT_SCENES = 4;
 export const PRE_CAPITAL_MERCHANT = true;
 /** 即位式の前夜に野営して回復する体力 */
@@ -491,13 +494,14 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
   s.keyChoices = [...s.keyChoices, { turn: s.turn, text: c.text }].slice(-12);
   s.choices = [];
   if (c.moral !== "neutral") {
-    const d = (c.moral === "good" ? 1 : -1) * (c.moralSize === "big" ? 10 : 5);
+    // 事件の決断は旅に5回しかないので、重く数える
+    const d = (c.moral === "good" ? 1 : -1) * (c.fixed ? DECISION_ALIGN : c.moralSize === "big" ? 10 : 5);
     changeAlignment(s, d, TXT[s.lang].moralReason(c.text), changes);
   }
   // 事件の中で悪い手段を選んだら、その事件の人物は脅されたと覚えている
-  if (c.moral === "evil" && s.seg.kind === "event") s.seg.threat = true;
+  if (c.moral === "evil" && s.seg.kind === "event" && !c.fixed) s.seg.threat = true;
   // 大きな悪行は相棒の信頼を損なう
-  if (c.moral === "evil" && c.moralSize === "big") trustNote(s, addTrust(s, TRUST_EVIL), c.text, changes);
+  if (c.moral === "evil" && c.moralSize === "big" && !c.fixed) trustNote(s, addTrust(s, TRUST_EVIL), c.text, changes);
   if (c.fixed) {
     switch (c.fixed) {
       case "to_tower":
@@ -1502,6 +1506,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         const bs = bChoices(s, ev.id);
         b.fixedChoices = bs.map((x, i) => storyLabel(s, ev.id, "b", i) ?? soloLabel(s, ev.id, "b", i) ?? x.label[s.lang]);
         b.fixedIds = bs.map((_, i) => `b${i}` as FixedChoice);
+        b.fixedMoral = bs.map((_, i) => bMoral(ev.id, i));
         if (bs.some((x) => x.hidden)) {
           b.extra.push(HIDDEN_NOTE(s.lang));
           b.tags.push("hidden");
@@ -1730,8 +1735,8 @@ function toChoices(s: GameState, b: SceneBrief, p: TurnProposal): Choice[] {
       tag: i === 0 ? "bold" : "careful",
       action: "move",
       target: "none",
-      moral: "neutral",
-      moralSize: "small",
+      moral: b.fixedMoral?.[i] ?? "neutral",
+      moralSize: b.fixedMoral?.[i] && b.fixedMoral[i] !== "neutral" ? "big" : "small",
       startsCombat: false,
       fixed: kinds[i],
     }));

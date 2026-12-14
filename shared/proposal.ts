@@ -59,6 +59,7 @@ export type SceneBrief = {
   combatNext: string | null; // この場面のあと戦闘が始まる (敵の名前)
   fixedChoices: string[] | null; // コードが選択肢を出す (AI は choices を空にする)
   fixedIds?: FixedChoice[] | null; // (AI には渡さない) 固定の選択肢の種類
+  fixedMoral?: Moral[] | null; // 決断の善悪 (性向が動く)
   npcs: { id: string; name: string; role: string; speech: string; personality: string; affinity: number; betrayHint: boolean; memory?: { id: string; text: string }[]; examples?: string[]; firstMeet?: boolean }[];
   enemy: string | null;
   lastCombat: { enemy: string; result: string; rounds: number; revived: string | null } | null;

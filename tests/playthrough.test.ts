@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { scriptEnding as demoEnding, scriptTurn as demoTurn } from "../shared/story";
 import { MAPS } from "../shared/data/world";
 import { act, startGame, type AiPort } from "../shared/game";
-import { MAX_TURNS } from "../shared/rules";
+import { DAWN_TRUST, MAX_TURNS } from "../shared/rules";
 import { item } from "../shared/data/items";
 import type { Action, GameState } from "../shared/types";
 import type { Lang } from "../shared/i18n";
@@ -103,11 +103,29 @@ describe("遊び方で結末が変わる", () => {
       for (const style of ["fight", "flee", "evil", "good"] as const) {
         const { state } = await autoplay(seed % 2 ? "rian" : "mira", "ja", seed, style);
         fams.add(state.ending!.family);
+        // 「暁の戴冠式」は相棒と最後まで歩き、信頼が厚いときだけ
+        if (state.ending!.family === "dawn_coronation") {
+          expect(state.companion?.left).toBeFalsy();
+          expect(state.companion!.trust).toBeGreaterThanOrEqual(DAWN_TRUST);
+        }
       }
     }
     expect(fams.size).toBeGreaterThanOrEqual(3);
-    expect(fams.has("dawn_coronation")).toBe(false); // 協働専用
   });
 });
 
 export type { GameState };
+
+describe("決断で性向が動く", () => {
+  it("悪い決断を重ねれば -60 に、善い決断を重ねれば +30 に届くことがある", async () => {
+    let low = 0;
+    let high = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const char = seed % 2 ? "rian" : "mira";
+      low = Math.min(low, (await autoplay(char, "ko", seed, "evil")).state.alignment);
+      high = Math.max(high, (await autoplay(char, "ko", seed, "good")).state.alignment);
+    }
+    expect(low).toBeLessThanOrEqual(-60);
+    expect(high).toBeGreaterThanOrEqual(30);
+  });
+});
