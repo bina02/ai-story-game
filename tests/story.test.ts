@@ -83,3 +83,47 @@ describe("書いておいた文章", () => {
     }
   });
 });
+
+import { act, startGame } from "../shared/game";
+import { storyWriter } from "../shared/story/port";
+import type { Action } from "../shared/types";
+
+describe("最後まで遊んでも、文章に穴がない", () => {
+  it("どの場面にも文章があり、かっこや抜けが残らない", async () => {
+    const seen = new Set<string>();
+    const fams = new Set<string>();
+    for (let seed = 1; seed <= 120; seed++) {
+      const lang = seed % 2 ? "ko" : "ja";
+      const other = lang === "ko" ? /[ぁ-んァ-ヶ]/ : /[가-힣]/;
+      let { state, view } = await startGame(seed % 4 < 2 ? "rian" : "mira", lang, seed, storyWriter);
+      let n = seed;
+      for (let i = 0; i < 600 && !state.ended; i++) {
+        const where = `seed ${seed} ${state.seg.kind}:${state.seg.id} step ${state.seg.step}`;
+        expect(view.scene, where).not.toMatch(/[\[\]{}]|undefined|null/);
+        expect(view.scene, where).not.toMatch(other);
+        if (state.seg.kind === "event") seen.add(state.seg.id);
+        let a: Action;
+        if (state.phase === "combat") a = state.combat!.result ? { type: "continue" } : { type: "combat", move: seed % 7 === 0 ? "flee" : "attack" };
+        else if (state.phase === "shop") a = { type: "leave_shop" };
+        else if (state.choices.length) {
+          for (const c of state.choices) expect(c.text, where).not.toMatch(/[\[\]{}]|undefined/);
+          a = { type: "choose", choiceId: state.choices[n++ % state.choices.length].id };
+          const r = await act(state, a, storyWriter);
+          // 選んだあとは、かならず続きの文章か戦いがある
+          if (!r.state.ended && !r.state.pending && r.state.phase !== "combat" && r.state.phase !== "shop") expect(r.view.scene.length, where).toBeGreaterThan(10);
+          ({ state, view } = r);
+          continue;
+        } else a = { type: "continue" };
+        ({ state, view } = await act(state, a, storyWriter));
+      }
+      expect(state.ended, `seed ${seed}`).toBe(true);
+      expect(state.ending!.text.length, `seed ${seed}`).toBeGreaterThan(100);
+      expect(state.ending!.text, `seed ${seed}`).not.toMatch(/[\[\]{}]|undefined/);
+      expect(state.ending!.text, `seed ${seed}`).not.toMatch(other);
+      fams.add(state.ending!.family);
+    }
+    // 120 판이면 사건 45개가 거의 다 한 번씩은 나온다
+    expect(seen.size).toBeGreaterThanOrEqual(40);
+    expect(fams.size).toBeGreaterThanOrEqual(3);
+  }, 120000);
+});

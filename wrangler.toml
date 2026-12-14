@@ -4,7 +4,4 @@ pages_build_output_dir = "./dist"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
-# ANTHROPIC_API_KEY と STATE_SECRET はここに書かないこと (Secret として登録する)。
-[vars]
-SCENE_MODEL = "claude-haiku-5-5"
-ENDING_MODEL = "claude-sonnet-5-5"
+# STATE_SECRET はここに書かないこと (Secret として登録する)。プレイ中に AI は呼ばないので、API キーは要らない。
