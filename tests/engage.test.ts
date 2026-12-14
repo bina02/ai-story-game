@@ -36,3 +36,11 @@ describe("商人が来る台詞", () => {
     expect(makeDarkShop(s, { seed: 3 }, "event").arrival?.title).toBe("뒷골목 행상");
   });
 });
+
+describe("リアンの始まり", () => {
+  it("列で手のひらを改める追っ手が、布を巻いた左手に目を留める", () => {
+    const s = createInitialState("rian", "ko", 1);
+    expect(s.seg.kind).toBe("opening");
+    expect(combatIntro(s, "pursuer").text).toContain("천을 감은 리안의 왼손");
+  });
+});

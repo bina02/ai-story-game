@@ -32,6 +32,9 @@ export const ENGAGE: Record<string, L> = {
 
 export type CombatIntro = { title: string; choice: string | null; text: string };
 
+/** リアンの始まり: 手のひらを改める列で、布を巻いた左手が目に留まる */
+const OPENING_RIAN = n("列を改めていた追っ手のひとりが、布を巻いたリアンの左手に目を留めた。「おい、そこの。布を解け。左手を見せろ！」", "줄을 살피던 추격대 하나가 천을 감은 리안의 왼손에 눈을 멈춘다. \"이봐, 거기. 그 천 풀어. 왼손을 보여!\"");
+
 const MIDBOSS_LINE = n("{name}が行く手をふさぐ。避けては通れない戦いだ。", "{name}, 앞을 막아선다. 피해 갈 수 없는 싸움이다.");
 
 /** 戦闘の前に会話窓に出す台詞 (見出しと本文) */
@@ -47,7 +50,8 @@ export function combatIntro(s: GameState, enemyId: string, choice?: string | nul
     }
   }
   const mb = midBoss(enemyId);
-  const line = mb ? MIDBOSS_LINE[lang].replace("{name}", mb.enemy.name[lang]) : ENGAGE[enemyId]?.[lang] ?? MIDBOSS_LINE[lang].replace("{name}", enemy(enemyId).name[lang]);
+  const opening = g.kind === "opening" && enemyId === "pursuer" ? OPENING_RIAN[lang] : null;
+  const line = opening ?? (mb ? MIDBOSS_LINE[lang].replace("{name}", mb.enemy.name[lang]) : ENGAGE[enemyId]?.[lang] ?? MIDBOSS_LINE[lang].replace("{name}", enemy(enemyId).name[lang]));
   if (!title) title = mb ? mb.enemy.name[lang] : enemy(enemyId).name[lang];
   return { title, choice: choice ?? null, text: line };
 }
