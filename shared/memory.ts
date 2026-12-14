@@ -3,7 +3,7 @@
 // - 記憶には番号 (m1, m2…) がつき、AI が過去に触れるときはその番号を示す。日記帳にない番号・人物は不合格
 // - MEMORY_CARDS を false にすると、記憶も台詞の検査も使わない (元の版と同じ動き)
 
-import { CAST } from "./data/eventsV4";
+import { CAST } from "./data/events";
 import { CHARACTERS, character } from "./data/world";
 import { SPEECH, speechViolation } from "./data/speech";
 import type { Lang } from "./i18n";
@@ -46,7 +46,7 @@ export function spreadRumors(s: GameState, lastMap: string | null, lastTitle: st
   const ja = s.lang === "ja";
   const who = heroName(s);
   for (const id of Object.keys(s.memories ?? {})) {
-    if (id === "rian" || id === "mira") continue;
+    if (id === "karel" || id === "mira") continue;
     const mine = s.memories![id];
     // その事件の当人はもう知っている
     if (mine.some((m) => m.text.includes(lastTitle))) continue;
@@ -59,7 +59,7 @@ export function spreadRumors(s: GameState, lastMap: string | null, lastTitle: st
 // 台詞の検査
 // ---------------------------------------------------------------------------
 
-const ALWAYS_OK = new Set(["volg", "edric", "azrem"]); // 誰でも知っている名前 (宰相・王・灰の王)
+const ALWAYS_OK = new Set(["volg", "edric", "devil_true"]); // 誰でも知っている名前 (宰相・王・灰の王)
 
 function allNames(lang: Lang): { id: string; name: string }[] {
   const canon = CHARACTERS.map((c) => ({ id: c.id, name: c.name[lang] }));
@@ -83,7 +83,7 @@ function namedIds(): Set<string> {
 export function resolveId(s: GameState, raw: string, known: Set<string>): string {
   const id = raw.trim();
   const low = id.toLowerCase();
-  const companion = s.characterId === "rian" ? "mira" : "rian";
+  const companion = s.characterId === "karel" ? "mira" : "karel";
   if (known.has(id)) return id;
   if (["companion", "ally", "partner", "buddy"].includes(low)) return companion;
   if (["protagonist", "hero", "you", "me", "self"].includes(low)) return "player";
@@ -110,7 +110,7 @@ export function checkLines(s: GameState, b: SceneBrief, p: TurnProposal): string
   if (!memoryOn(s) || !p.lines?.length) return [];
   const ja = s.lang === "ja";
   const out: string[] = [];
-  const companion = s.characterId === "rian" ? "mira" : "rian";
+  const companion = s.characterId === "karel" ? "mira" : "karel";
   const speakers = new Set<string>([
     s.characterId,
     companion,

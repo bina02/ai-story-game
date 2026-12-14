@@ -64,7 +64,7 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("asg.lang", lang);
     document.documentElement.lang = lang;
-    document.title = lang === "ko" ? "몰락한 왕국 — AI 노벨" : "没落の王国 — AIノベル";
+    document.title = lang === "ko" ? "세 짐승의 봉인" : "三匹の獣の封印";
   }, [lang]);
 
   useEffect(() => {
@@ -223,6 +223,7 @@ function SelectScreen(props: { t: UIText; lang: Lang; error: string | null; onPi
                 <p className="meta">
                   {t.atk} {b.atk[0]}–{b.atk[1]}・{t.def} {b.def}・{t.crit} {b.crit}%
                 </p>
+                <p className="meta">▶ {t.startStory}</p>
               </div>
             </button>
           );
@@ -299,7 +300,6 @@ function DexScreen({ t, lang, onBack }: { t: UIText; lang: Lang; onBack: () => v
               <button key={f.id} className={`dex-card cat-${f.category}${d ? "" : " locked"}`} disabled={!d} onClick={() => d && setOpen(d)}>
                 <small>{d ? t.categories[f.category] : "？"}</small>
                 <strong>{d ? f.title[lang] : t.unseen}</strong>
-                {f.coopOnly && <small className="coop">{t.coopOnly}</small>}
                 {f.hidden && !d && <small className="coop">{t.hiddenEnding}</small>}
                 {d && d.variants.length > 1 && <span>{t.variants(d.variants.length)}</span>}
               </button>
@@ -307,7 +307,7 @@ function DexScreen({ t, lang, onBack }: { t: UIText; lang: Lang; onBack: () => v
           })}
         </div>
       )}
-      {!open && dex.some((d) => d.family === "eternal_dawn" || d.family === "azrem_slain") && <p className="honor">{t.honor(ETERNAL_DAWN_TITLE[lang])}</p>}
+      {!open && dex.some((d) => d.family === "fourth_guardian" || d.family === "true_slain") && <p className="honor">{t.honor(ETERNAL_DAWN_TITLE[lang])}</p>}
       {dex.length === 0 && !open && <p className="lead">{t.noEndings}</p>}
     </main>
   );

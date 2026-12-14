@@ -1,11 +1,11 @@
 // 한 판을 자동으로 돌려, 화면에 나오는 글을 순서대로 적는다 (글이 선택과 이어지는지 사람이 읽어 보는 용도).
-// 사용법: npx tsx tools/readthrough.ts <rian|mira> <ko|ja> <seed> [선택 방식: 0|1|2|last|rot] [강제할 사건 id ...]
+// 사용법: npx tsx tools/readthrough.ts <karel> <ko|ja> <seed> [선택 방식: 0|1|2|last|rot] [강제할 사건 id ...]
 import { act, startGame } from "../shared/game";
 import { storyWriter } from "../shared/story/port";
 import type { Action, GameState } from "../shared/types";
 import { EVENTS } from "../shared/data/events";
 
-const [who = "rian", lang = "ko", seedStr = "1", policy = "rot", ...force] = process.argv.slice(2);
+const [who = "karel", lang = "ko", seedStr = "1", policy = "rot", ...force] = process.argv.slice(2);
 const out: string[] = [];
 const say = (x: string) => out.push(x);
 
@@ -17,7 +17,7 @@ function pick(s: GameState, n: number): number {
 }
 
 async function main() {
-  let { state, view } = await startGame(who as "rian" | "mira", lang as "ko" | "ja", Number(seedStr), storyWriter);
+  let { state, view } = await startGame(who as "karel", lang as "ko" | "ja", Number(seedStr), storyWriter);
   let n = 0;
   let lastSeg = "";
   let shownIntro: unknown = null;

@@ -1,4 +1,4 @@
-// 敵の正史。数値は序盤マップ基準。段階 (tier) の倍率は TIERS にある。
+// 적의 정사. 수치는 초반 지도 기준이고, 단계 (tier) 의 배율은 TIERS 에 있다.
 
 import type { L } from "../i18n";
 import { MIDBOSS_ENEMIES } from "./midbosses";
@@ -33,42 +33,39 @@ export type EnemyDef = {
 const n = (ja: string, ko: string): L => ({ ja, ko });
 
 export const ENEMIES: EnemyDef[] = [
-  { id: "wolves", name: n("狼の群れ", "늑대 무리"), hp: 25, atk: [5, 8], def: 0, hit: 70, flee: 50, gold: 10, crit: 5, attack: n("牙", "송곳니") },
-  { id: "bandit", name: n("野盗", "도적"), hp: 30, atk: [5, 9], def: 1, hit: 65, flee: 70, gold: 15, crit: 5, attack: n("短刀", "단도") },
-  { id: "pursuer", name: n("宰相の追っ手", "재상의 추격대"), hp: 35, atk: [6, 10], def: 2, hit: 65, flee: 60, gold: 20, crit: 5, attack: n("槍", "창") },
-  { id: "mercenary", name: n("傭兵", "용병"), hp: 45, atk: [7, 11], def: 3, hit: 70, flee: 55, gold: 25, crit: 5, attack: n("大剣", "대검") },
-  { id: "spy", name: n("帝国の密偵", "제국의 밀정"), hp: 30, atk: [8, 12], def: 1, hit: 75, flee: 40, gold: 25, crit: 5, attack: n("毒の刃", "독 묻은 칼날") },
-  { id: "bear", name: n("大熊", "큰곰"), hp: 50, atk: [9, 13], def: 1, hit: 65, flee: 60, gold: 20, crit: 5, attack: n("爪", "발톱") },
-  { id: "imperial_mage", name: n("帝国の魔術師", "제국의 마술사"), hp: 30, atk: [10, 14], def: 1, hit: 75, flee: 45, gold: 30, crit: 5, attack: n("雷の魔術", "번개 마술"), magic: true },
-  { id: "rou_duel", name: n("ロウ", "로우"), hp: 40, atk: [7, 11], def: 2, hit: 70, flee: 60, gold: 0, crit: 5, attack: n("剣", "검"), duel: true },
-  { id: "gate_guard", name: n("城門の衛兵", "성문 경비병"), hp: 50, atk: [8, 12], def: 3, hit: 70, flee: 50, gold: 0, crit: 5, attack: n("槍", "창") },
-  { id: "tower_guard", name: n("北の塔の看守", "북탑의 간수"), hp: 45, atk: [8, 12], def: 3, hit: 70, flee: 50, gold: 0, crit: 5, attack: n("棍棒", "곤봉") },
-  { id: "shade_hound", name: n("影の猟犬", "그림자 들개"), hp: 28, atk: [6, 9], def: 0, hit: 75, flee: 55, gold: 10, crit: 5, attack: n("影の牙", "그림자 송곳니"), demonic: true },
-  { id: "ash_possessed", name: n("灰に憑かれた者", "재에 홀린 자"), hp: 35, atk: [7, 11], def: 1, hit: 65, flee: 60, gold: 15, crit: 5, attack: n("つるはし", "곡괭이"), demonic: true, faints: true },
-  // ヴォルグの下級の契約者「黒手」。黒い手袋の下に灰の印を隠し、影が一拍遅れてついてくる。倒すと契約が切れて気を失う
-  { id: "black_hand", name: n("黒手", "흑수"), hp: 38, atk: [7, 11], def: 2, hit: 70, flee: 55, gold: 25, crit: 8, attack: n("黒い手袋の短剣", "검은 장갑의 단검"), demonic: true, faints: true },
-  // 名前を刻まれた墓から歩き出す死者 (灰色の沼)。灰に憑かれた者より弱い
-  { id: "nameless", name: n("名のない者", "이름 없는 자"), hp: 25, atk: [5, 8], def: 0, hit: 65, flee: 60, gold: 5, crit: 5, attack: n("冷たい手", "차가운 손"), demonic: true, faints: true },
-  // 北の塔の中ボス。塔へ行かなければ玉座の間でヴォルグの前に立ちはだかる
-  { id: "ash_knight", name: n("灰の騎士", "재의 기사"), hp: 80, atk: [10, 14], def: 4, hit: 70, flee: 40, gold: 0, crit: 10, attack: n("灰の剣", "재의 검"), boss: true, noScale: true, demonic: true, faints: true },
-  // 最終ボス
+  // 시작의 싸움
+  { id: "plague_wolf", name: n("疫病に狂った狼", "역병에 미친 늑대"), hp: 25, atk: [5, 8], def: 0, hit: 70, flee: 50, gold: 10, crit: 5, attack: n("牙", "송곳니") },
+  // 1단계: 검게 굳은 살을 파먹는 것
+  { id: "ghoul", name: n("屍喰らい", "시체 파먹는 것"), hp: 32, atk: [6, 9], def: 1, hit: 68, flee: 60, gold: 15, crit: 5, attack: n("爪", "발톱"), demonic: true },
+  // 2단계: 한나가 돈으로 부린 일꾼들
+  { id: "river_thug", name: n("ハンナの雇われ者", "한나의 일꾼들"), hp: 34, atk: [6, 10], def: 1, hit: 68, flee: 65, gold: 20, crit: 5, attack: n("櫂", "노") },
+  // 3·5단계: 지킴이를 잡으러 다니는 성기사
+  { id: "paladin", name: n("聖騎士", "성기사"), hp: 42, atk: [7, 11], def: 3, hit: 70, flee: 55, gold: 25, crit: 5, attack: n("戦棍", "철퇴") },
+  // 4단계: 봉인에서 새어 나온 기운이 덩굴에 씐 것
+  { id: "thornling", name: n("茨の獣", "가시 짐승"), hp: 30, atk: [5, 8], def: 2, hit: 68, flee: 55, gold: 15, crit: 8, attack: n("茨の鞭", "가시 채찍"), demonic: true },
+  // 최종장
+  { id: "gate_guard", name: n("城門の聖騎士", "성문 성기사"), hp: 50, atk: [8, 12], def: 3, hit: 70, flee: 50, gold: 0, crit: 5, attack: n("槍", "창") },
+  { id: "shade_hound", name: n("墓所の死者", "납골당의 죽은 자"), hp: 28, atk: [6, 9], def: 0, hit: 75, flee: 55, gold: 10, crit: 5, attack: n("冷たい手", "차가운 손"), demonic: true },
+  // 종탑의 중간 보스. 종탑에 가지 않으면 제단 앞에서 막아선다
+  { id: "walter", name: n("聖騎士長ヴァルター", "성기사 대장 발터"), hp: 80, atk: [10, 14], def: 4, hit: 70, flee: 40, gold: 0, crit: 10, attack: n("聖剣", "성검"), boss: true, noScale: true, faints: true },
+  // 최종 보스: 성녀의 몸을 빌린 악마. 짐승을 벤 만큼 강해진다 (shared/beasts.ts)
   {
-    id: "volg_demon", name: n("魔に堕ちたヴォルグ", "악마화한 볼그"), hp: 130, atk: [12, 17], def: 5, hit: 75, flee: 30, gold: 0, crit: 10, attack: n("灰の手", "재의 손"), boss: true, noScale: true, demonic: true,
-    phase2: { at: 60 / 130, atk: 2, def: -1, line: n("影が立ち上がり、ヴォルグに重なる。「……器よ、まだ倒れるな」灰の王の声が、ヴォルグの口から響いた。", "그림자가 일어서 볼그와 겹친다. \"……그릇이여, 아직 쓰러지지 마라.\" 재의 왕의 목소리가 볼그의 입에서 울렸다.") },
+    id: "devil", name: n("聖女の口を借りるもの", "성녀의 입을 빌린 것"), hp: 130, atk: [12, 17], def: 5, hit: 75, flee: 30, gold: 0, crit: 10, attack: n("見えない手", "보이지 않는 손"), boss: true, noScale: true, demonic: true,
+    phase2: { at: 60 / 130, atk: 2, def: -1, line: n("聖女の影が立ち上がり、聖女より先に動いた。「……よく運んでくれた、狩人」その声はもう、エリアのものではなかった。", "성녀의 그림자가 일어서더니 성녀보다 먼저 움직였다. \"……잘 날라 주었다, 사냥꾼.\" 그 목소리는 이미 엘리아의 것이 아니었다.") },
   },
-  // 隠しボス (王を救ったとき): 封印から抜けきれていない、まだ弱い灰の王。倒して封印し直す
+  // 숨은 보스 (이르사를 구했을 때): 이르사가 묶는 말을 외는 동안의, 아직 반쯤 묶인 악마
   {
-    id: "azrem_bound", name: n("半ば目覚めたアズレム", "반쯤 깨어난 아즈렘"), hp: 170, atk: [13, 18], def: 5, hit: 80, flee: 0, gold: 0, crit: 10, attack: n("灰の爪", "재의 발톱"), boss: true, noScale: true, demonic: true,
-    noFlee: true, breath: 3, maxRounds: 20, solo: [0.7, 0.8], duo: [1.1, 1.05], wardMagic: false,
-    phase2: { at: 0.5, atk: 2, line: n("封印の鎖を引きちぎろうと、アズレムが灰の冠をかぶる。力が増した。", "봉인의 사슬을 끊으려고 아즈렘이 재의 왕관을 쓴다. 힘이 커졌다.") },
+    id: "devil_bound", name: n("半ば縛られた悪魔", "반쯤 묶인 악마"), hp: 170, atk: [13, 18], def: 5, hit: 80, flee: 0, gold: 0, crit: 10, attack: n("黒い爪", "검은 발톱"), boss: true, noScale: true, demonic: true,
+    noFlee: true, breath: 3, maxRounds: 20, solo: [0.7, 0.8], wardMagic: false,
+    phase2: { at: 0.5, atk: 2, line: n("悪魔がイルサの言葉の鎖を引きちぎろうと身をよじる。力が増した。", "악마가 이르사의 말로 엮은 사슬을 끊으려고 몸을 뒤튼다. 힘이 커졌다.") },
   },
-  // 隠しボス (王を救えなかったとき): 正午に王が息絶えて封印が解け、完全に目覚めた灰の王。倒せば滅びる
+  // 숨은 보스 (이르사를 구하지 못했을 때): 눈과 손과 심장을 모두 되찾은 악마
   {
-    id: "azrem", name: n("封印が解けたアズレム", "봉인이 풀린 아즈렘"), hp: 200, atk: [14, 19], def: 6, hit: 80, flee: 0, gold: 0, crit: 10, attack: n("灰の爪", "재의 발톱"), boss: true, noScale: true, demonic: true,
-    noFlee: true, breath: 3, maxRounds: 20, solo: [0.7, 0.8], duo: [1.0, 1.0], wardMagic: true,
-    phase2: { at: 0.5, atk: 2, line: n("灰が冠の形に固まる。「灰の王冠」――アズレムの力が増した。", "재가 왕관 모양으로 굳는다. 「재의 왕관」―― 아즈렘의 힘이 커졌다.") },
+    id: "devil_true", name: n("解き放たれた悪魔", "풀려난 악마"), hp: 200, atk: [14, 19], def: 6, hit: 80, flee: 0, gold: 0, crit: 10, attack: n("黒い爪", "검은 발톱"), boss: true, noScale: true, demonic: true,
+    noFlee: true, breath: 3, maxRounds: 20, solo: [0.7, 0.8], wardMagic: true,
+    phase2: { at: 0.5, atk: 2, line: n("悪魔が三つの心臓の最後のひとつを呑み込む。力が増した。", "악마가 세 심장의 마지막 하나를 삼킨다. 힘이 커졌다.") },
   },
-  // 段階ごとの中ボス (shared/data/midbosses.ts)
+  // 단계 끝의 중간 보스 (shared/data/midbosses.ts)
   ...MIDBOSS_ENEMIES,
 ];
 

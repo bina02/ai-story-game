@@ -1,6 +1,6 @@
 // 미리 쓴 글 (AI 없이 진행되는 이야기)의 형태.
 // 글 안의 [조건:문장] 은 조건이 맞을 때만 나온다 (shared/story/render.ts).
-//   R = 주인공이 리안, M = 주인공이 미라, A = 동료가 곁에 있다, S = 혼자다, +flag / -flag = 단서의 유무
+//   +flag / -flag = 단서·뒤끝의 유무 (쉼표로 여러 개를 이으면 모두 맞아야 한다)
 
 import type { EndingFamilyId } from "../data/endings";
 import type { OutcomeId } from "../data/events";
@@ -28,15 +28,15 @@ export type EventStory = {
   fight?: string | [string, string, string];
   /** 선택 B 를 고른 뒤에 벌어지는 싸움 (배신·거절) 직전의 글 */
   fightB?: string;
-  /** 선택지의 글을 주인공·동료에 맞춰 바꿀 때 (빈 글은 원래 글 그대로) */
+  /** 선택지의 글을 상황에 맞춰 바꿀 때 (빈 글은 원래 글 그대로) */
   aLabel?: string[];
   bLabel?: string[];
 };
 
 export type OpeningStory = { intro: string; choices: [string, string, string]; result: [string, string, string]; escaped: string };
 
-/** 없는 글은 중간 보스 자료 (shared/data/midbosses.ts) 의 글을 쓴다 */
-export type MidbossStory = { intro?: string; win?: string; fled?: string };
+/** 단계 끝의 중간 보스. 없는 글은 중간 보스 자료 (shared/data/midbosses.ts) 의 글을 쓴다. kill / spare 는 세 짐승에게만 있다 */
+export type MidbossStory = { intro?: string; win?: string; kill?: string; spare?: string; fled?: string };
 
 export type BondStory = { helped?: string; wronged?: string; none?: string };
 
@@ -48,32 +48,21 @@ export type StoryPack = {
   quietSigns: string[];
   /** 지도에 도착했을 때의 첫 문장 */
   arrive: Record<string, string>;
-  /** 주인공마다 시작 장면이 여러 개 있고, 판마다 하나가 뽑힌다 (GameState.openingVariant) */
-  opening: { rian: OpeningStory[]; mira: OpeningStory[] };
-  /** memo: 동료가 헤어져 있던 하루를 들려주는 글 ({path} = 무슨 일이었나, {tail} = 잘 풀렸나). 사건 제목이나 기록 문장을 그대로 내보이지 않는다 */
-  meeting: { intro: string; after: string; memo: string; path: Record<string, string>; pathGood: string; pathBad: string };
+  /** 시작 장면이 여러 개 있으면 판마다 하나가 뽑힌다 (GameState.openingVariant) */
+  opening: { karel: OpeningStory[] };
   midboss: Record<string, MidbossStory>;
-  /** 흑수 간부를 쓰러뜨렸을 때 */
-  /** 여러 번 쓰러뜨릴 수 있으므로 차례대로 다른 글 */
-  blackhandDown: string[];
-  /** night: 단계마다 다른 밤 (1~5). road: 중간 보스가 없는 단계에서 그 땅을 떠나는 글. alone: 동료 없이 맞는 밤 */
-  camp: { night: string[]; road: string[]; alone: string; leave: string; confess: string };
-  /** 동료가 선택지 직전에 건네는 한마디 ({x} = 선택지). trust / normal / cold */
-  prefer: { rian: Record<"trust" | "normal" | "cold", string[]>; mira: Record<"trust" | "normal" | "cold", string[]> };
-  noPrefer: { rian: string[]; mira: string[] };
+  /** night: 단계마다 다른 밤 (1~5). road: 중간 보스가 없는 단계에서 그 땅을 떠나는 글 (1~5) */
+  camp: { night: string[]; road: string[] };
   hiddenHint: string[];
   combat: { win: string[]; flee: string[]; lose: string[]; revived: string };
   betrayEnd: { win: string; flee: string };
-  /** 상인이 가까이 왔다는 귀띔 (단계마다 다른 글, 마지막은 즉위식 전야) */
+  /** 상인이 가까이 왔다는 귀띔 (단계마다 다른 글, 마지막은 붉은 달 전야) */
   merchant: string[];
   interlude: string;
   finale: Record<string, string>;
   /** 최종장에서 다시 만나는 인물 (id.helped / id.wronged) */
   reunion: Record<string, string>;
   endings: Record<EndingFamilyId, string | ({ default: string } & Partial<Record<EndReason, string>>)>;
-  /** 숨은 엔딩 뒤에 붙는, 원래 결말의 한 문단 */
-  coda: Partial<Record<EndingFamilyId, string>>;
   /** 엔딩의 후일담: 만난 인물마다 한 문장 */
   bonds: Record<string, BondStory>;
-  pickaxe: string;
 };

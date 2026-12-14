@@ -51,7 +51,7 @@ export function findLeaks(s: GameState, b: SceneBrief, texts: string[]): string[
   const hide: string[] = [];
   // 告解でミラがすべてを話す場面 (明かさない指示がない) では、王が生きていると言ってよい
   const confessing = b.eventId === "mo_confession" && !b.extra.some((x) => x.includes("明かさない") || x.includes("밝히지 않는다"));
-  if (s.characterId === "rian" && !f.mira_tells_truth && !confessing) hide.push(...SECRETS.king[s.lang]);
+  if (s.characterId === "karel" && !f.mira_tells_truth && !confessing) hide.push(...SECRETS.king[s.lang]);
   const hits = new Set<string>();
   for (const w of hide) if (!given.includes(w) && texts.some((t) => t.includes(w))) hits.add(w);
   return [...hits];
@@ -63,7 +63,7 @@ export function findLeaks(s: GameState, b: SceneBrief, texts: string[]): string[
  */
 export function findNamedBeforeIntro(s: GameState, b: SceneBrief, scene: string): string[] {
   // 相棒 (もう一人の主人公) は出会いの場面をコードが決めているので見ない
-  const ally = s.characterId === "rian" ? "mira" : "rian";
+  const ally = s.characterId === "karel" ? "mira" : "karel";
   const fresh = [...b.npcs, ...(b.cast ?? []), ...(b.cameo ? [b.cameo] : [])].filter((x) => x.firstMeet && x.id !== ally);
   const word = s.lang === "ko" ? /[가-힣]/u : /[ァ-ヶー]/u;
   const out: string[] = [];
