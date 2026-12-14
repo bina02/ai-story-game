@@ -172,6 +172,7 @@ export type GameState = {
   bag: string[]; // 消耗品 (最大5)
   buffs: { whet: boolean; smoke: boolean; torch: boolean; salt?: boolean };
   omens: number; // 悪魔の兆し
+  campNote?: string; // 野営の一文 (次の商人の台詞か、次の場面の頭に出す)
   merchantNext?: boolean; // 事件のあとロッコが来る (前の場面で匂わせる)
   flags: Record<string, boolean>;
   npcs: Record<string, NpcRel>;

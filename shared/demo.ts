@@ -2,6 +2,7 @@
 // コードが決めた場面の条件 (SceneBrief) から、決まった型の文章と選択肢を組み立てる。
 // 本番では Claude が同じ条件で場面を書く。流れ・戦闘・商店・エンディングの判定は本番と同じ。
 
+import { josa } from "./josa";
 import { mapDef } from "./data/world";
 import { FLAG_NAMES, type Lang } from "./i18n";
 import type { EndingBrief, EndingProposal, ProposedChoice, SceneBrief, TurnProposal } from "./proposal";
@@ -66,13 +67,13 @@ const D = {
     picked: (t: string) => `「${t}」――당신은 그렇게 정했다.`,
     arrive: (p: string) => `${p}에 도착했다.`,
     fated: (p: string) => `추격을 피해 길을 고르다 보니, 이끌리듯 ${p}에 닿았다.`,
-    combatWin: (e: string) => `${e}와(과)의 싸움에서 이기고, 당신은 숨을 골랐다.`,
+    combatWin: (e: string) => `${josa(e, "과")}의 싸움에서 이기고, 당신은 숨을 골랐다.`,
     combatFlee: (e: string) => `${e}에게서 간신히 벗어나, 그늘에서 심장이 가라앉기를 기다렸다.`,
     combatLose: (e: string) => `${e}에게 무릎을 꿇었다. 분함이 가슴에 남는다.`,
     revived: "한 번은 쓰러졌지만, 아직 끝나지 않았다.",
-    npcLine: (n: string) => `${n}이(가) 이쪽을 보고 있다.`,
+    npcLine: (n: string) => `${josa(n, "이")} 이쪽을 보고 있다.`,
     introduce: (n: string) => `"${n}${hasBatchim(n) ? "이야" : "야"}." 그 사람이 이름을 밝혔다.`,
-    suspicious: (n: string) => `${n}은(는) 이따금 출구 쪽을 힐끔거린다.`,
+    suspicious: (n: string) => `${josa(n, "은")} 이따금 출구 쪽을 힐끔거린다.`,
     goal: (g: string) => `목적은 하나――${g}.`,
     middle: [
       "당신은 걸음을 멈추고 주위를 살폈다.",
@@ -80,7 +81,7 @@ const D = {
       "즉위식까지 남은 날이 머리를 스친다.",
       "동료가 작게 고개를 끄덕였다.",
     ],
-    combatNext: (e: string) => `그때, ${e}이(가) 앞을 가로막았다. 이제 싸울 수밖에 없다.`,
+    combatNext: (e: string) => `그때, ${josa(e, "이")} 앞을 가로막았다. 이제 싸울 수밖에 없다.`,
     conclusion: (o: string) => `――${o}.`,
     closing: "이곳에서 할 일은 끝났다. 당신은 다음 길로 눈을 돌렸다.",
     fixed: "여기서부터는 스스로 길을 골라야 한다.",
@@ -97,7 +98,7 @@ const D = {
       ch("단숨에 달려 나간다", "bold", "move"),
     ],
     fight: (e: string) => `${e}에게 덤벼든다`,
-    after: { helped: (n: string) => `${n}은(는) 그때 일을 잊지 않았다.`, wronged: (n: string) => `${n}와(과)의 사이에는 앙금이 남았다.`, none: (n: string) => `${n}의 소식은 바람결에 들을 뿐이다.` },
+    after: { helped: (n: string) => `${josa(n, "은")} 그때 일을 잊지 않았다.`, wronged: (n: string) => `${josa(n, "과")}의 사이에는 앙금이 남았다.`, none: (n: string) => `${n}의 소식은 바람결에 들을 뿐이다.` },
     pickaxe: "당신은 한스의 곡괭이를 엘나에게 건넸다. 엘나는 말없이 그것을 품에 안았다.",
     endingNote: "【데모 모드】 실제로는 Claude가 지금까지의 선택을 바탕으로 350~500자의 결말을 씁니다.",
     journey: (maps: string, clues: string) => `여정에서 들른 곳은 ${maps}. 손에 넣은 단서는 ${clues}.`,
@@ -126,6 +127,12 @@ export function hideName(text: string, name: string, lang: Lang): string {
   });
 }
 
+/** AI への書き方の指示 (デモ・予備の文章には出さない) */
+const INSTRUCTION = /プレイヤーは|플레이어는|プレイヤーが選んだ|플레이어가 고른|まだ戦いにならない|아직 싸움이 되지|숨은 사정|隠れた事情|まだ明かさない|아직 밝히지|反転は|반전은|事情は半分|사정은 절반|選択肢|선택지|場面の終わり|장면의 끝|장면 끝에서|コード|코드|一言で語る|한마디로 이야기한다|勧める|권하는|任せる|맡기겠다|書くこと|쓸 것|넣을 것|入れること|描くこと|그릴 것/;
+function isInstruction(x: string): boolean {
+  return INSTRUCTION.test(x);
+}
+
 export function demoTurn(s: GameState, b: SceneBrief): TurnProposal {
   const T = D[s.lang];
   const lines: string[] = [];
@@ -137,23 +144,23 @@ export function demoTurn(s: GameState, b: SceneBrief): TurnProposal {
   }
   if (b.step === 1) {
     const fated = b.extra.some((x) => /運命|운명/.test(x));
-    if (b.place) lines.push(fated ? T.fated(b.place) : T.arrive(b.place));
+    if (b.place && fated) lines.push(T.fated(b.place));
     // 初めて会う人物は名前を伏せて見せ、名乗らせる
     const fresh = [...b.npcs, ...(b.cast ?? [])].filter((x) => x.firstMeet);
     lines.push(fresh.reduce((t, x) => hideName(t, x.name, s.lang), b.premise));
-    lines.push(...b.beats);
+    lines.push(...b.beats.filter((x) => !isInstruction(x)));
     for (const n of b.npcs.slice(0, 1)) lines.push(n.firstMeet ? T.introduce(n.name) : T.npcLine(n.name));
     if (b.goal && b.segKind !== "opening") lines.push(T.goal(b.goal));
   } else {
     if (!b.isConclusion) lines.push(T.middle[(s.turn + b.step) % T.middle.length]);
-    lines.push(...b.beats);
+    lines.push(...b.beats.filter((x) => !isInstruction(x)));
     if (!b.isConclusion) for (const n of b.npcs.filter((x) => x.betrayHint)) lines.push(T.suspicious(n.name));
   }
   // extra のうち AI への書き方の指示はデモでは本文に出さない
   let merchant = false;
   for (const x of b.extra) {
     if (/ロッコ|로코/.test(x)) { merchant = true; continue; }
-    if (/チュートリアル|튜토리얼|運命|운명|^[①②③④⑤]|プレイヤーは|플레이어는|プレイヤーが選んだ|플레이어가 고른|まだ戦いにならない|아직 싸움이 되지|숨은 사정|隠れた事情|まだ明かさない|아직 밝히지/.test(x)) continue;
+    if (/チュートリアル|튜토리얼|運命|운명|^[①②③④⑤]/.test(x) || isInstruction(x)) continue;
     lines.push(x);
   }
   if (merchant) lines.push(T.merchant);

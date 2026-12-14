@@ -1,4 +1,5 @@
 // 画面の文言 (日本語 / 韓国語)
+import { josa } from "../shared/josa";
 import type { Lang } from "../shared/i18n";
 
 export const UI = {
@@ -151,7 +152,7 @@ export const UI = {
     bloodNote: "체력 15로 방어를 무너뜨림",
     noFlee: "도망칠 수 없다",
     variants: (n: number) => `변주 ${n}`,
-    reached: (name: string) => `${name}(으)로 도달`,
+    reached: (name: string) => `${josa(name, "으로")} 도달`,
     fontSize: (n: number) => `글자 크기: ${n}px`,
     textSpeed: "글자 속도",
     speeds: ["느리게", "보통", "빠르게", "한 번에 표시"],

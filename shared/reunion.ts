@@ -2,6 +2,7 @@
 // 場面は増やさない。最終章の既存の場面の中に「席」が3つ (城門 or 地下水路、北の塔、玉座の間) あり、
 // 席ごとに順番どおりで条件に合う最初の1人だけが出る。
 
+import { josa } from "./josa";
 import type { EventDef, OutcomeId } from "./data/events";
 import { character } from "./data/world";
 import type { L, Lang } from "./i18n";
@@ -145,7 +146,7 @@ export function reunionExtra(s: GameState, slot: ReunionSlot): string | null {
   const memo = s.bonds?.[r.id]?.memo ?? "";
   return lang === "ja"
     ? `再会: ${name}が現れる。${text}${memo ? `以前の出来事「${memo}」に、${name}の言葉で具体的に触れること。` : ""}`
-    : `재회: ${name}이(가) 나타난다. ${text}${memo ? ` 예전 일 「${memo}」을(를) ${name}의 말로 구체적으로 언급할 것.` : ""}`;
+    : `재회: ${josa(name, "이")} 나타난다. ${text}${memo ? ` 예전 일 ${josa(`「${memo}」`, "을")} ${name}의 말로 구체적으로 언급할 것.` : ""}`;
 }
 
 /** エンディングに渡す、出会った人物の縁 */

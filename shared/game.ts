@@ -2,6 +2,7 @@
 // 状態の唯一の持ち主はこのコード。AI は「場面の文章と選択肢と小さな変化の提案」だけを書く (AiPort)。
 // 地図・戦闘・商店・事件の抽選・裏切り判定・エンディング系列はすべてここでコードが決める。
 
+import { josa } from "./josa";
 import { combatIntro } from "./data/engage";
 import { combatRound, startCombat, type CombatOpts } from "./combat";
 import { endingFamily } from "./data/endings";
@@ -205,14 +206,14 @@ const TXT = {
     } as Record<PlayableId, string>,
     meeting: "만남",
     midboss: (e: string) => `가로막는 ${e}`,
-    midbossGoal: (e: string) => `${e}을(를) 물리치고 앞으로 나아간다`,
-    midbossWin: (e: string) => `${e}을(를) 물리치고 다음 땅으로 가는 길이 열렸다`,
+    midbossGoal: (e: string) => `${josa(e, "을")} 물리치고 앞으로 나아간다`,
+    midbossWin: (e: string) => `${josa(e, "을")} 물리치고 다음 땅으로 가는 길이 열렸다`,
     midbossFled: (e: string) => `${e}에게서 벗어나 멀리 돌아 다음 땅으로 향한다`,
     midbossBlackHand: "쓰러진 흑수 간부의 장갑 밑에서 재의 인장이 금 가며 부서진다. 멀리 왕도 쪽에서 누군가의 힘이 조금 깎여 나간 기척이 든다.",
     meetingGoal: "추격대를 물리치고 함께 숲으로 향한다",
     meetingDone: "만난 두 사람은 함께 다음 땅으로 향한다",
     meetingCoop: "장면 끝에서 두 사람이 처음으로 어깨를 나란히 하고 싸운다(협동 전투).",
-    memo: (who: string, m: string) => `${who}이(가) 자기의 하루를 한마디로 이야기한다(「${m}」).`,
+    memo: (who: string, m: string) => `${josa(who, "이")} 자기의 하루를 한마디로 이야기한다(「${m}」).`,
     wantedPoster: "마을 게시판에 미라 자신의 수배 전단이 붙어 있다. 얼굴을 가리고 움직인다.",
     pov: {
       bv_informant: "그렌의 손님은 \"손바닥에 흉터 있는 기사\"를 찾고 있었다고 한다. 볼그도 자기와 같은 사람을 찾고 있다는 걸 미라는 깨닫는다.",
@@ -225,9 +226,9 @@ const TXT = {
     trust: (who: string, d: number) => `${who}의 신뢰 ${d > 0 ? "+" : ""}${d}`,
     campTalk: "모닥불 곁에서 이야기를 나눴다",
     campWatch: "혼자 경계를 섰다",
-    allyLeft: (who: string) => `${who}이(가) 떠났다`,
-    allyJoin: (who: string) => `${who}이(가) 동료가 되었다`,
-    allyWake: (who: string) => `${who}이(가) 정신을 차렸다`,
+    allyLeft: (who: string) => `${josa(who, "이")} 떠났다`,
+    allyJoin: (who: string) => `${josa(who, "이")} 동료가 되었다`,
+    allyWake: (who: string) => `${josa(who, "이")} 정신을 차렸다`,
     interlude: "즉위식 전야",
     interludePremise: "다섯째 날 밤. 여정을 마치고 왕도 근처로 돌아와 내일의 잠입을 준비한다.",
     backNear: "왕도 근처로 돌아와 새벽을 기다린다",
@@ -237,7 +238,7 @@ const TXT = {
     throne: "대관의 대전",
     toTower: "북탑으로 가서 왕을 구한다",
     toThrone: "곧장 왕좌의 간으로 간다",
-    moralReason: (t: string) => `「${t}」을(를) 골랐다`,
+    moralReason: (t: string) => `${josa(`「${t}」`, "을")} 골랐다`,
     mindRest: "맵을 옮기며 한숨 돌렸다",
     omenUp: "진상에 한 걸음 다가갔다",
     fiveScenes: (n: number) =>
@@ -275,7 +276,7 @@ const TXT = {
     miraHalfRule: "미라는 왕이 살아 있다는 것을 아직 리안에게 밝히지 않았다. 이 장면에서도 밝히지 않는다(「구하고 싶은 분이 있다」까지만).",
     miraClear: "미라 「폐하를 구하기 위해서예요. 폐하는 북탑 지하에 계세요. 탑의 구조를 알려 주세요」",
     fated: (p: string) => `행선지는 스스로 고른 것이 아니다. 추격을 피해 길을 따라 흘러가다 보니 운명에 이끌리듯 「${p}」에 닿았다. 장면 첫머리에 그 경위를 짧게 그릴 것.`,
-    bagFull: (i: string) => `가방이 가득 차서 ${i}을(를) 가질 수 없었다`,
+    bagFull: (i: string) => `가방이 가득 차서 ${josa(i, "을")} 가질 수 없었다`,
   },
 } satisfies Record<Lang, unknown>;
 
@@ -510,6 +511,7 @@ async function onChoose(s: GameState, c: Choice, ai: AiPort, changes: ChangeView
         const T = TXT[s.lang];
         const N = STAT_NAMES[s.lang];
         s.seg.camped = true;
+        s.campNote = campLine(s, c.fixed === "camp_talk");
         if (c.fixed === "camp_talk") {
           trustNote(s, addTrust(s, TRUST_TALK), T.campTalk, changes);
           const before = s.mind;
@@ -1337,7 +1339,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
           const mBefore = s.mind;
           s.mind = Math.min(100, s.mind + MIDBOSS_HEAL);
           if (s.mind > mBefore) changes.push({ label: `${STAT_NAMES[s.lang].mind} +${s.mind - mBefore}`, reason: foe, tone: "up" });
-          if (allyActive(s)) remember(s, s.companion!.id, s.lang === "ja" ? `いっしょに${foe}を退けた` : `함께 ${foe}을(를) 물리쳤다`);
+          if (allyActive(s)) remember(s, s.companion!.id, s.lang === "ja" ? `いっしょに${foe}を退けた` : `함께 ${josa(foe, "을")} 물리쳤다`);
           if (isBlackHandBoss(mb.enemy.id)) {
             s.flags[`down_${mb.enemy.id}`] = true;
             b.extra.push(T.midbossBlackHand);
@@ -1713,12 +1715,28 @@ function markFirstMeet(s: GameState, b: SceneBrief) {
   s.introduced = [...known];
 }
 
+/** 野営をどう過ごしたかの一文 (AI を呼ばない野営でも、何があったかを会話窓に残す) */
+function campLine(s: GameState, talk: boolean): string {
+  const ally = allyActive(s) ? allyName(s) : null;
+  if (s.lang === "ja") {
+    if (!ally) return talk ? "焚き火を見つめながら、これまでのことを思い返した。" : "ひとりで夜通し見張りに立った。何事もなく夜が明けた。";
+    return talk ? `焚き火のそばで、${ally}と遅くまで話した。少しだけ、互いのことがわかった気がする。` : `${ally}を休ませ、ひとりで夜通し見張りに立った。何事もなく夜が明けた。`;
+  }
+  if (!ally) return talk ? "모닥불을 바라보며 지금까지의 일을 되짚었다." : "혼자 밤새 망을 봤다. 별일 없이 날이 밝았다.";
+  return talk ? `모닥불 곁에서 ${josa(ally, "과")} 늦게까지 이야기를 나눴다. 서로를 조금은 알게 된 것 같다.` : `${josa(ally, "을")} 재우고 혼자 밤새 망을 봤다. 별일 없이 날이 밝았다.`;
+}
+
 async function storyStep(s: GameState, choiceText: string | null, ai: AiPort, changes: ChangeView[]): Promise<string> {
   s.phase = "story";
   s.seg.step += 1;
   s.turn += 1;
   const b = buildBrief(s, choiceText, changes);
   markFirstMeet(s, b);
+  if (s.campNote) {
+    // 野営の夜のことを、次の場面の頭で一言ふれる
+    b.beats.unshift(s.campNote);
+    s.campNote = undefined;
+  }
   if (s.arrived) {
     b.extra.unshift(TXT[s.lang].fated(b.place));
     s.arrived = false;

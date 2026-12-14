@@ -2,6 +2,7 @@
 // 選ばなかったほうの主人公が、1段階のマップの終わりの「出会い」で合流する。
 // 行動 (戦闘・好み・信頼) はすべてコードが決め、台詞は場面の呼び出しの中で AI が書く (AI の呼び出しは増えない)。
 
+import { josa } from "./josa";
 import { eventDef, EVENTS, type EventDef, type OutcomeId } from "./data/events";
 import { item, type ItemDef } from "./data/items";
 import { V2 } from "./data/eventsV2";
@@ -275,12 +276,12 @@ const SAY = {
   },
   ko: {
     prefer: (who: string, label: string, m: Mood) =>
-      `선택지 직전에 동료 ${who}이(가) 「${label}」 쪽을 권하는 한마디를 한다(${m === "cold" ? "퉁명스럽게" : m === "trust" ? "믿음을 담아" : "솔직하게"}). 정하는 것은 플레이어다.`,
-    noPrefer: (who: string) => `선택지 직전에 동료 ${who}이(가) "당신에게 맡기겠다"는 태도를 보인다.`,
+      `선택지 직전에 동료 ${josa(who, "이")} 「${label}」 쪽을 권하는 한마디를 한다(${m === "cold" ? "퉁명스럽게" : m === "trust" ? "믿음을 담아" : "솔직하게"}). 정하는 것은 플레이어다.`,
+    noPrefer: (who: string) => `선택지 직전에 동료 ${josa(who, "이")} "당신에게 맡기겠다"는 태도를 보인다.`,
     mood: { trust: "동료는 당신을 깊이 믿는다. 대사가 따뜻하다.", normal: "", cold: "동료는 당신을 믿지 못한다. 대사가 차갑고 짧다." } as Record<Mood, string>,
-    alone: (who: string) => `아직 동료(${who})를 만나지 않았다. 플레이어는 혼자 움직이고 있다. ${who}을(를) 장면에 내지 않는다.`,
-    leave: (who: string) => `야영하는 밤, ${who}이(가) "여기서 헤어지죠"라고 말하고 일행을 떠난다. 믿음을 잃었기 때문이다. 붙잡아도 돌아오지 않는다.`,
-    camp: (who: string) => `장면의 끝은 야영하는 밤. 모닥불 곁에 ${who}이(가) 있다. 이 뒤 어떻게 보낼지는 코드의 선택지로 정한다.`,
+    alone: (who: string) => `아직 동료(${who})를 만나지 않았다. 플레이어는 혼자 움직이고 있다. ${josa(who, "을")} 장면에 내지 않는다.`,
+    leave: (who: string) => `야영하는 밤, ${josa(who, "이")} "여기서 헤어지죠"라고 말하고 일행을 떠난다. 믿음을 잃었기 때문이다. 붙잡아도 돌아오지 않는다.`,
+    camp: (who: string) => `장면의 끝은 야영하는 밤. 모닥불 곁에 ${josa(who, "이")} 있다. 이 뒤 어떻게 보낼지는 코드의 선택지로 정한다.`,
     talk: "동료와 이야기를 나눈다",
     watch: "혼자 경계를 선다",
     gone: "동료는 이제 없다. 혼자 여행을 계속하고 있다.",
