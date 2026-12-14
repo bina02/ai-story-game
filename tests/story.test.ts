@@ -5,6 +5,7 @@ import { V3 } from "../shared/data/eventsV3";
 import { B_MORAL } from "../shared/data/moral";
 import { MAPS } from "../shared/data/world";
 import { bBase } from "../shared/deep";
+import { createInitialState, OPENING_VARIANTS, openingVariantOf } from "../shared/game";
 import { KO } from "../shared/story/ko";
 import { JA } from "../shared/story/ja";
 import type { EventStory, StoryPack } from "../shared/story/types";
@@ -35,6 +36,19 @@ function badBlocks(t: string): string | null {
   return depth ? "unbalanced [" : null;
 }
 
+describe("始まりの場面の抽選", () => {
+  it("シードごとに決まり、3つとも出る", () => {
+    const seen = new Set<number>();
+    for (let seed = 1; seed <= 60; seed++) {
+      const v = openingVariantOf(seed);
+      expect(v).toBe(openingVariantOf(seed));
+      expect(createInitialState("rian", "ko", seed).openingVariant).toBe(v);
+      seen.add(v);
+    }
+    expect([...seen].sort()).toEqual([0, 1, 2]);
+  });
+});
+
 describe("書いておいた文章", () => {
   for (const [lang, P] of Object.entries(PACKS)) {
     it(`${lang}: すべての事件に、選択の数だけ文章がある`, () => {
@@ -62,6 +76,18 @@ describe("書いておいた文章", () => {
       const banned = lang === "ko" ? /악마|마왕|아즈렘/ : /悪魔|魔王|アズレム/;
       for (const ev of early) for (const t of texts(P.events[ev.id])) expect(t, ev.id).not.toMatch(banned);
       for (const k of ["rian", "mira"] as const) expect(JSON.stringify(P.opening[k])).not.toMatch(banned);
+    });
+
+    it(`${lang}: 始まりの場面は主人公ごとに3つあり、どれも選択肢3つと結果3つを持つ`, () => {
+      for (const k of ["rian", "mira"] as const) {
+        expect(P.opening[k].length).toBe(OPENING_VARIANTS);
+        expect(new Set(P.opening[k].map((o) => o.intro)).size).toBe(OPENING_VARIANTS);
+        for (const o of P.opening[k]) {
+          expect(new Set(o.choices).size).toBe(3);
+          expect(o.result.length).toBe(3);
+          for (const t of [o.intro, ...o.result, o.escaped]) expect(t.length).toBeGreaterThan(80);
+        }
+      }
     });
 
     it(`${lang}: 結末は8系列そろっている`, () => {

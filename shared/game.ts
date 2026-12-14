@@ -314,6 +314,14 @@ const FINALE_ROUTE: Record<Lang, Record<string, string>> = {
 // 初期状態
 // ---------------------------------------------------------------------------
 
+/** 시작 장면의 개수 (주인공마다 같다) */
+export const OPENING_VARIANTS = 3;
+/** 판마다 다른 시작 장면: 시드에서 고른다 (난수는 쓰지 않아 그 뒤의 전개는 그대로다) */
+export function openingVariantOf(seed: number): number {
+  const x = Math.imul((seed | 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
+  return (x >>> 16) % OPENING_VARIANTS;
+}
+
 export function createInitialState(characterId: PlayableId, lang: Lang, seed: number): GameState {
   const b = BASE[characterId];
   const s: GameState = {
@@ -322,6 +330,7 @@ export function createInitialState(characterId: PlayableId, lang: Lang, seed: nu
     worldId: "fallen_kingdom",
     characterId,
     rng: seed | 0,
+    openingVariant: openingVariantOf(seed),
     turn: 0,
     day: 1,
     tier: 1,

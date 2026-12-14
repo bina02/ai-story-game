@@ -154,6 +154,8 @@ export type GameState = {
   worldId: string;
   characterId: PlayableId;
   rng: number;
+  /** 몇 번째 시작 장면인가 (없으면 첫 번째. 예전 저장분) */
+  openingVariant?: number;
   turn: number; // 書いた物語の場面の数 (戦闘ラウンド・商店は数えない)
   day: number; // 1〜6
   tier: 1 | 2 | 3 | 4 | 5 | 6; // 1〜5 = マップの段階、6 = 王都

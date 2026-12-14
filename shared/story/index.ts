@@ -133,7 +133,8 @@ export function scriptTurn(s: GameState, b: SceneBrief): TurnProposal {
 
   switch (sg.kind) {
     case "opening": {
-      const o = P.opening[s.characterId];
+      const list = P.opening[s.characterId];
+      const o = list[(s.openingVariant ?? 0) % list.length];
       if (b.isConclusion) parts.push(o.escaped);
       else if (sg.step === 1) {
         parts.push(o.intro);

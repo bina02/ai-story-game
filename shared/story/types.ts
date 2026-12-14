@@ -48,7 +48,8 @@ export type StoryPack = {
   quietSigns: string[];
   /** 지도에 도착했을 때의 첫 문장 */
   arrive: Record<string, string>;
-  opening: { rian: OpeningStory; mira: OpeningStory };
+  /** 주인공마다 시작 장면이 여러 개 있고, 판마다 하나가 뽑힌다 (GameState.openingVariant) */
+  opening: { rian: OpeningStory[]; mira: OpeningStory[] };
   meeting: { intro: string; after: string; memo: string };
   midboss: Record<string, MidbossStory>;
   /** 흑수 간부를 쓰러뜨렸을 때 */
