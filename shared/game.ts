@@ -753,12 +753,12 @@ function afterCombat(s: GameState, changes: ChangeView[]) {
 // 性向
 // ---------------------------------------------------------------------------
 
-function changeAlignment(s: GameState, delta: number, reason: string, changes: ChangeView[]) {
+function changeAlignment(s: GameState, delta: number, _reason: string, _changes: ChangeView[]) {
   const before = s.alignment;
   s.alignment = clamp(before + delta, -100, 100);
   const d = s.alignment - before;
   if (!d) return;
-  changes.push({ label: CHANGE_TEXT[s.lang].align(`${d > 0 ? "+" : ""}${d}`), reason, tone: d > 0 ? "up" : "down" });
+  // 性向の数値は画面に出さない (変化の一覧にも載せない)
   for (const t of THRESHOLDS) {
     const crossed = t > 0 ? s.alignment >= t : s.alignment <= t;
     if (crossed && !s.alignPassed.includes(t)) {
@@ -1111,10 +1111,9 @@ function concludeEvent(s: GameState, ev: EventDef, outcome: OutcomeId, changes: 
 }
 
 /** 悪魔の兆し (真相の星は兆し2つで1つ) */
-function gainOmen(s: GameState, n: number, changes: ChangeView[]) {
-  const before = truthStars(s);
+function gainOmen(s: GameState, n: number, _changes: ChangeView[]) {
+  // 真相の段階は画面に出さない (兆しの数だけ数える)
   s.omens = (s.omens ?? 0) + n;
-  if (truthStars(s) > before) changes.push({ label: TXT[s.lang].omenUp, reason: "", tone: "info" });
 }
 
 /** 選択 A: 正面 / 探る / 策・説得 */
