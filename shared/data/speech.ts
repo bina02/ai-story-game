@@ -34,8 +34,19 @@ function ending(line: string): string {
   return line.replace(/[\s。．.！!？?…」』”"）)〜~ー-]+$/u, "");
 }
 
-const KO_POLITE = /(요|니다|니까|지요|죠|오|소|시오|옵니다|옵소서|사옵니다|입죠|습죠|읍죠|굽쇼|옵쇼|세요)$/u;
-const KO_POLITE_STRICT = /(니다|어요|아요|에요|예요|해요|세요|죠|지요|니까|옵니다)$/u;
+/** 최종 받침이 ㅂ인 음절 (합니다·갑니다의 「합」「갑」) */
+const hasBieup = (ch: string) => {
+  const c = ch.charCodeAt(0) - 0xac00;
+  return c >= 0 && c < 11172 && c % 28 === 17;
+};
+/** 존댓말 어미인가 (「아니다」「있으니까」 같은 반말은 아님) */
+function koPolite(e: string): boolean {
+  if (/(어요|아요|에요|예요|해요|여요|세요|죠|지요|옵니다|옵소서|사옵니다|입죠|습죠|읍죠|굽쇼|옵쇼|습니다|습니까|십시오|시오)$/u.test(e)) return true;
+  const m = e.match(/(.)니(다|까)$/u);
+  return !!m && hasBieup(m[1]);
+}
+/** 분명한 반말 어미 (존댓말 인물이 이것으로 끝나면 어긋남). 「~라고」「~이나」 같은 말끝 생략은 봐준다 */
+const KO_PLAIN = /(해|야|냐|니|자|거든|잖아|구나|군|네|래|줘|봐|어|아|지|라|걸|게|마)$/u;
 const JA_POLITE = /(です|ます|でした|ました|ません|でしょう|ください|ございます|ござる|でさぁ|ですな|ですよね|ですか|ますか)$/u;
 
 /**
@@ -48,9 +59,9 @@ export function speechViolation(id: string, lang: "ja" | "ko", line: string): bo
   const e = ending(line);
   if (!e) return false;
   if (lang === "ko") {
-    if (card.register === "plain") return KO_POLITE_STRICT.test(e);
-    // 존댓말의 人物: 語尾がハングルで終わり、丁寧な語尾でも「다」でもない (예: ~해, ~야, ~지, ~냐)
-    return /[가-힣]$/u.test(e) && !KO_POLITE.test(e) && !/다$/u.test(e);
+    if (card.register === "plain") return koPolite(e);
+    // 존댓말의 人物: はっきりした반말の語尾 (~해, ~야, ~지, ~냐) で終わり、丁寧な語尾でもないとき
+    return KO_PLAIN.test(e) && !koPolite(e) && !/요$/u.test(e);
   }
   if (card.register === "plain") return JA_POLITE.test(e);
   return false;

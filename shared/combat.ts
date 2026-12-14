@@ -35,6 +35,7 @@ const LOG = {
     start: (e: string) => `${e}が現れた！`,
     hitSword: (p: string, e: string, d: number) => `${p}の一撃が${e}を捉えた！（${d}ダメージ）`,
     hitMagic: (p: string, e: string, d: number) => `${p}の炎が${e}を包んだ！（${d}ダメージ）`,
+    hitStaff: (e: string, d: number) => `魔力が足りない。杖で${e}を打った。（${d}ダメージ）`,
     crit: "会心の一撃！",
     miss: (p: string) => `${p}の攻撃は外れた。`,
     enemyHit: (e: string, a: string, d: number) => `${e}の${a}！ ${d}ダメージを受けた。`,
@@ -81,6 +82,7 @@ const LOG = {
     start: (e: string) => `${josa(e, "이")} 나타났다!`,
     hitSword: (p: string, e: string, d: number) => `${p}의 일격이 ${josa(e, "을")} 베었다! (${d} 피해)`,
     hitMagic: (p: string, e: string, d: number) => `${p}의 불꽃이 ${josa(e, "을")} 감쌌다! (${d} 피해)`,
+    hitStaff: (e: string, d: number) => `마력이 모자라다. 지팡이로 ${josa(e, "을")} 쳤다. (${d} 피해)`,
     crit: "회심의 일격!",
     miss: (p: string) => `${p}의 공격이 빗나갔다.`,
     enemyHit: (e: string, a: string, d: number) => `${e}의 ${a}! ${d} 피해를 입었다.`,
@@ -440,21 +442,25 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
       enemyTurn();
     }
   } else {
-    if (d.magic) s.mind = Math.max(0, s.mind - mindLoss(s, d.spellCost));
+    // 魔法は精神力を使う。足りなくなったら杖で弱く打つ (魔法の撃ちすぎで倒れることはない)
+    const cost = d.magic ? mindLoss(s, d.spellCost) : 0;
+    const cast = d.magic && s.mind > cost;
+    if (cast) s.mind -= cost;
     if (chance(rng, d.hit)) {
       const base = int(rng, d.atk[0], d.atk[1]);
       const def = c.exposed ? 0 : c.def;
-      const half = d.magic && !enemyDef(c.enemy).wardMagic;
+      const half = cast && !enemyDef(c.enemy).wardMagic;
       let dmg = Math.max(1, (half ? base - Math.floor(def / 2) : base - def) + (c.demonic ? d.holy : 0));
+      if (d.magic && !cast) dmg = Math.max(1, Math.floor(base / 2) - def);
       const crit = chance(rng, d.crit);
       if (crit) dmg = Math.max(2, dmg * 2);
       if (crit) lines.push(T.crit);
-      lines.push(d.magic ? T.hitMagic(me, foe, dmg) : T.hitSword(me, foe, dmg));
+      lines.push(d.magic ? (cast ? T.hitMagic(me, foe, dmg) : T.hitStaff(foe, dmg)) : T.hitSword(me, foe, dmg));
       c.hp = Math.max(0, c.hp - dmg);
-      fx.push({ t: "atk", who: "me", hit: true, dmg, crit, magic: d.magic });
+      fx.push({ t: "atk", who: "me", hit: true, dmg, crit, magic: cast });
     } else {
       lines.push(T.miss(me));
-      fx.push({ t: "atk", who: "me", hit: false, dmg: 0, crit: false, magic: d.magic });
+      fx.push({ t: "atk", who: "me", hit: false, dmg: 0, crit: false, magic: cast });
     }
     checkPhase();
     if (c.hp <= 0) defeated();

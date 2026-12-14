@@ -69,6 +69,39 @@ function allNames(lang: Lang): { id: string; name: string }[] {
   return [...canon, ...cast];
 }
 
+/** 名前のある人物 (正史 + 事件ごとの人物) の id */
+function namedIds(): Set<string> {
+  return new Set([...CHARACTERS.map((c) => c.id), ...Object.values(CAST).flat().map((c) => c.id)]);
+}
+
+/**
+ * AI が書いた話し手・登場の id を正しい id に直す。
+ * 「companion」→相棒の id、「npc_ada」→「ada」、「미라」のような名前→id。
+ * 名前のある人物でない呼び名 (guard, soldier など) は名前のない端役として "none" を返す。
+ * 名前のある人物なら、その id を返す (場面にいるかどうかは呼び出し側で調べる)。
+ */
+export function resolveId(s: GameState, raw: string, known: Set<string>): string {
+  const id = raw.trim();
+  const low = id.toLowerCase();
+  const companion = s.characterId === "rian" ? "mira" : "rian";
+  if (known.has(id)) return id;
+  if (["companion", "ally", "partner", "buddy"].includes(low)) return companion;
+  if (["protagonist", "hero", "you", "me", "self"].includes(low)) return "player";
+  const stripped = low.replace(/^(npc|cast|char|character|cameo)_/, "");
+  if (known.has(stripped)) return stripped;
+  const named = namedIds();
+  if (named.has(low)) return low;
+  if (named.has(stripped)) return stripped;
+  const byName = allNames(s.lang).find((x) => x.name === id || x.name === id.replace(/\s+/g, ""));
+  if (byName) return byName.id;
+  return "none";
+}
+
+/** 名前のある人物か (正史・事件の人物) */
+export function isNamedId(id: string): boolean {
+  return namedIds().has(id);
+}
+
 /**
  * 台詞の検査: 話し手がこの場面の人物か、記憶の番号が日記帳にあるか、話し方の規則、知らないはずの人物の名前。
  * 問題がなければ空配列。
@@ -88,6 +121,13 @@ export function checkLines(s: GameState, b: SceneBrief, p: TurnProposal): string
   ]);
   // この場面で名前を出してよい人物 (場面の人物・条件の文に出てくる人物)
   const given = [b.premise, b.goal, ...b.beats, ...b.extra].join("\n");
+  // 条件の文に名前が出てくる正史の人物 (ミラの始まりの王など) も話してよい
+  for (const c of CHARACTERS) if (given.includes(c.name[s.lang])) speakers.add(c.id);
+  // 話し手の id を直す。名前のない端役 (兵士・村人) の台詞は "none" として扱う
+  for (const l of p.lines) {
+    const r = resolveId(s, l.speaker, speakers);
+    if (r !== l.speaker && (r !== "none" || !isNamedId(l.speaker))) l.speaker = r;
+  }
   const names = allNames(s.lang).filter((x) => [...x.name].length >= 3);
   for (const l of p.lines) {
     if (l.speaker === "player" || l.speaker === "none") continue;

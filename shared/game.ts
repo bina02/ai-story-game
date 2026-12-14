@@ -159,6 +159,10 @@ const TXT = {
         "④ 決断: 反転を受けて、どうするかの選択 (コードが出す) の直前で止める。",
         "⑤ 結末と余韻: 結果、人物のひとこと、二つめの兆し。",
       ][Math.min(n, 5)],
+    enact: (c: string, others: string[]) =>
+      `この場面は、プレイヤーが選んだ行動「${c}」をそのとおりに実行するところから書き始め、beats の内容はその行動の結果として起きるように書く。選ばなかった行動（${others.map((x) => `「${x}」`).join("")}）は主人公にさせない。`,
+    nextFixed: (cs: string[]) =>
+      `次の場面の最後に、コードが決まった選択肢（${cs.map((x) => `「${x}」`).join("")}）を出す。この場面の選択肢は、それを先取りしたり、その場を離れたり、物を持ち去ったり、事件を終わらせたりしない小さな行動（尋ねる・調べる・様子を見る・一言かける）にする。`,
     approachNote: {
       front: "プレイヤーは正面から動いた。",
       probe: "プレイヤーは周りを注意深く探った。兆しに気づく描写を厚めに。",
@@ -184,7 +188,7 @@ const TXT = {
     miraHalf: "ミラ「北の塔に、どうしても助けたい方がいるんです」——それ以上は言わず、唇を結んだ。",
     miraHalfRule: "ミラは王が生きていることをまだリアンに明かしていない。この場面でも明かさない（「助けたい方がいる」までにとどめる）。",
     miraClear: "ミラ「陛下をお救いするためです。陛下は北の塔の地下にいらっしゃいます。塔の造りを教えてください」",
-    fated: (p: string) => `行き先は自分で選んだのではない。追っ手を避け、道に流されるうち、運命に導かれるように「${p}」へたどり着いた。場面の冒頭でその成り行きを短く描くこと。`,
+    fated: (p: string) => `主人公は前の場所を発ち、追っ手を避けて歩くうちに「${p}」へ着いた。場面の冒頭の1文で、着いた様子を具体的に描く（道・時間・最初に目に入る物）。「運命」「自分で選んだのではない」とは書かない。前の場所の物（城門・見張りなど）はもう見えない。`,
     bagFull: (i: string) => `鞄がいっぱいで${i}を持てなかった`,
   },
   ko: {
@@ -250,6 +254,10 @@ const TXT = {
         "④ 결단: 반전을 받아 어떻게 할지 고르는 선택(코드가 낸다) 직전에서 멈춘다.",
         "⑤ 결말과 여운: 결과, 인물의 한마디, 두 번째 징후.",
       ][Math.min(n, 5)],
+    enact: (c: string, others: string[]) =>
+      `이 장면은 플레이어가 고른 행동 ${josa(`「${c}」`, "을")} 그대로 실행하는 데서 시작하고, beats의 내용은 그 행동의 결과로 일어나게 쓴다. 고르지 않은 행동(${others.map((x) => `「${x}」`).join("")})은 주인공에게 시키지 않는다.`,
+    nextFixed: (cs: string[]) =>
+      `다음 장면 끝에 코드가 정해진 선택지(${cs.map((x) => `「${x}」`).join("")})를 낸다. 이 장면의 선택지는 그것을 앞질러 하거나, 자리를 떠나거나, 물건을 가져가 버리거나, 사건을 끝내지 않는 작은 행동(묻는다·살핀다·지켜본다·한마디 건넨다)으로 한다.`,
     approachNote: {
       front: "플레이어는 정면으로 움직였다.",
       probe: "플레이어는 주변을 꼼꼼히 살폈다. 징후를 알아채는 묘사를 두텁게.",
@@ -275,7 +283,7 @@ const TXT = {
     miraHalf: "미라 「북탑에, 꼭 구하고 싶은 분이 계세요」 — 그 이상은 말하지 않고 입술을 다물었다.",
     miraHalfRule: "미라는 왕이 살아 있다는 것을 아직 리안에게 밝히지 않았다. 이 장면에서도 밝히지 않는다(「구하고 싶은 분이 있다」까지만).",
     miraClear: "미라 「폐하를 구하기 위해서예요. 폐하는 북탑 지하에 계세요. 탑의 구조를 알려 주세요」",
-    fated: (p: string) => `행선지는 스스로 고른 것이 아니다. 추격을 피해 길을 따라 흘러가다 보니 운명에 이끌리듯 「${p}」에 닿았다. 장면 첫머리에 그 경위를 짧게 그릴 것.`,
+    fated: (p: string) => `주인공은 앞의 장소를 떠나 추격을 피해 걷다가 「${p}」에 닿았다. 장면 첫 문장에서 도착한 모습을 구체적으로 그린다(길·시간·처음 눈에 들어온 것). "운명", "스스로 고른 길이 아니었다" 같은 말은 쓰지 않는다. 앞 장소의 사물(성문·파수 등)은 이제 보이지 않는다.`,
     bagFull: (i: string) => `가방이 가득 차서 ${josa(i, "을")} 가질 수 없었다`,
   },
 } satisfies Record<Lang, unknown>;
@@ -1428,6 +1436,19 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       if (s.companion?.left) b.extra.push(goneExtra(s));
       if (v) {
         b.extra.push(T.fiveScenes(sg.step));
+        // 選んだ行動と場面を食い違わせない: 選んだ行動をそのまま実行させ、次に出る決まった選択肢を先取りさせない
+        const aLabels = v.a.map((x, i) => (alone && ev.id === "bv_fever" && i === 2 && s.characterId === "rian" ? T.feverRian : soloLabel(s, ev.id, "a", i) ?? x[s.lang]));
+        const bLabels = bChoices(s, ev.id).map((x, i) => soloLabel(s, ev.id, "b", i) ?? x.label[s.lang]);
+        if (sg.step === 1) b.extra.push(T.nextFixed(aLabels));
+        if (sg.step === 3 && sg.approach) {
+          const chosen = aLabels[["front", "probe", "wile"].indexOf(sg.approach)];
+          if (chosen) b.extra.push(T.enact(chosen, aLabels.filter((x) => x !== chosen)));
+          b.extra.push(T.nextFixed(bLabels));
+        }
+        if (sg.step === 5 && sg.bPick !== undefined) {
+          const chosen = bLabels[sg.bPick] ?? bChoice(ev.id, sg.bPick)?.label[s.lang];
+          if (chosen) b.extra.push(T.enact(chosen, bLabels.filter((x) => x !== chosen)));
+        }
         if (sg.step === 1) b.beats.push(pov(v.hook[s.lang]));
         if (sg.step <= 2) {
           const mh = motiveHide(ev.id, s.lang);
@@ -1708,9 +1729,18 @@ function toChoices(s: GameState, b: SceneBrief, p: TurnProposal): Choice[] {
 function markFirstMeet(s: GameState, b: SceneBrief) {
   const known = new Set(s.introduced ?? []);
   const people = [...b.npcs, ...(b.cast ?? []), ...(b.cameo ? [b.cameo] : [])];
+  const pending = new Set(s.introPending ?? []);
   for (const p of people) {
     p.firstMeet = !known.has(p.id);
     known.add(p.id);
+    // 前の場面で名前が出なかった人物は、この場面で名乗らせる
+    if (p.firstMeet && pending.has(p.id)) {
+      b.beats.push(
+        s.lang === "ja"
+          ? `主人公はまだ${p.name}の名前を知らない。この場面で、本人が「${p.name}」と名乗るか、誰かがその名で呼ぶ台詞を入れる（その台詞より前の地の文では名前を使わない）。`
+          : `주인공은 아직 ${p.name}의 이름을 모른다. 이 장면에서 본인이 "${p.name}"(이)라고 이름을 대거나, 누군가 그 이름으로 부르는 대사를 넣는다(그 대사보다 앞의 지문에서는 이름을 쓰지 않는다).`,
+      );
+    }
   }
   s.introduced = [...known];
 }
@@ -1742,6 +1772,16 @@ async function storyStep(s: GameState, choiceText: string | null, ai: AiPort, ch
     s.arrived = false;
   }
   const p = await ai.turn(s, b);
+  // 場面に名前が出なかった初対面の人物は、次の場面まで「まだ名前を知らない」ままにする (一度だけ。相棒は除く)
+  const ally = s.characterId === "rian" ? "mira" : "rian";
+  const pending = new Set(s.introPending ?? []);
+  const carry = [...b.npcs, ...(b.cast ?? []), ...(b.cameo ? [b.cameo] : [])]
+    .filter((x) => x.firstMeet && x.id !== ally && !p.scene.includes(x.name) && !pending.has(x.id))
+    .map((x) => x.id);
+  if (carry.length) {
+    s.introduced = (s.introduced ?? []).filter((id) => !carry.includes(id));
+    s.introPending = [...pending, ...carry];
+  }
   const v = validateProposal(s, b, p);
   changes.push(...applyChanges(s, v.fatal.length ? [] : v.accepted));
   if (p.summary_update && p.summary_update.trim()) s.summary = [...p.summary_update.trim()].slice(0, SUMMARY_MAX).join("");
