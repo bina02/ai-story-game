@@ -116,6 +116,36 @@ export function findOffTier(s: GameState, b: SceneBrief, mentions: { id: string;
   return out;
 }
 
+/** 2つの短い文がどれだけ似ているか (空白を除いた2文字ずつの重なり。0〜1) */
+export function similarity(a: string, b: string): number {
+  const grams = (x: string) => {
+    const c = [...x.replace(/[\s、。,.!?！？]/gu, "")];
+    return c.length < 2 ? c : c.slice(0, -1).map((ch, i) => ch + c[i + 1]);
+  };
+  const ga = grams(a);
+  const rest = grams(b);
+  if (!ga.length || !rest.length) return 0;
+  const total = ga.length + rest.length;
+  let hit = 0;
+  for (const g of ga) {
+    const i = rest.indexOf(g);
+    if (i >= 0) {
+      hit++;
+      rest.splice(i, 1);
+    }
+  }
+  return (2 * hit) / total;
+}
+
+/**
+ * 次の場面でコードが出す選択肢と、ほぼ同じ文の選択肢。
+ * 先に選ばせると、同じ行動を2回選んで同じ場面を2回読むことになる。
+ */
+export function findPreempted(b: SceneBrief, choices: string[]): string[] {
+  const next = b.upcomingFixed ?? [];
+  return choices.filter((c) => next.some((f) => similarity(c, f) >= 0.6));
+}
+
 /** この場面で AI が選択肢を書く必要があるか */
 export function wantsChoices(b: SceneBrief): boolean {
   return !b.isConclusion && !b.fixedChoices && !b.combatNext;
@@ -138,6 +168,8 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
       const l = [...c.text].length;
       if (l === 0 || l > 40) fatal.push(`選択肢「${c.text}」は1〜25文字程度にすること。`);
     }
+    const pre = findPreempted(b, p.choices.map((c) => c.text));
+    if (pre.length) soft.push(`選択肢${pre.map((x) => `「${x}」`).join("")}は、次の場面でコードが出す選択肢（${(b.upcomingFixed ?? []).map((x) => `「${x}」`).join("")}）とほぼ同じ。この場面では、それとは別の小さな行動（尋ねる・調べる・様子を見る・一言かける）に替えること。`);
   }
 
   const bad = findForbidden(s.lang, [p.scene, ...(wantsChoices(b) ? p.choices.map((c) => c.text) : [])], s.tier);

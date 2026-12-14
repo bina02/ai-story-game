@@ -56,3 +56,13 @@ describe("처음 만나는 인물의 이름", () => {
     expect(findNamedBeforeIntro(s, b, "당신은 서가를 찾아다녔다.")).toEqual([]);
   });
 });
+
+describe("다음 장면의 정해진 선택지를 앞질러 내지 않는다", () => {
+  it("거의 같은 문장의 선택지는 다시 쓰게 하고, 다른 행동은 통과시킨다", async () => {
+    const { findPreempted } = await import("../shared/validate");
+    const b = { upcomingFixed: ["남자를 몰아세운다", "남자의 장갑을 몰래 살핀다", "뱃사공인 척 말을 건다"] } as unknown as SceneBrief;
+    expect(findPreempted(b, ["뱃사공인 척 말을 건넨다", "잔교 기둥 뒤에서 지켜본다", "강물에 비친 그림자를 본다"])).toEqual(["뱃사공인 척 말을 건넨다"]);
+    expect(findPreempted(b, ["남자에게 길을 묻는다", "잔교 기둥 뒤에서 지켜본다", "수면을 살핀다"])).toEqual([]);
+    expect(findPreempted({} as unknown as SceneBrief, ["뱃사공인 척 말을 건다"])).toEqual([]);
+  });
+});
