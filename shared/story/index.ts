@@ -151,8 +151,9 @@ export function scriptTurn(s: GameState, b: SceneBrief): TurnProposal {
         parts.push(P.meeting.after);
         const path = s.companion?.path;
         if (path) {
-          const ev = eventDef(path.event);
-          parts.push(P.meeting.memo.replace("{title}", ev.title[s.lang]).replace("{label}", (ev.outcomes[path.outcome]?.label[s.lang] ?? "").replace(/[。.]$/u, "")));
+          // 동료가 겪은 하루: 사건 제목이나 기록 문장이 아니라, 들은 이야기로 쓴다
+          const good = ["success", "cooperate", "found", "half", "win"].includes(path.outcome);
+          parts.push(P.meeting.memo.replace("{path}", P.meeting.path[path.event] ?? "").replace("{tail}", good ? P.meeting.pathGood : P.meeting.pathBad).replace(/ {2,}/g, " "));
         }
       } else parts.push(P.meeting.intro);
       break;

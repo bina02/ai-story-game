@@ -50,7 +50,8 @@ export type StoryPack = {
   arrive: Record<string, string>;
   /** 주인공마다 시작 장면이 여러 개 있고, 판마다 하나가 뽑힌다 (GameState.openingVariant) */
   opening: { rian: OpeningStory[]; mira: OpeningStory[] };
-  meeting: { intro: string; after: string; memo: string };
+  /** memo: 동료가 헤어져 있던 하루를 들려주는 글 ({path} = 무슨 일이었나, {tail} = 잘 풀렸나). 사건 제목이나 기록 문장을 그대로 내보이지 않는다 */
+  meeting: { intro: string; after: string; memo: string; path: Record<string, string>; pathGood: string; pathBad: string };
   midboss: Record<string, MidbossStory>;
   /** 흑수 간부를 쓰러뜨렸을 때 */
   /** 여러 번 쓰러뜨릴 수 있으므로 차례대로 다른 글 */
