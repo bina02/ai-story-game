@@ -88,7 +88,7 @@ export function allyStats(s: GameState): AllyStats {
     maxHp: 100 + (g.armor?.maxHp ?? 0),
     magic: c.id === "mira",
     spellCost: g.weapon?.spellCost ?? ALLY_SPELL,
-    holy: c.id === "mira" ? 3 : s.flags.heir_proof ? 2 : 0,
+    holy: c.id === "mira" ? 3 : 0,
   };
 }
 
@@ -329,7 +329,7 @@ export function campExtra(s: GameState): string {
   return SAY[s.lang].camp(allyName(s));
 }
 /**
- * 1人プレイのリアン: 修道院では告解か洗礼の記録のどちらか1つしか起きない。
+ * 1人プレイのリアン: 修道院では告解か王の遺言のどちらか1つしか起きない。
  * 信頼 60 以上のミラは、修道院の後 (段階 4 以上) の野営で王のことを打ち明ける (隠された王子・暁の戴冠式に届く)
  */
 export const CONFESS_TIER = 4;

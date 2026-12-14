@@ -169,7 +169,7 @@ const BASE_V3: Record<string, EventV3> = {
 
   // ===== 4 修道院跡 =====
   mo_records: {
-    motive: n("セラは幼いころ、修道院でリアンの母レナを見ている。", "세라는 어린 시절 리안의 어머니 레나를 수도원에서 보았다."),
+    motive: n("セラは四か月前、王が遺言を残す場に立ち会い、証人の侍女レナを見ている。", "세라는 넉 달 전 왕이 유언을 남기는 자리를 지켜보았고, 증인인 시녀 레나를 보았다."),
     b: [{ cost: { affinity: -10 } }, { replace: { flags: ["seal_lore", "heir_copy"], affinity: 10 } }, {}],
     hidden: {
       label: n("レナのことを尋ね、写しを受け取る", "레나에 대해 묻고 사본을 받는다"),
@@ -189,7 +189,7 @@ const BASE_V3: Record<string, EventV3> = {
     hidden: { label: n("頭目が自分で護符を捨てるよう手を貸す", "두목이 스스로 부적을 버리게 돕는다"), cost: { mind: -10 }, extra: { flags: ["bandit_rebuild"], alignment: 5 } },
   },
   mo_confession: {
-    motive: n("アンセルムは、リアンに洗礼を授けたことを隠してきた。", "안셀름은 리안에게 세례를 준 일을 숨겨 왔다."),
+    motive: n("アンセルムは、十二年前に宰相を止められなかったことを悔やんでいる。", "안셀름은 12년 전 재상을 막지 못한 일을 후회하고 있다."),
     b: [{ cost: { mind: -5 } }, { cost: { affinity: -5 } }],
     hidden: { label: n("あの日なぜヴォルグを止められなかったのか、アンセルムに問う", "그날 왜 볼그를 막지 못했는지 안셀름에게 묻는다"), cost: { mind: -10 }, outcome: "half", extra: { flags: ["volg_confession"] } },
   },

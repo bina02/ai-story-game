@@ -54,7 +54,7 @@ export function derived(s: GameState): Derived {
     discount: sum(eq, "discount"),
     bossGuard: sum(eq, "bossGuard"),
     magic: s.characterId === "mira",
-    holy: sum(eq, "holy") + (s.characterId === "mira" ? 3 : s.flags.heir_proof ? 2 : 0),
+    holy: sum(eq, "holy") + (s.characterId === "mira" ? 3 : 0),
   };
 }
 
@@ -160,7 +160,7 @@ export function dawnEligible(s: GameState): boolean {
   const c = s.companion;
   const f = s.flags;
   if (!c || !c.joined || c.left || c.trust < DAWN_TRUST) return false;
-  // 구해 낸 왕이 직접 아들을 알아본다 (미라에게 반지를 맡기며 찾아 달라고 한 사람이 왕이다). 예전에는 출생 기록이나 증인까지 따로 있어야 해서 100판에 1판밖에 나오지 않았다
+  // 구해 낸 왕이 다시 왕관을 쓰고 기사단을 다시 세운다. 유언장이나 증인은 따로 필요 없다
   return !!f.king_rescued && strongEvidence(f) && !!(f.mira_tells_truth || s.characterId === "mira") && s.alignment > -30;
 }
 
@@ -169,12 +169,12 @@ export function decideFamily(s: GameState, reason: EndReason): EndingFamilyId {
   if (reason === "down" || reason === "entry_fail" || reason === "turn_limit") return "regent_crowned";
   if (reason === "boss_flee") return "exile";
   const f = s.flags;
-  // 악한 길을 끝까지 걸어 재상을 쓰러뜨리면 스스로 왕관을 쓴다 (예전에는 검은 거래나 출생 기록까지 있어야 해서 거의 볼 수 없었다)
+  // 악한 길을 끝까지 걸어 재상을 쓰러뜨리면 스스로 왕관을 쓴다 (예전에는 검은 거래까지 있어야 해서 거의 볼 수 없었다)
   if (s.alignment <= -60) return "dark_crown";
   if (dawnEligible(s)) return "dawn_coronation";
   if (f.king_rescued && strongEvidence(f)) return "kings_return";
-  // セラの証言 (最終章の再会) は出生記録の代わりになる
-  if (!f.king_rescued && (f.heir_proof || f.heir_witness || f.ada_witness) && (f.mira_tells_truth || s.characterId === "mira")) return "hidden_prince";
+  // 왕은 구하지 못했지만 왕의 유언(원본, 세라의 증언, 아다의 증언 중 하나)이 있으면 귀족 회의가 나라를 맡는다
+  if (!f.king_rescued && (f.heir_proof || f.heir_witness || f.ada_witness)) return "hidden_prince";
   return "exile";
 }
 

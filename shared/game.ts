@@ -107,15 +107,15 @@ const TXT = {
     escaped: "追っ手を振り切り、王都を脱出した",
     escapedMira: "城壁の割れ目から、南の国境へ逃げ延びた",
     tutorial: {
-      rian: "この場面ではまだ戦いにならない。旅人の列と、追っ手が手のひらをひとりずつ改める様子、自分の番が少しずつ近づく緊張を描く。選択肢は、この場をどう切り抜けようとするか（例: 列を抜けて別の門を探す、ほかの旅人に紛れて手を隠す、堂々と布を巻いたまま通ろうとする）。",
+      rian: "この場面ではまだ戦いにならない。旅人の列と、追っ手が荷と剣をひとりずつ改める様子、自分の番が少しずつ近づく緊張を描く。選択肢は、この場をどう切り抜けようとするか（例: 列を抜けて別の門を探す、ほかの旅人に紛れて剣を隠す、剣を帯びたまま堂々と通ろうとする）。",
       mira: "この場面ではまだ戦いにならない。足音と松明の気配が近づく中、どう逃げるかを選ばせる（例: 城壁の割れ目へ走る、物陰でやり過ごす、光の魔法で目をくらませる）。",
     } as Record<PlayableId, string>,
     tutorialFound: {
-      rian: "列はゆっくり進む。布を巻いた左手に、追っ手の視線が止まった。「おい、布を解け。左手を見せろ」",
+      rian: "列はゆっくり進む。布を巻いた剣の柄に、追っ手の視線が止まった。「おい、その布をほどけ。柄を見せろ」",
       mira: "物陰を抜けた先で、松明の光が行く手をふさいだ。「いたぞ、脱獄だ！」",
     } as Record<PlayableId, string>,
     tutorialClash: {
-      rian: "まずプレイヤーが選んだ行動とその結果を描く（途中まではうまくいく）。そのあと、布を巻いた左手が追っ手の目に留まり、「布を解け。左手を見せろ」と剣を抜かれるまでを書いて場面を終える。次は戦闘（チュートリアル）。選択肢は出さない。",
+      rian: "まずプレイヤーが選んだ行動とその結果を描く（途中まではうまくいく）。そのあと、布を巻いた剣の柄（騎士団の紋章がある）が追っ手の目に留まり、「その布をほどけ。柄を見せろ」と剣を抜かれるまでを書いて場面を終える。次は戦闘（チュートリアル）。選択肢は出さない。",
       mira: "まずプレイヤーが選んだ行動とその結果を描く（途中まではうまくいく）。そのあと、北の塔の看守に見つかり、「脱獄だ」と行く手をふさがれるまでを書いて場面を終える。次は戦闘（チュートリアル）。選択肢は出さない。",
     } as Record<PlayableId, string>,
     meeting: "出会い",
@@ -130,11 +130,11 @@ const TXT = {
     memo: (who: string, m: string) => `${who}が、自分のこの一日をひとことで話す（「${m}」）。`,
     wantedPoster: "村の掲示板に、ミラ自身の手配書が貼られている。顔を隠して動く。",
     pov: {
-      bv_informant: "グレンの客は「手のひらに傷のある騎士」を探していたという。ヴォルグも自分と同じ人を探していると、ミラは気づく。",
-      bv_pursuers: "命令書には、ミラ自身の手配と「左の手のひらに痣のある男」が並んで書かれている。その騎士はこの近くにいると、ミラは見当をつける。",
+      bv_informant: "グレンの客は、騎士団の生き残りと、北の塔から逃げた魔法使いを探していたという。ミラはフードを深くかぶる。",
+      bv_pursuers: "命令書には、ミラ自身の手配（必ず生け捕りに）が書かれている。宰相は、ミラが塔の下で何を見たかを知っている。",
     } as Record<string, string>,
     povRian: {
-      bv_pursuers: "命令書の「痣のある男」が自分のことだと、リアンは初めて意識する。",
+      bv_pursuers: "宰相は騎士団を解散させただけでなく、残った騎士をひとり残らず捕らえるつもりだと、リアンは知る。",
     } as Record<string, string>,
     feverRian: "エルナに民間療法を尋ねる",
     trust: (who: string, d: number) => `${who}の信頼 ${d > 0 ? "+" : ""}${d}`,
@@ -202,15 +202,15 @@ const TXT = {
     escaped: "추격대를 따돌리고 왕도를 빠져나왔다",
     escapedMira: "성벽 틈으로 빠져나와 남쪽 국경으로 달아났다",
     tutorial: {
-      rian: "이 장면에서는 아직 싸움이 되지 않는다. 여행자들의 줄, 추격대가 한 사람씩 손바닥을 살피는 모습, 자기 차례가 조금씩 다가오는 긴장을 그린다. 선택지는 이 자리를 어떻게 빠져나갈지(예: 줄을 빠져나와 다른 문을 찾는다, 다른 여행자들 틈에 섞여 손을 숨긴다, 천을 감은 채 당당하게 지나가려 한다).",
+      rian: "이 장면에서는 아직 싸움이 되지 않는다. 여행자들의 줄, 추격대가 한 사람씩 짐과 칼을 살피는 모습, 자기 차례가 조금씩 다가오는 긴장을 그린다. 선택지는 이 자리를 어떻게 빠져나갈지(예: 줄을 빠져나와 다른 문을 찾는다, 다른 여행자들 틈에 섞여 검을 숨긴다, 검을 찬 채 당당하게 지나가려 한다).",
       mira: "이 장면에서는 아직 싸움이 되지 않는다. 발소리와 횃불의 기척이 다가오는 가운데 어떻게 달아날지 고르게 한다(예: 성벽 틈으로 달린다, 그늘에 숨어 지나가길 기다린다, 빛 마법으로 눈을 멀게 한다).",
     } as Record<PlayableId, string>,
     tutorialFound: {
-      rian: "줄이 천천히 줄어든다. 천을 감은 왼손에 추격대의 시선이 멎는다. \"이봐, 그 천 풀어. 왼손을 보여.\"",
+      rian: "줄이 천천히 줄어든다. 천을 감은 칼자루에 추격대의 시선이 멎는다. \"이봐, 그 천 풀어. 칼자루를 보여.\"",
       mira: "그늘을 빠져나온 곳에서 횃불 빛이 길을 막는다. \"찾았다, 탈옥이다!\"",
     } as Record<PlayableId, string>,
     tutorialClash: {
-      rian: "먼저 플레이어가 고른 행동과 그 결과를 그린다(중간까지는 잘 풀린다). 그 뒤 천을 감은 왼손이 추격대의 눈에 띄어 \"그 천 풀어. 왼손을 보여\" 하며 칼을 뽑는 데까지 쓰고 장면을 끝낸다. 다음은 전투(튜토리얼). 선택지는 내지 않는다.",
+      rian: "먼저 플레이어가 고른 행동과 그 결과를 그린다(중간까지는 잘 풀린다). 그 뒤 천을 감은 칼자루(기사단의 문장이 있다)가 추격대의 눈에 띄어 \"그 천 풀어. 칼자루를 보여\" 하며 칼을 뽑는 데까지 쓰고 장면을 끝낸다. 다음은 전투(튜토리얼). 선택지는 내지 않는다.",
       mira: "먼저 플레이어가 고른 행동과 그 결과를 그린다(중간까지는 잘 풀린다). 그 뒤 북탑 간수에게 들켜 \"탈옥이다\" 하며 길이 막히는 데까지 쓰고 장면을 끝낸다. 다음은 전투(튜토리얼). 선택지는 내지 않는다.",
     } as Record<PlayableId, string>,
     meeting: "만남",
@@ -225,11 +225,11 @@ const TXT = {
     memo: (who: string, m: string) => `${josa(who, "이")} 자기의 하루를 한마디로 이야기한다(「${m}」).`,
     wantedPoster: "마을 게시판에 미라 자신의 수배 전단이 붙어 있다. 얼굴을 가리고 움직인다.",
     pov: {
-      bv_informant: "그렌의 손님은 \"손바닥에 흉터 있는 기사\"를 찾고 있었다고 한다. 볼그도 자기와 같은 사람을 찾고 있다는 걸 미라는 깨닫는다.",
-      bv_pursuers: "명령서에 미라 자신의 수배와 \"왼 손바닥에 반점이 있는 남자\"가 나란히 적혀 있다. 그 기사가 이 근처에 있다고 미라는 짐작한다.",
+      bv_informant: "그렌의 손님은 기사단의 남은 기사들과 북탑에서 달아난 마법사를 찾고 있었다고 한다. 미라는 후드를 깊이 눌러쓴다.",
+      bv_pursuers: "명령서에 미라 자신의 수배(반드시 산 채로)가 적혀 있다. 재상은 미라가 탑 밑에서 무엇을 보았는지 알고 있다.",
     } as Record<string, string>,
     povRian: {
-      bv_pursuers: "명령서의 \"반점이 있는 남자\"가 자기라는 것을 리안은 처음 의식한다.",
+      bv_pursuers: "재상이 기사단을 해산한 것으로 모자라 남은 기사를 한 사람도 남기지 않을 작정임을 리안은 안다.",
     } as Record<string, string>,
     feverRian: "엘나에게 민간요법을 묻는다",
     trust: (who: string, d: number) => `${who}의 신뢰 ${d > 0 ? "+" : ""}${d}`,
@@ -369,7 +369,6 @@ export function createInitialState(characterId: PlayableId, lang: Lang, seed: nu
       characterId === "mira"
         ? [
             lang === "ja" ? "王は生きていて、北の塔の地下に幽閉されている。" : "왕은 살아 있고, 북탑 지하에 갇혀 있다.",
-            lang === "ja" ? "左の手のひらに印のある騎士が王の隠し子である（王本人から聞いた）。" : "왼 손바닥에 표식이 있는 기사가 왕의 숨겨진 아들이다(왕에게서 직접 들었다).",
           ]
         : [],
     progress: 0,
@@ -1664,18 +1663,18 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         if (f.ada_witness && !f.heir_witness) {
           f.heir_witness = true;
           b.tags.push("ada");
-          b.extra.push(ja ? "侍女名簿のアダが人々の前に進み出て、レナとリアンのことを証言する。" : "궁녀 명부의 아다가 사람들 앞에 나서서 레나와 리안에 대해 증언한다.");
+          b.extra.push(ja ? "侍女名簿のアダが人々の前に進み出て、王の遺言に立ち会ったレナのことを証言する。" : "궁녀 명부의 아다가 사람들 앞에 나서서, 왕의 유언에 증인으로 섰던 레나에 대해 증언한다.");
         }
         if (f.rine_witness && !f.public_doubt) {
           f.public_doubt = true;
           b.tags.push("rine");
           b.extra.push(ja ? "救貧院育ちのリネが、礼拝堂の祭壇の下にあった黒手の名簿を読み上げる。人々がざわめく。" : "구빈원에서 자란 리네가 예배당 제단 밑에 있던 흑수 명부를 읽어 내려간다. 사람들이 술렁인다.");
         }
-        // 写しだけ受け取った出生記録は、セラの証言があってはじめて認められる
+        // 写しだけ受け取った王の遺言は、セラの証言があってはじめて認められる
         if (f.heir_copy && !f.heir_witness && s.bonds?.sera?.kind === "helped") {
           f.heir_witness = true;
           if (met?.id !== "sera") b.tags.push("sera_letter");
-          if (met?.id !== "sera") b.extra.push(ja ? "セラの書いた証言の手紙が届き、洗礼の記録の写しが本物だと裏付けられる。" : "세라가 쓴 증언 편지가 도착해, 세례 기록 사본이 진짜임이 뒷받침된다.");
+          if (met?.id !== "sera") b.extra.push(ja ? "セラの書いた証言の手紙が届き、王の遺言の写しが本物だと裏付けられる。" : "세라가 쓴 증언 편지가 도착해, 유언장 사본이 진짜임이 뒷받침된다.");
         }
         b.npcs = npcBrief(s, [...(f.king_rescued ? ["volg", "edric"] : ["volg"]), ...(met ? [met.id] : [])], null);
         const rx = reunionExtra(s, "throne");
@@ -1686,7 +1685,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         }
         b.tags.push(strongEvidence(f) ? "evidence_strong" : f.regent_order || f.spy_confession || f.black_roster || f.treaty_proof ? "evidence_weak" : "evidence_none");
         if (f.king_rescued) b.tags.push("king");
-        if ((f.heir_proof || f.heir_witness) && (f.mira_tells_truth || s.characterId === "mira")) b.tags.push("heir");
+        if (f.heir_proof || f.heir_witness) b.tags.push("heir");
         if (f.rebels_join) b.tags.push("rebels");
         if (f.knights_join) b.tags.push("knights");
         if (f.volg_note) b.tags.push("volg_note");
@@ -1700,7 +1699,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
               : ja ? "証拠はない。" : "증거는 없다.",
         );
         if (f.king_rescued) b.extra.push(ja ? "救い出した王が姿を現す。" : "구해 낸 왕이 모습을 드러낸다.");
-        if ((f.heir_proof || f.heir_witness) && (f.mira_tells_truth || s.characterId === "mira")) b.extra.push(ja ? "リアンの出生の秘密が明かされる。" : "리안의 출생의 비밀이 밝혀진다.");
+        if (f.heir_proof || f.heir_witness) b.extra.push(ja ? "王の遺言が読み上げられる。宰相は王冠に手を触れてはならない、と。" : "왕의 유언이 낭독된다. 재상은 왕관에 손대지 못한다는 것이다.");
         if (f.rebels_join) b.extra.push(ja ? "ロウの義賊たちが加勢に駆けつける。" : "로우의 의적들이 가세하러 달려온다.");
         if (f.knights_join) b.extra.push(ja ? "騎士団の生き残りが隣に並ぶ。" : "기사단의 생존자들이 곁에 선다.");
         if (f.volg_note) b.extra.push(ja ? "娘の部屋の紙片のことを突きつけると、ヴォルグが一瞬ためらう。" : "딸의 방에서 찾은 쪽지 이야기를 꺼내자 볼그가 한순간 망설인다.");
