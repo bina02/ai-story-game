@@ -199,6 +199,8 @@ export type GameState = {
     reunion?: Partial<Record<ReunionSlot, Reunion | null>>; // 席ごとに出た人物 (決めたら変えない)
   };
   introduced?: string[]; // 主人公が名前を知った人物 (初めて会う場面では名前から出さない)
+  /** 名前がまだ場面に出ていない初対面の人物 (一度だけ次の場面へ持ち越す) */
+  introPending?: string[];
   memories?: Record<string, { id: string; text: string; day: number }[]>; // 人物ごとの記憶カード (コードだけが書く)
   memSeq?: number; // 記憶の通し番号
   memoryOff?: boolean; // 記憶カードを使わない (元の版の動き)

@@ -6,14 +6,15 @@ import type { SceneBrief, StateChange, TurnProposal } from "./proposal";
 import { affinityGainMult, clamp, derived, mindLoss } from "./rules";
 import type { ChangeView, GameState } from "./types";
 import { characterTiers } from "./cast";
-import { checkLines } from "./memory";
+import { checkLines, isNamedId, resolveId } from "./memory";
 
 export const MAX_REGISTER_PER_TURN = 2;
 export const MAX_EXTRAS = 6;
 export const IMPROV_GOLD_PER_MAP = 20;
 const ID_RE = /^[a-z][a-z0-9_]{1,39}$/;
 
-export type Validation = { fatal: string[]; accepted: StateChange[]; dropped: string[] };
+/** fatal: 採用できない (書き直し、だめなら代わりの場面)。soft: 一度だけ書き直しを頼むが、直らなくても採用する */
+export type Validation = { fatal: string[]; soft: string[]; accepted: StateChange[]; dropped: string[] };
 
 /** 魔の正体を口にしてはいけない段階 (1〜3段階目) */
 export const DEMON_HIDDEN_UNTIL_TIER = 3;
@@ -61,6 +62,47 @@ export function findLeaks(s: GameState, b: SceneBrief, texts: string[]): string[
   return [...hits];
 }
 
+/** リアンの左の手のひらは生まれつきの痣。傷と書いたら直させる (コードが「傷」と渡した場面は除く) */
+const MARK_AS_SCAR: Record<Lang, RegExp> = {
+  ja: /(左手|左の手|手のひら|掌)[^。！？]{0,10}(傷|傷跡)|(傷|傷跡)[^。！？]{0,6}(左手|左の手|手のひら|掌)/,
+  ko: /(왼손|왼 손|손바닥)[^.!?。]{0,10}(흉터|상처)|(흉터|상처)[^.!?。]{0,6}(왼손|왼 손|손바닥)/,
+};
+export function findMarkAsScar(s: GameState, b: SceneBrief, texts: string[]): boolean {
+  const given = [b.premise, b.goal, ...b.beats, ...b.extra].join("\n");
+  if (MARK_AS_SCAR[s.lang].test(given)) return false;
+  return texts.some((t) => MARK_AS_SCAR[s.lang].test(t));
+}
+
+/**
+ * 初めて会う人物 (firstMeet) の名前を、名乗る前に地の文で使っていないか。
+ * 名前が最初に出てくる場所が台詞 (「」や "" の中) の外なら不合格。名前を出さなければ合格。
+ */
+export function findNamedBeforeIntro(s: GameState, b: SceneBrief, scene: string): string[] {
+  // 相棒 (もう一人の主人公) は出会いの場面をコードが決めているので見ない
+  const ally = s.characterId === "rian" ? "mira" : "rian";
+  const fresh = [...b.npcs, ...(b.cast ?? []), ...(b.cameo ? [b.cameo] : [])].filter((x) => x.firstMeet && x.id !== ally);
+  const word = s.lang === "ko" ? /[가-힣]/u : /[ァ-ヶー]/u;
+  const out: string[] = [];
+  for (const p of fresh) {
+    const name = p.name;
+    // 中ボスなどの「名前」は役目の呼び名 (黒手の取り立て人 など) なので見ない
+    if (!name || name === b.enemy || /\s/u.test(name)) continue;
+    let i = -1;
+    for (let from = 0; ; from = i + 1) {
+      i = scene.indexOf(name, from);
+      if (i < 0 || i === 0 || !word.test(scene[i - 1])) break;
+    }
+    if (i < 0) continue;
+    // その位置が台詞の中か (開き括弧・引用符の数で数える)
+    const before = scene.slice(0, i);
+    const openJa = (before.match(/[「『]/gu) ?? []).length - (before.match(/[」』]/gu) ?? []).length;
+    const dq = (before.match(/["“”]/gu) ?? []).length;
+    if (openJa > 0 || dq % 2 === 1) continue;
+    out.push(name);
+  }
+  return out;
+}
+
 /** 人物は自分の段階 (マップの tier) の中でだけ場面に出る。最終章 (tier 6) とコードが渡した npcs は除く */
 export function findOffTier(s: GameState, b: SceneBrief, mentions: { id: string; acting: boolean }[]): string[] {
   if (s.tier >= 6) return [];
@@ -81,6 +123,7 @@ export function wantsChoices(b: SceneBrief): boolean {
 
 export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): Validation {
   const fatal: string[] = [];
+  const soft: string[] = [];
   const dropped: string[] = [];
   const accepted: StateChange[] = [];
 
@@ -104,6 +147,11 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
   const leaks = findLeaks(s, b, [p.scene, ...(wantsChoices(b) ? p.choices.map((c) => c.text) : [])]);
   if (leaks.length) fatal.push(`まだ明かしてはいけない秘密を書いた: ${leaks.join("、")}。この場面では匂わせるだけにすること。`);
 
+  const early = findNamedBeforeIntro(s, b, p.scene);
+  if (early.length) soft.push(`初めて会う人物「${early.join("、")}」の名前を、名乗る前の地の文で使った。まず見た目や仕事で書き、名前は本人が名乗るか、ほかの人がその名で呼ぶ台詞で初めて出すこと。`);
+
+  if (findMarkAsScar(s, b, [p.scene])) fatal.push("リアンの左の手のひらにあるのは生まれつきの痣（반점）。傷・흉터・상처と書かないこと。");
+
   // 端役の登録 (1ターン最大2つ、1プレイ最大6人)。名前のある人物は正史の人物しか出せない
   const ids = knownIds(s);
   for (const c of [...(b.cast ?? []), ...(b.cameo ? [b.cameo] : [])]) ids.add(c.id);
@@ -123,9 +171,18 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
     accepted.push(ch);
   }
   const all = new Set([...ids, ...registeredNow]);
-  for (const m of p.mentions) {
-    if (!all.has(m.id)) fatal.push(`未登録の要素「${m.id}」が登場した。名前のない端役なら register_npc で先に登録すること。`);
-  }
+  // 登場の id を直す (companion→相棒、npc_ada→ada、名前→id)。名前のない呼び名 (guard など) は落とすだけ
+  p.mentions = p.mentions.flatMap((m) => {
+    if (all.has(m.id)) return [m];
+    const r = resolveId(s, m.id, all);
+    if (all.has(r) && r !== "none") return [{ ...m, id: r }];
+    if (isNamedId(r)) {
+      fatal.push(`この場面にいない人物「${m.id}」を登場させた。`);
+      return [m];
+    }
+    dropped.push(`mention ${m.id}: 名前のない呼び名なので無視`);
+    return [];
+  });
   // 記憶カード: 話し手・記憶の番号・話し方・知らないはずの名前
   fatal.push(...checkLines(s, b, p));
   const offTier = findOffTier(s, b, p.mentions);
@@ -174,7 +231,7 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
         why("許可されていないop");
     }
   }
-  return { fatal, accepted, dropped };
+  return { fatal, soft, accepted, dropped };
 }
 
 /** 検査済みの変更を反映し、画面に出す変化 (理由つき) を返す */

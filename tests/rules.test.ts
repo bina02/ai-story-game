@@ -162,7 +162,9 @@ describe("AI の提案の検査", () => {
   });
   it("禁止語 (銃) や新しい名前の人物は再生成", () => {
     expect(validateProposal(s, brief, { ...p([]), scene: "銃声が響いた。".repeat(15) }).fatal.join()).toContain("銃");
-    expect(validateProposal(s, brief, { ...p([]), mentions: [{ id: "new_hero", acting: true }] }).fatal.length).toBe(1);
+    // 名前のない呼び名 (new_hero, guard) は落とすだけ。ほかの事件の名前のある人物は再生成
+    expect(validateProposal(s, brief, { ...p([]), mentions: [{ id: "new_hero", acting: true }] }).fatal.length).toBe(0);
+    expect(validateProposal(s, brief, { ...p([]), mentions: [{ id: "maren", acting: true }] }).fatal.length).toBe(1);
   });
   it("即興の金貨はマップごとに20まで、体力は±10まで", () => {
     const v = validateProposal(s, brief, p([
