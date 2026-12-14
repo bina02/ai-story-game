@@ -73,6 +73,16 @@ export function makeDarkShop(s: GameState, rng: Rng, then: ShopState["then"]): S
 
 /** 店が開く前の台詞。ロッコは初めてなら名乗り、2回目からは名前で出る */
 export function merchantArrival(s: GameState, then: ShopState["then"], dark: boolean): { title: string; text: string } {
+  const a = merchantArrivalBody(s, then, dark);
+  // 直前の野営の一文があれば、商人の台詞の前に置く
+  if (s.campNote) {
+    a.text = `${s.campNote}\n${a.text}`;
+    s.campNote = undefined;
+  }
+  return a;
+}
+
+function merchantArrivalBody(s: GameState, then: ShopState["then"], dark: boolean): { title: string; text: string } {
   const ja = s.lang === "ja";
   if (dark) {
     return ja
