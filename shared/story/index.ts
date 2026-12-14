@@ -2,8 +2,8 @@
 // 무슨 일이 일어나는지 (결과·싸움·선택지) 는 shared/game.ts 가 정하고, 여기서는 그에 맞는 글을 골라 잇는다.
 
 import { allyActive, mood } from "../companion";
-import { enemy as enemyDef } from "../data/enemies";
 import { eventDef } from "../data/events";
+import { midBoss } from "../data/midbosses";
 import { V2 } from "../data/eventsV2";
 import { bChoice } from "../deep";
 import type { Lang } from "../i18n";
@@ -157,11 +157,11 @@ export function scriptTurn(s: GameState, b: SceneBrief): TurnProposal {
       break;
     case "midboss": {
       const m = P.midboss[sg.id];
-      const foe = enemyDef(sg.id).name[s.lang];
-      if (!b.isConclusion) parts.push(m?.intro ?? b.premise);
+      const def = midBoss(sg.id);
+      if (!b.isConclusion) parts.push(m?.intro ?? def?.intro[s.lang] ?? b.premise);
       else {
         const won = sg.combat?.status === "won";
-        parts.push(m ? (won ? m.win : m.fled) : (b.outcomeLabel ?? foe));
+        parts.push(won ? (m?.win ?? def?.after[s.lang] ?? "") : (m?.fled ?? rot(P.combat.flee, s)));
         if (b.tags.includes("blackhand")) parts.push(P.blackhandDown);
         if (b.tags.includes("leave")) parts.push(P.camp.leave);
         if (b.tags.includes("camp")) parts.push(P.camp.night);

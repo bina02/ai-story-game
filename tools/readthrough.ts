@@ -20,6 +20,7 @@ async function main() {
   let { state, view } = await startGame(who as "rian" | "mira", lang as "ko" | "ja", Number(seedStr), storyWriter);
   let n = 0;
   let lastSeg = "";
+  let shownIntro: unknown = null;
   for (let i = 0; i < 600 && !state.ended; i++) {
     // 원하는 사건을 보고 싶을 때: 그 단계의 사건을 바꿔치기한다
     if (state.seg.kind === "event" && state.seg.step === 1 && force.length) {
@@ -36,7 +37,7 @@ async function main() {
     let a: Action;
     if (state.phase === "combat") {
       const c = state.combat!;
-      if (c.round === 0 && !c.result && c.intro) say(`  ⚔ [${c.intro.title}] ${c.intro.choice ? `(${c.intro.choice}) ` : ""}${c.intro.text}`);
+      if (c.intro && shownIntro !== c.intro.text + state.turn) { shownIntro = c.intro.text + state.turn; say(`  ⚔ [${c.intro.title}] ${c.intro.choice ? `(${c.intro.choice}) ` : ""}${c.intro.text}`); }
       if (c.result) {
         say(`  ⚔ → ${c.result}`);
         a = { type: "continue" };

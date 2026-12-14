@@ -35,7 +35,8 @@ export type EventStory = {
 
 export type OpeningStory = { intro: string; choices: [string, string, string]; result: [string, string, string]; escaped: string };
 
-export type MidbossStory = { intro: string; win: string; fled: string };
+/** 없는 글은 중간 보스 자료 (shared/data/midbosses.ts) 의 글을 쓴다 */
+export type MidbossStory = { intro?: string; win?: string; fled?: string };
 
 export type BondStory = { helped?: string; wronged?: string; none?: string };
 
