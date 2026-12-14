@@ -9,6 +9,10 @@ export type Env = {
   SCENE_MODEL?: string;
   /** エンディング用モデル (既定: claude-sonnet-5-5)。 */
   ENDING_MODEL?: string;
+  /** 実験用: 場面モデルに付ける相談役 (advisor) のモデル。未設定なら使わない。 */
+  ADVISOR_MODEL?: string;
+  /** 実験用: "always" (毎場面1回相談) か "auto" (難しい場面だけ)。 */
+  ADVISOR_MODE?: string;
 };
 
 export function stateSecret(env: Env): string {

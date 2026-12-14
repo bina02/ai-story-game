@@ -16,11 +16,23 @@ const key = process.env.GAME_API_KEY || process.env.ANTHROPIC_API_KEY;
 const demo = process.env.DEMO === "1";
 if (!key && !demo) throw new Error("GAME_API_KEY がない (DEMO=1 でデモ)");
 const model = resolveSceneModel(process.env.SCENE_MODEL, undefined);
-const ai = makeAi(demo ? {} : { ANTHROPIC_API_KEY: key }, model);
+const advisorModel = process.env.ADVISOR_MODEL;
+const baseAi = makeAi(demo ? {} : { ANTHROPIC_API_KEY: key, ADVISOR_MODEL: advisorModel, ADVISOR_MODE: process.env.ADVISOR_MODE }, model);
+// 場面1つを待つ時間 (書き直しも含む) を測る
+const sceneMs: number[] = [];
+const ai: typeof baseAi = {
+  ...baseAi,
+  turn: async (s, b) => {
+    const t = Date.now();
+    try { return await baseAi.turn(s, b); } finally { sceneMs.push(Date.now() - t); }
+  },
+};
+const adv = { calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const rand = mulberry(Number(seedArg) * 7919);
 
 const log: string[] = [];
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, calls: 0, retries: 0, fallbacks: 0 };
+const ending = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const origLog = console.log;
 console.log = (...a: unknown[]) => {
   const s = String(a[0]);
@@ -29,6 +41,8 @@ console.log = (...a: unknown[]) => {
     if (j.kind) {
       usage.calls++;
       if (String(j.kind).includes("retry")) usage.retries++;
+      if (j.advisor) for (const k of ["calls", "input", "output", "cacheRead", "cacheWrite"] as const) adv[k] += j.advisor[k];
+      if (String(j.kind) === "ending") { ending.input += j.input; ending.output += j.output; ending.cacheRead += j.cacheRead; ending.cacheWrite += j.cacheWrite; return; }
       usage.input += j.input; usage.output += j.output; usage.cacheRead += j.cacheRead; usage.cacheWrite += j.cacheWrite;
       return;
     }
@@ -44,7 +58,9 @@ function scene(st: GameState, text: string) {
 
 let { state, view } = await startGame(char as "rian" | "mira", lang as Lang, Number(seedArg), ai);
 scene(state, view.scene);
-for (let i = 0; i < 600 && !state.ended; i++) {
+const maxScenes = Number(process.env.MAX_SCENES || 9999);
+const maxSteps = Number(process.env.MAX_STEPS || 600);
+for (let i = 0; i < maxSteps && sceneMs.length < maxScenes && !state.ended; i++) {
   let a: Action;
   if (state.phase !== "combat") {
     const heal = state.bag.find((x) => item(x).heal || item(x).full);
@@ -72,6 +88,7 @@ for (let i = 0; i < 600 && !state.ended; i++) {
   scene(state, view.scene);
 }
 if (state.ending) log.push(`\n## 엔딩: ${state.ending.title}\n\n${state.ending.text}\n`);
-const head = `# ${char} / ${lang} / seed ${seedArg} / ${style} / ${model}\n\n턴 ${state.turn}, 호출 ${usage.calls}, 재작성 ${usage.retries}, 대체 장면 ${usage.fallbacks}\n토큰 in ${usage.input} out ${usage.output} cacheRead ${usage.cacheRead} cacheWrite ${usage.cacheWrite}\n\n`;
+const sorted = [...sceneMs].sort((a, b) => a - b);
+const head = `# ${char} / ${lang} / seed ${seedArg} / ${style} / ${model}\n\n턴 ${state.turn}, 호출 ${usage.calls}, 재작성 ${usage.retries}, 대체 장면 ${usage.fallbacks}\n토큰 in ${usage.input} out ${usage.output} cacheRead ${usage.cacheRead} cacheWrite ${usage.cacheWrite}\n엔딩 in ${ending.input} out ${ending.output} cacheRead ${ending.cacheRead} cacheWrite ${ending.cacheWrite}\n${advisorModel ? `어드바이저 ${advisorModel} (${process.env.ADVISOR_MODE || "always"}): 상담 ${adv.calls}, in ${adv.input} out ${adv.output} cacheRead ${adv.cacheRead} cacheWrite ${adv.cacheWrite}\n` : ""}장면 대기(초): 평균 ${(sceneMs.reduce((a, b) => a + b, 0) / Math.max(1, sceneMs.length) / 1000).toFixed(1)}, 중간 ${(sorted[Math.floor(sorted.length / 2)] / 1000).toFixed(1)}, 최장 ${(sorted.at(-1)! / 1000).toFixed(1)}, 장면 ${sceneMs.length}\n\n`;
 writeFileSync(out, head + log.join("\n\n"));
 origLog(head);

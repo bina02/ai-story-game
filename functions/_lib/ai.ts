@@ -50,7 +50,16 @@ export const EndingSchema = z.object({
   key_choice: z.string(),
 });
 
-export type Usage = { input: number; output: number; cacheRead: number; cacheWrite: number };
+export type AdvisorUsage = { model: string; calls: number; input: number; output: number; cacheRead: number; cacheWrite: number };
+export type Usage = { input: number; output: number; cacheRead: number; cacheWrite: number; advisor?: AdvisorUsage };
+
+/** 実験用: 場面を書く前に上位モデルへ相談させるための一文 (ADVISOR_MODEL があるときだけ足す)。 */
+const ADVISOR_NUDGE: Record<string, string> = {
+  always:
+    "You have an `advisor` tool backed by a stronger model that sees this whole request. Before writing the JSON, call it exactly once and ask for the scene's weak points: whether the chosen action's outcome is shown, whether the events follow naturally from the previous scene, and how to make the prose and choices more vivid and less generic. Then write the JSON following its advice.",
+  auto:
+    "You have an `advisor` tool backed by a stronger model that sees this whole request. Call it once before writing the JSON when the scene is hard to get right: a twist, a conclusion, a boss, a reunion, a character's first appearance, or when you are unsure how the chosen action should play out. For routine scenes, write the JSON directly.",
+};
 
 function client(env: Env) {
   return new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 2 });
@@ -79,6 +88,7 @@ export async function callTurn(
     system: systemBlocks(lang, systemRules(lang)),
     messages,
   };
+  if (env.ADVISOR_MODEL) return callTurnWithAdvisor(env, lang, model, messages, effort);
   // Haiku はサーバー側フォールバックがないので通常の呼び出し。Sonnet / Opus は拒否時にフォールバックさせる。
   const res = model.startsWith("claude-haiku")
     ? await client(env).messages.parse({
@@ -98,6 +108,54 @@ export async function callTurn(
   if (res.stop_reason === "max_tokens") throw new AIOutputError("max_tokens");
   if (!res.parsed_output) throw new AIOutputError("no parsed output");
   return { proposal: res.parsed_output, usage };
+}
+
+/**
+ * 実験用: 場面を書くモデルに advisor ツール (上位モデルへの相談) を付けて呼ぶ。
+ * 助言は暗号化されて返るので読めない。pause_turn のときは応答をそのまま付けて続きを頼む。
+ */
+async function callTurnWithAdvisor(
+  env: Env,
+  lang: Lang,
+  model: string,
+  messages: Anthropic.MessageParam[],
+  effort: "low" | "medium",
+): Promise<{ proposal: TurnProposal; usage: Usage }> {
+  const advisorModel = env.ADVISOR_MODEL!;
+  const nudge = ADVISOR_NUDGE[env.ADVISOR_MODE || "always"] ?? ADVISOR_NUDGE.always;
+  const system: Anthropic.Beta.BetaTextBlockParam[] = [...systemBlocks(lang, systemRules(lang)), { type: "text", text: nudge }];
+  const convo: Anthropic.Beta.BetaMessageParam[] = [...messages];
+  const usage: Usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, advisor: { model: advisorModel, calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
+  for (let i = 0; i < 3; i++) {
+    const res = await client(env).beta.messages.parse({
+      model,
+      max_tokens: 4000,
+      betas: ["advisor-tool-2026-03-01"],
+      system,
+      messages: convo,
+      tools: [{ type: "advisor_20260301", name: "advisor", model: advisorModel, max_uses: 1, max_tokens: 1500 }],
+      output_config: { effort, format: betaZodOutputFormat(TurnSchema) },
+    });
+    const iterations = res.usage.iterations ?? [];
+    const own = iterations.filter((it) => it.type === "message");
+    // iterations があれば実行側の合計はそこから (上位の usage は最後の1回分だけのことがある)
+    for (const u of own.length ? own : [res.usage]) {
+      usage.input += u.input_tokens; usage.output += u.output_tokens;
+      usage.cacheRead += u.cache_read_input_tokens ?? 0; usage.cacheWrite += u.cache_creation_input_tokens ?? 0;
+    }
+    for (const it of iterations) {
+      if (it.type !== "advisor_message") continue;
+      const a = usage.advisor!;
+      a.calls++; a.input += it.input_tokens; a.output += it.output_tokens;
+      a.cacheRead += it.cache_read_input_tokens; a.cacheWrite += it.cache_creation_input_tokens;
+    }
+    if (res.stop_reason === "pause_turn") { convo.push({ role: "assistant", content: res.content as Anthropic.Beta.BetaContentBlockParam[] }); continue; }
+    if (res.stop_reason === "refusal") throw new AIOutputError("refusal");
+    if (res.stop_reason === "max_tokens") throw new AIOutputError("max_tokens");
+    if (!res.parsed_output) throw new AIOutputError("no parsed output");
+    return { proposal: res.parsed_output, usage };
+  }
+  throw new AIOutputError("pause_turn loop");
 }
 
 /** エンディング呼び出し (既定 Sonnet 5.5)。拒否された場合はサーバー側フォールバックに任せる。 */
