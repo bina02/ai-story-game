@@ -160,9 +160,11 @@ const TXT = {
         "⑤ 結末と余韻: 結果、人物のひとこと、二つめの兆し。",
       ][Math.min(n, 5)],
     enact: (c: string, others: string[]) =>
-      `この場面は、プレイヤーが選んだ行動「${c}」をそのとおりに実行するところから書き始め、beats の内容はその行動の結果として起きるように書く。選ばなかった行動（${others.map((x) => `「${x}」`).join("")}）は主人公にさせない。`,
+      `この場面は、プレイヤーが選んだ行動「${c}」をそのとおりに実行するところから書き始め、beats の内容はその行動の結果として起きるように書く。選ばなかった行動（${others.map((x) => `「${x}」`).join("")}）は主人公にさせない。直前の場面ですでに起きたこと（もう言った台詞、もう始めた行動、もう分かったこと）は取り消さず、最初からやり直さない。直前の場面の終わりから続けて書く。`,
+    notYet: (cs: string[]) =>
+      `この場面のあいだ、主人公はまだ${cs.map((x) => `「${x}」`).join("")}のどれもしない。それはこの場面のあとでプレイヤーが選ぶ。プレイヤーの選択がそのどれかに似ていても、この場面では声をかける前・動き出す前のところ（近づく、様子をうかがう）までを書く。`,
     nextFixed: (cs: string[]) =>
-      `次の場面の最後に、コードが決まった選択肢（${cs.map((x) => `「${x}」`).join("")}）を出す。この場面の選択肢は、それを先取りしたり、その場を離れたり、物を持ち去ったり、事件を終わらせたりしない小さな行動（尋ねる・調べる・様子を見る・一言かける）にする。`,
+      `次の場面の最後に、コードが決まった選択肢（${cs.map((x) => `「${x}」`).join("")}）を出す。この場面の選択肢に、それと同じ行動や似た文を入れない。この場面の選択肢は、それを先取りしたり、その場を離れたり、物を持ち去ったり、事件を終わらせたりしない小さな行動（尋ねる・調べる・様子を見る・一言かける）にする。`,
     approachNote: {
       front: "プレイヤーは正面から動いた。",
       probe: "プレイヤーは周りを注意深く探った。兆しに気づく描写を厚めに。",
@@ -255,9 +257,11 @@ const TXT = {
         "⑤ 결말과 여운: 결과, 인물의 한마디, 두 번째 징후.",
       ][Math.min(n, 5)],
     enact: (c: string, others: string[]) =>
-      `이 장면은 플레이어가 고른 행동 ${josa(`「${c}」`, "을")} 그대로 실행하는 데서 시작하고, beats의 내용은 그 행동의 결과로 일어나게 쓴다. 고르지 않은 행동(${others.map((x) => `「${x}」`).join("")})은 주인공에게 시키지 않는다.`,
+      `이 장면은 플레이어가 고른 행동 ${josa(`「${c}」`, "을")} 그대로 실행하는 데서 시작하고, beats의 내용은 그 행동의 결과로 일어나게 쓴다. 고르지 않은 행동(${others.map((x) => `「${x}」`).join("")})은 주인공에게 시키지 않는다. 직전 장면에서 이미 일어난 일(이미 한 말, 이미 시작한 행동, 이미 알게 된 것)은 없던 일로 하지 않고, 처음부터 다시 쓰지 않는다. 직전 장면의 끝에서 이어서 쓴다.`,
+    notYet: (cs: string[]) =>
+      `이 장면 동안 주인공은 아직 ${cs.map((x) => `「${x}」`).join("")} 가운데 어느 것도 하지 않는다. 그것은 이 장면 뒤에 플레이어가 고른다. 플레이어의 선택이 그중 하나와 비슷해도, 이 장면에서는 말을 걸기 전·움직이기 전(다가간다, 살핀다)까지만 쓴다.`,
     nextFixed: (cs: string[]) =>
-      `다음 장면 끝에 코드가 정해진 선택지(${cs.map((x) => `「${x}」`).join("")})를 낸다. 이 장면의 선택지는 그것을 앞질러 하거나, 자리를 떠나거나, 물건을 가져가 버리거나, 사건을 끝내지 않는 작은 행동(묻는다·살핀다·지켜본다·한마디 건넨다)으로 한다.`,
+      `다음 장면 끝에 코드가 정해진 선택지(${cs.map((x) => `「${x}」`).join("")})를 낸다. 이 장면의 선택지에 그것과 같은 행동이나 비슷한 문장을 넣지 않는다. 이 장면의 선택지는 그것을 앞질러 하거나, 자리를 떠나거나, 물건을 가져가 버리거나, 사건을 끝내지 않는 작은 행동(묻는다·살핀다·지켜본다·한마디 건넨다)으로 한다.`,
     approachNote: {
       front: "플레이어는 정면으로 움직였다.",
       probe: "플레이어는 주변을 꼼꼼히 살폈다. 징후를 알아채는 묘사를 두텁게.",
@@ -1439,11 +1443,16 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         // 選んだ行動と場面を食い違わせない: 選んだ行動をそのまま実行させ、次に出る決まった選択肢を先取りさせない
         const aLabels = v.a.map((x, i) => (alone && ev.id === "bv_fever" && i === 2 && s.characterId === "rian" ? T.feverRian : soloLabel(s, ev.id, "a", i) ?? x[s.lang]));
         const bLabels = bChoices(s, ev.id).map((x, i) => soloLabel(s, ev.id, "b", i) ?? x.label[s.lang]);
-        if (sg.step === 1) b.extra.push(T.nextFixed(aLabels));
+        if (sg.step === 1) {
+          b.extra.push(T.nextFixed(aLabels));
+          b.upcomingFixed = aLabels;
+        }
+        if (sg.step === 2 && !sg.approach) b.extra.push(T.notYet(aLabels));
         if (sg.step === 3 && sg.approach) {
           const chosen = aLabels[["front", "probe", "wile"].indexOf(sg.approach)];
           if (chosen) b.extra.push(T.enact(chosen, aLabels.filter((x) => x !== chosen)));
           b.extra.push(T.nextFixed(bLabels));
+          b.upcomingFixed = bLabels;
         }
         if (sg.step === 5 && sg.bPick !== undefined) {
           const chosen = bLabels[sg.bPick] ?? bChoice(ev.id, sg.bPick)?.label[s.lang];
