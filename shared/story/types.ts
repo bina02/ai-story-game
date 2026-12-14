@@ -26,6 +26,11 @@ export type EventStory = {
   after?: string;
   /** 싸움이 시작되기 직전에 대화창으로 보여 주는 글 (선택 A 의 순서대로 따로 쓸 수 있다) */
   fight?: string | [string, string, string];
+  /** 선택 B 를 고른 뒤에 벌어지는 싸움 (배신·거절) 직전의 글 */
+  fightB?: string;
+  /** 선택지의 글을 주인공·동료에 맞춰 바꿀 때 (빈 글은 원래 글 그대로) */
+  aLabel?: string[];
+  bLabel?: string[];
 };
 
 export type OpeningStory = { intro: string; choices: [string, string, string]; result: [string, string, string]; escaped: string };

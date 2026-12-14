@@ -55,11 +55,21 @@ export function eventStory(evId: string, lang: Lang): EventStory {
   return PACKS[lang].events[evId] ?? skeleton(evId, lang);
 }
 
+/** 선택지의 글을 주인공·동료에 맞춰 바꾼 것 (없으면 null → 원래 글) */
+export function storyLabel(s: GameState, evId: string, which: "a" | "b", i: number): string | null {
+  const st = PACKS[s.lang].events[evId];
+  const raw = (which === "a" ? st?.aLabel : st?.bLabel)?.[i];
+  if (!raw) return null;
+  return render(raw, s) || null;
+}
+
 /** 싸움 직전에 대화창으로 보여 주는 글 (없으면 null → 적마다의 기본 글) */
 export function fightLine(s: GameState): string | null {
   const sg = s.seg;
   if (sg.kind !== "event") return null;
-  const f = PACKS[s.lang].events[sg.id]?.fight;
+  const st = PACKS[s.lang].events[sg.id];
+  if (sg.bPick !== undefined) return st?.fightB ? render(st.fightB, s) : null;
+  const f = st?.fight;
   if (!f) return null;
   if (typeof f === "string") return render(f, s);
   const i = sg.approach ? ["front", "probe", "wile"].indexOf(sg.approach) : 0;

@@ -1,7 +1,9 @@
 import type { StoryPack } from "../types";
+import { TIER1 } from "./tier1";
+import { TIER2 } from "./tier2";
 
 export const KO: StoryPack = {
-  events: {},
+  events: { ...TIER1, ...TIER2 },
   simple: {},
   quietSigns: [],
   arrive: {},

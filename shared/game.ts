@@ -67,6 +67,7 @@ import { QUIET_SIGNS, V2 } from "./data/eventsV2";
 import { castBrief, castMember, castOf, rollCameo } from "./cast";
 import { heroName, memoryBrief, remember, speechExamples, spreadRumors } from "./memory";
 import { aftermathNotes, bChoice, bChoices, canShake, CRYSTAL_HP, drainGuided, gateAftermath, HIDDEN_NOTE, MOTIVE_WILE, motiveHide, motiveTwist } from "./deep";
+import { storyLabel } from "./story";
 import { bondList, pickReunion, recordBonds, reunionAt, reunionExtra } from "./reunion";
 import { buy, equip, giveItem, makeDarkShop, makeShop, rollMerchant, sell, useItem } from "./shop";
 import type { Action, ChangeView, Choice, EndReason, FixedChoice, GameState, Segment, TurnView } from "./types";
@@ -1445,8 +1446,8 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       if (v) {
         b.extra.push(T.fiveScenes(sg.step));
         // 選んだ行動と場面を食い違わせない: 選んだ行動をそのまま実行させ、次に出る決まった選択肢を先取りさせない
-        const aLabels = v.a.map((x, i) => (alone && ev.id === "bv_fever" && i === 2 && s.characterId === "rian" ? T.feverRian : soloLabel(s, ev.id, "a", i) ?? x[s.lang]));
-        const bLabels = bChoices(s, ev.id).map((x, i) => soloLabel(s, ev.id, "b", i) ?? x.label[s.lang]);
+        const aLabels = v.a.map((x, i) => (storyLabel(s, ev.id, "a", i) ?? (alone && ev.id === "bv_fever" && i === 2 && s.characterId === "rian" ? T.feverRian : soloLabel(s, ev.id, "a", i) ?? x[s.lang])));
+        const bLabels = bChoices(s, ev.id).map((x, i) => storyLabel(s, ev.id, "b", i) ?? soloLabel(s, ev.id, "b", i) ?? x.label[s.lang]);
         if (sg.step === 1) b.extra.push(T.nextFixed(aLabels));
         if (sg.step === 3 && sg.approach) {
           const chosen = aLabels[["front", "probe", "wile"].indexOf(sg.approach)];
@@ -1485,7 +1486,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       }
       if (v && sg.step === 2 && !sg.approach) {
         // 相棒を前提にした選択肢は、合流前なら替えの文にする
-        b.fixedChoices = v.a.map((x, i) => (alone && ev.id === "bv_fever" && i === 2 && s.characterId === "rian" ? T.feverRian : soloLabel(s, ev.id, "a", i) ?? x[s.lang]));
+        b.fixedChoices = v.a.map((x, i) => (storyLabel(s, ev.id, "a", i) ?? (alone && ev.id === "bv_fever" && i === 2 && s.characterId === "rian" ? T.feverRian : soloLabel(s, ev.id, "a", i) ?? x[s.lang])));
         b.fixedIds = ["a0", "a1", "a2"];
         const px = preferExtra(s, b.fixedChoices, "a");
         if (px) b.extra.push(px);
@@ -1499,7 +1500,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       }
       if (v && sg.step === 4 && sg.bPick === undefined) {
         const bs = bChoices(s, ev.id);
-        b.fixedChoices = bs.map((x, i) => soloLabel(s, ev.id, "b", i) ?? x.label[s.lang]);
+        b.fixedChoices = bs.map((x, i) => storyLabel(s, ev.id, "b", i) ?? soloLabel(s, ev.id, "b", i) ?? x.label[s.lang]);
         b.fixedIds = bs.map((_, i) => `b${i}` as FixedChoice);
         if (bs.some((x) => x.hidden)) {
           b.extra.push(HIDDEN_NOTE(s.lang));
