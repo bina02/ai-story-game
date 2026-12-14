@@ -65,6 +65,8 @@ export function makeAi(env: Env, model: string): AiPort {
       const input = turnInput(s, b);
       const effort = sceneEffort(s, b);
       let problems: string[] = [];
+      // 小さな問題 (soft) だけの案は取っておき、書き直しがもっと悪ければこちらを使う
+      let good: TurnProposal | null = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         const content = attempt === 0 ? input : `${input}\n\n${retryNote(problems)}`;
         const messages: Anthropic.MessageParam[] = [{ role: "user", content }];
@@ -73,14 +75,16 @@ export function makeAi(env: Env, model: string): AiPort {
           logUsage(`turn${attempt ? "-retry" : ""}:${model}`, usage);
           const v = validateProposal(s, b, proposal);
           if (v.dropped.length) console.log(JSON.stringify({ dropped: v.dropped }));
-          if (!v.fatal.length) return proposal;
-          problems = v.fatal;
-          console.log(JSON.stringify({ fatal: v.fatal, attempt }));
+          if (!v.fatal.length && (!v.soft.length || attempt === 1)) return proposal;
+          if (!v.fatal.length) good = proposal;
+          problems = [...v.fatal, ...v.soft];
+          console.log(JSON.stringify({ fatal: problems, attempt }));
         } catch (e) {
           console.error("turn call failed", e);
           problems = ["応答の形式が正しくなかった。"];
         }
       }
+      if (good) return good;
       return fallbackProposal(s, b);
     },
     async ending(s: GameState, b: EndingBrief): Promise<EndingProposal> {

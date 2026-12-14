@@ -13,7 +13,8 @@ export const MAX_EXTRAS = 6;
 export const IMPROV_GOLD_PER_MAP = 20;
 const ID_RE = /^[a-z][a-z0-9_]{1,39}$/;
 
-export type Validation = { fatal: string[]; accepted: StateChange[]; dropped: string[] };
+/** fatal: 採用できない (書き直し、だめなら代わりの場面)。soft: 一度だけ書き直しを頼むが、直らなくても採用する */
+export type Validation = { fatal: string[]; soft: string[]; accepted: StateChange[]; dropped: string[] };
 
 /** 魔の正体を口にしてはいけない段階 (1〜3段階目) */
 export const DEMON_HIDDEN_UNTIL_TIER = 3;
@@ -77,7 +78,9 @@ export function findMarkAsScar(s: GameState, b: SceneBrief, texts: string[]): bo
  * 名前が最初に出てくる場所が台詞 (「」や "" の中) の外なら不合格。名前を出さなければ合格。
  */
 export function findNamedBeforeIntro(s: GameState, b: SceneBrief, scene: string): string[] {
-  const fresh = [...b.npcs, ...(b.cast ?? []), ...(b.cameo ? [b.cameo] : [])].filter((x) => x.firstMeet);
+  // 相棒 (もう一人の主人公) は出会いの場面をコードが決めているので見ない
+  const ally = s.characterId === "rian" ? "mira" : "rian";
+  const fresh = [...b.npcs, ...(b.cast ?? []), ...(b.cameo ? [b.cameo] : [])].filter((x) => x.firstMeet && x.id !== ally);
   const word = s.lang === "ko" ? /[가-힣]/u : /[ァ-ヶー]/u;
   const out: string[] = [];
   for (const p of fresh) {
@@ -120,6 +123,7 @@ export function wantsChoices(b: SceneBrief): boolean {
 
 export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): Validation {
   const fatal: string[] = [];
+  const soft: string[] = [];
   const dropped: string[] = [];
   const accepted: StateChange[] = [];
 
@@ -144,7 +148,7 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
   if (leaks.length) fatal.push(`まだ明かしてはいけない秘密を書いた: ${leaks.join("、")}。この場面では匂わせるだけにすること。`);
 
   const early = findNamedBeforeIntro(s, b, p.scene);
-  if (early.length) fatal.push(`初めて会う人物「${early.join("、")}」の名前を、名乗る前の地の文で使った。まず見た目や仕事で書き、名前は本人が名乗るか、ほかの人がその名で呼ぶ台詞で初めて出すこと。`);
+  if (early.length) soft.push(`初めて会う人物「${early.join("、")}」の名前を、名乗る前の地の文で使った。まず見た目や仕事で書き、名前は本人が名乗るか、ほかの人がその名で呼ぶ台詞で初めて出すこと。`);
 
   if (findMarkAsScar(s, b, [p.scene])) fatal.push("リアンの左の手のひらにあるのは生まれつきの痣（반점）。傷・흉터・상처と書かないこと。");
 
@@ -227,7 +231,7 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
         why("許可されていないop");
     }
   }
-  return { fatal, accepted, dropped };
+  return { fatal, soft, accepted, dropped };
 }
 
 /** 検査済みの変更を反映し、画面に出す変化 (理由つき) を返す */
