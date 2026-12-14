@@ -61,6 +61,17 @@ export function findLeaks(s: GameState, b: SceneBrief, texts: string[]): string[
   return [...hits];
 }
 
+/** リアンの左の手のひらは生まれつきの痣。傷と書いたら直させる (コードが「傷」と渡した場面は除く) */
+const MARK_AS_SCAR: Record<Lang, RegExp> = {
+  ja: /(左手|左の手|手のひら|掌)[^。！？]{0,10}(傷|傷跡)|(傷|傷跡)[^。！？]{0,6}(左手|左の手|手のひら|掌)/,
+  ko: /(왼손|왼 손|손바닥)[^.!?。]{0,10}(흉터|상처)|(흉터|상처)[^.!?。]{0,6}(왼손|왼 손|손바닥)/,
+};
+export function findMarkAsScar(s: GameState, b: SceneBrief, texts: string[]): boolean {
+  const given = [b.premise, b.goal, ...b.beats, ...b.extra].join("\n");
+  if (MARK_AS_SCAR[s.lang].test(given)) return false;
+  return texts.some((t) => MARK_AS_SCAR[s.lang].test(t));
+}
+
 /** 人物は自分の段階 (マップの tier) の中でだけ場面に出る。最終章 (tier 6) とコードが渡した npcs は除く */
 export function findOffTier(s: GameState, b: SceneBrief, mentions: { id: string; acting: boolean }[]): string[] {
   if (s.tier >= 6) return [];
@@ -103,6 +114,8 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
   // まだ明かしてはいけない秘密を先に言っていないか (beats や extra で渡した場面だけは言ってよい)
   const leaks = findLeaks(s, b, [p.scene, ...(wantsChoices(b) ? p.choices.map((c) => c.text) : [])]);
   if (leaks.length) fatal.push(`まだ明かしてはいけない秘密を書いた: ${leaks.join("、")}。この場面では匂わせるだけにすること。`);
+
+  if (findMarkAsScar(s, b, [p.scene])) fatal.push("リアンの左の手のひらにあるのは生まれつきの痣（반점）。傷・흉터・상처と書かないこと。");
 
   // 端役の登録 (1ターン最大2つ、1プレイ最大6人)。名前のある人物は正史の人物しか出せない
   const ids = knownIds(s);
