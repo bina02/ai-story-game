@@ -83,8 +83,8 @@ export const TIERS: Record<1 | 2 | 3 | 4 | 5 | 6, { power: number; gold: number;
 };
 
 /** 1人プレイの補正: 雑魚の体力と攻撃力 (2人なら反撃が二人に分かれるため。プレイテストで「簡単すぎる」と言われて上げた) */
-export const SOLO_HP = 0.7;
-export const SOLO_ATK = 0.85;
+export const SOLO_HP = 0.6;
+export const SOLO_ATK = 1.0;
 /** 1人プレイの補正: ボス (灰の騎士・ヴォルグ・アズレム) */
 export const SOLO_HP_BOSS = 0.6;
 export const SOLO_ATK_BOSS = 0.7;
@@ -92,8 +92,9 @@ export const SOLO_ATK_BOSS = 0.7;
 /**
  * AI の相棒と二人で戦うときの補正 (2人の基準 ×1.0 から、シミュレーションでヴォルグ勝率 約80% に合わせて上げた)。
  * 相棒は基本の能力値と段階の基本装備で戦い、敵の攻撃を半分引き受けるため、×1.0 だと 98% 勝ててしまう (×1.3・×1.2 で約 82%)。
+ * 100판 플레이테스트 뒤: 싸움이 길고 위험하지 않다는 결과에 따라, 잡졸은 체력을 낮추고 (1.3 → 1.05) 공격을 올렸다 (1.2 → 1.5). 싸움은 짧아지고 한 번 한 번이 아프다.
  */
-export const DUO = { hp: 1.3, atk: 1.2, bossHp: 1.3, bossAtk: 1.2 };
+export const DUO = { hp: 1.05, atk: 1.5, bossHp: 1.3, bossAtk: 1.2 };
 
 export function enemy(id: string): EnemyDef {
   const e = ENEMIES.find((x) => x.id === id);

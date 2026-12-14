@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { combatRound, startCombat } from "../shared/combat";
 import { item } from "../shared/data/items";
 import { V2 } from "../shared/data/eventsV2";
-import { demoEnding, demoTurn } from "../shared/demo";
+import { scriptEnding as demoEnding, scriptTurn as demoTurn } from "../shared/story";
 import { act, buildBrief, createInitialState, startGame, type AiPort } from "../shared/game";
 import type { TurnProposal } from "../shared/proposal";
 import { OMENS_SEAL, truthStars } from "../shared/rules";

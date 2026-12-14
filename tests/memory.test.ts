@@ -49,7 +49,7 @@ describe("記憶カード", () => {
 
 describe("遊ぶと記憶がたまる", () => {
   it("事件の人物・相棒が記憶を持ち、AI への条件に日記帳が載る", async () => {
-    const { demoEnding, demoTurn } = await import("../shared/demo");
+    const { demoEnding, demoTurn } = await import("../shared/story").then((m) => ({ demoEnding: m.scriptEnding, demoTurn: m.scriptTurn }));
     const { act, startGame } = await import("../shared/game");
     const briefs: SceneBrief[] = [];
     const ai = { demo: true, model: null, turn: async (s: any, b: SceneBrief) => (briefs.push(structuredClone(b)), demoTurn(s, b)), ending: async (s: any, b: any) => demoEnding(s, b) };

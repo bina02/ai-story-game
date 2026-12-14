@@ -1,23 +1,10 @@
-import { resolveSceneModel } from "../../shared/models";
-
 export type Env = {
-  /** Claude API キー。Cloudflare の Secret に入れる。未設定ならデモモード。 */
-  ANTHROPIC_API_KEY?: string;
-  /** 状態署名用の秘密の文字列。未設定なら API キーから作る。 */
+  /** 状態署名用の秘密の文字列 (セーブの改ざん防止)。Cloudflare の Secret に入れる。 */
   STATE_SECRET?: string;
-  /** 場面用モデルの既定値 (既定: claude-haiku-5-5)。画面の設定で選んだものがあればそちらが優先。 */
-  SCENE_MODEL?: string;
-  /** エンディング用モデル (既定: claude-sonnet-5-5)。 */
-  ENDING_MODEL?: string;
+  /** 以前の版で使っていた API キー。もう AI は呼ばないが、STATE_SECRET がない環境では署名の種として読む。 */
+  ANTHROPIC_API_KEY?: string;
 };
 
 export function stateSecret(env: Env): string {
   return env.STATE_SECRET || (env.ANTHROPIC_API_KEY ? `state:${env.ANTHROPIC_API_KEY}` : "dev-only-secret");
 }
-
-/** 画面から届いたモデル名を一覧で確かめる。一覧にないものは既定 (wrangler.toml の SCENE_MODEL) を使う。 */
-export function sceneModel(env: Env, requested: unknown): string {
-  return resolveSceneModel(requested, env.SCENE_MODEL);
-}
-
-export const isDemo = (env: Env) => !env.ANTHROPIC_API_KEY;

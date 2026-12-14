@@ -11,6 +11,8 @@ import { ALLY_POTION_AT, allyActive, allyStats, FOLLOW_UP, HESITATE, TRUST_HIGH,
 import type { CombatFx, CombatMove, CombatState, GameState } from "./types";
 
 export const MAX_ROUNDS = 10;
+/** 보스 (재의 기사·볼그) 와의 싸움은 시간 제한 없이 끝까지 간다. 10번 만에 "도망"으로 끝나면 이기고 있던 싸움이 추방 결말이 되기 때문이다 */
+export const NO_ROUND_LIMIT = 999;
 /** アズレムの「灰の息」 */
 export const BREATH_HP = 8;
 export const BREATH_MIND = 10;
@@ -153,7 +155,7 @@ export function startCombat(s: GameState, enemyId: string, opts: CombatOpts = {}
     flee: e.flee + (opts.fleeBonus ?? 0),
     gold: e.gold ? Math.round(e.gold * tier.gold * KILL_GOLD) : 0,
     round: 1,
-    maxRounds: e.maxRounds ?? MAX_ROUNDS,
+    maxRounds: e.maxRounds ?? (e.boss ? NO_ROUND_LIMIT : MAX_ROUNDS),
     log: [LOG[s.lang].start(e.name[s.lang])],
     result: null,
     duel: !!e.duel,
@@ -475,6 +477,9 @@ export function combatRound(s: GameState, move: CombatMove): string[] {
 
   if (!c.result) {
     c.round++;
+    // 예전 저장분 (maxRounds 10 인 보스 싸움) 도 제한 없이 이어 간다
+    const ed = enemyDef(c.enemy);
+    if (ed.boss && !ed.maxRounds) c.maxRounds = NO_ROUND_LIMIT;
     if (c.round > c.maxRounds) {
       lines.push(T.retreat(foe));
       fx.push({ t: "retreat" });

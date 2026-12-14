@@ -6,6 +6,7 @@ import type { L } from "../i18n";
 import { enemy } from "./enemies";
 import { eventDef } from "./events";
 import { midBoss } from "./midbosses";
+import { fightLine } from "../story";
 
 const n = (ja: string, ko: string): L => ({ ja, ko });
 
@@ -32,10 +33,16 @@ export const ENGAGE: Record<string, L> = {
 
 export type CombatIntro = { title: string; choice: string | null; text: string };
 
-/** リアンの始まり: 手のひらを改める列で、布を巻いた左手が目に留まる */
-const OPENING_RIAN = n("列を改めていた追っ手のひとりが、布を巻いたリアンの左手に目を留めた。「おい、そこの。布を解け。左手を見せろ！」", "줄을 살피던 추격대 하나가 천을 감은 리안의 왼손에 눈을 멈춘다. \"이봐, 거기. 그 천 풀어. 왼손을 보여!\"");
+/** 始まりの戦い: 直前の場面が追っ手 (看守) の台詞で終わるので、ここでは繰り返さず、主人公が構えるところだけを書く (始まりの場面が3種類あるので場所にも触れない) */
+const OPENING_RIAN = n("あなたは布をほどく代わりに、剣の柄を握った。追っ手が槍を構えた。", "당신은 천을 푸는 대신 검자루를 잡았다. 추격대가 창을 겨눴다.");
+const OPENING_MIRA = n("逃げ道は看守の向こうにあった。あなたの手のひらに、もう一度光が集まった。看守が棍棒を振り上げた。", "달아날 길은 간수 너머에 있었다. 당신의 손바닥에 다시 빛이 모였다. 간수가 곤봉을 치켜들었다.");
 
-const MIDBOSS_LINE = n("{name}が行く手をふさぐ。避けては通れない戦いだ。", "{name}, 앞을 막아선다. 피해 갈 수 없는 싸움이다.");
+const MIDBOSS_LINES: L[] = [
+  n("{name}が行く手をふさぐ。避けては通れない戦いだ。", "상대는 {name}. 피해 갈 수 없는 싸움이었다."),
+  n("{name}は一歩も退かない。言葉で通れる相手ではなかった。", "상대는 {name}. 한 걸음도 물러서지 않았다. 말로 지나갈 수 있는 상대가 아니었다."),
+  n("{name}との間に、もう逃げ込める物陰はない。あなたは武器を構えた。", "상대는 {name}. 이제 몸을 숨길 그늘도 없었다. 당신은 무기를 들었다."),
+];
+const midbossLine = (s: GameState, name: string) => MIDBOSS_LINES[s.tier % MIDBOSS_LINES.length][s.lang].replace("{name}", name);
 
 /** 戦闘の前に会話窓に出す台詞 (見出しと本文) */
 export function combatIntro(s: GameState, enemyId: string, choice?: string | null): CombatIntro {
@@ -50,8 +57,8 @@ export function combatIntro(s: GameState, enemyId: string, choice?: string | nul
     }
   }
   const mb = midBoss(enemyId);
-  const opening = g.kind === "opening" && enemyId === "pursuer" ? OPENING_RIAN[lang] : null;
-  const line = opening ?? (mb ? MIDBOSS_LINE[lang].replace("{name}", mb.enemy.name[lang]) : ENGAGE[enemyId]?.[lang] ?? MIDBOSS_LINE[lang].replace("{name}", enemy(enemyId).name[lang]));
+  const opening = g.kind === "opening" ? (enemyId === "pursuer" ? OPENING_RIAN[lang] : enemyId === "tower_guard" ? OPENING_MIRA[lang] : null) : null;
+  const line = fightLine(s) ?? opening ?? (mb ? midbossLine(s, mb.enemy.name[lang]) : ENGAGE[enemyId]?.[lang] ?? midbossLine(s, enemy(enemyId).name[lang]));
   if (!title) title = mb ? mb.enemy.name[lang] : enemy(enemyId).name[lang];
   return { title, choice: choice ?? null, text: line };
 }

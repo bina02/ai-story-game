@@ -4,7 +4,6 @@ import { enemy as enemyDef } from "../shared/data/enemies";
 import { item, itemEffect, type ItemDef } from "../shared/data/items";
 import { character, MAPS } from "../shared/data/world";
 import { STAT_NAMES, type Lang } from "../shared/i18n";
-import { SCENE_MODELS } from "../shared/models";
 import { derived } from "../shared/rules";
 import type { Action, ChangeView, GameState, ServerResponse } from "../shared/types";
 import type { UIText } from "./i18n";
@@ -74,7 +73,6 @@ export function GameScreen(props: GameProps) {
       <TravelCard place={place} day={s.day} lang={s.lang} />
       <div ref={topRef} />
       <StatusBar t={t} s={s} onTitle={props.onTitle} onBag={() => setBagOpen(true)} onLog={() => setShowLog((v) => !v)} showLog={showLog} />
-      {save.view.demo && <p className="demo">{t.demo}</p>}
       {showLog ? (
         <section className="log">
           {props.log.map((l, i) => (
@@ -247,9 +245,6 @@ function StoryView(props: GameProps) {
         <p className="dialog-text">{tw.shown}</p>
         <p className="dialog-text dialog-measure" ref={measureRef} aria-hidden="true" />
         <span className="dialog-foot">
-          {finished && save.view.model && save.view.scene && (
-            <span className="written-by">{t.writtenBy(SCENE_MODELS.find((m) => m.id === save.view.model)?.label ?? save.view.model)}</span>
-          )}
           {pages.length > 1 && <span className="dialog-page">{cur + 1}/{pages.length}</span>}
           {tw.done && !last && <span className="dialog-next">▼</span>}
         </span>
@@ -541,7 +536,7 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
   return (
     <section className="combat">
       <div className={`stage ${anim.stage}${c.boss ? " boss" : ""}${stageBg ? " has-bg" : ""}`} key={c.enemy} style={stageBg ? { backgroundImage: `url(${stageBg})` } : undefined}>
-        <div className="stage-round">{t.round(Math.min(c.round, c.maxRounds))}/{c.maxRounds}</div>
+        <div className="stage-round">{c.maxRounds >= 100 || (c.boss && c.maxRounds === 10) ? t.round(c.round) : `${t.round(Math.min(c.round, c.maxRounds))}/${c.maxRounds}`}</div>
         <div className="plate plate-foe">
           <strong>{e.name[s.lang]}</strong>
           <span className="meter enemy-hp">
@@ -703,8 +698,8 @@ function ShopView({ t, s, busy, changes, onAction }: { t: UIText; s: GameState; 
       <ul className="stock">
         {shop.stock.map(({ item: id, price }) => {
           const it = item(id);
-          const sold = it.slot !== "consumable" && (shop.bought.includes(id) || s.gear.includes(id));
-          const bagFull = it.slot === "consumable" && s.bag.length >= 5;
+          const sold = it.flag ? shop.bought.includes(id) : it.slot !== "consumable" && (shop.bought.includes(id) || s.gear.includes(id));
+          const bagFull = !it.flag && it.slot === "consumable" && s.bag.length >= 5;
           const poor = s.gold < price;
           return (
             <li key={id}>

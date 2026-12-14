@@ -36,6 +36,9 @@ export type ItemDef = {
   holy?: number; // 悪魔の系統の敵への攻撃 +
   salt?: boolean; // 次の戦闘で、悪魔の系統の敵の最初の攻撃を防ぐ
   holyWater?: number; // 戦闘中に使う: 悪魔の系統の敵に防御無視の被害
+  // 로코가 즉위식 전날에만 파는 증거: 사면 가방에 들어가지 않고 단서 (flag) 가 된다
+  flag?: string;
+  note?: L;
 };
 
 const n = (ja: string, ko: string): L => ({ ja, ko });
@@ -95,6 +98,9 @@ export const ITEMS: ItemDef[] = [
   { id: "whetstone", name: n("研ぎ石", "숫돌"), rarity: "epic", slot: "consumable", whet: true, price: 60, inShop: true },
   // 性向イベント専用 (売っていない)
   // 国境の砦の老騎士ブラムが託す見張り台の小さな鐘 (v4)
+  // 증거 (즉위식 전날의 로코에게서만 살 수 있다. 약한 증거 둘이 모이면 강한 증거가 된다)
+  { id: "info_order", name: n("宰相の命令書の写し", "재상의 명령서 사본"), rarity: "epic", slot: "consumable", price: 240, inShop: false, flag: "regent_order", note: n("玉座の間で突きつける証拠になる (弱い証拠。二つそろえば強い証拠)", "대전에서 내밀 증거가 된다 (약한 증거. 둘이 모이면 강한 증거)") },
+  { id: "info_roster", name: n("黒手の名簿の写し", "흑수 명부 사본"), rarity: "epic", slot: "consumable", price: 240, inShop: false, flag: "black_roster", note: n("玉座の間で突きつける証拠になる (弱い証拠。二つそろえば強い証拠)", "대전에서 내밀 증거가 된다 (약한 증거. 둘이 모이면 강한 증거)") },
   { id: "post_bell", name: n("砦の鐘", "초소의 종"), rarity: "rare", slot: "accessory", holy: 1, price: 0, inShop: false },
   { id: "dawn_sword", name: n("夜明けの聖剣", "새벽의 성검"), rarity: "legendary", slot: "weapon", atk: 12, holy: 3, price: 0, inShop: false },
   { id: "guard_armor", name: n("近衛の鎧", "근위대의 갑옷"), rarity: "epic", slot: "armor", def: 6, bossGuard: 15, price: 0, inShop: false },
@@ -144,6 +150,7 @@ export function itemEffect(it: ItemDef, lang: "ja" | "ko"): string {
   if (it.holy) p.push(J ? `闇の者に攻撃+${it.holy}` : `어둠의 존재에게 공격 +${it.holy}`);
   if (it.salt) p.push(J ? "次の戦闘で闇の者の最初の攻撃を防ぐ" : "다음 전투에서 어둠의 존재의 첫 공격을 막음");
   if (it.holyWater) p.push(J ? `戦闘中に使う: 闇の者に防御無視${it.holyWater}の被害` : `전투 중 사용: 어둠의 존재에게 방어 무시 ${it.holyWater} 피해`);
+  if (it.note) p.push(it.note[lang]);
   if (it.user) p.push(it.user === "mira" ? (J ? "ミラ専用" : "미라 전용") : J ? "リアン専用" : "리안 전용");
   return p.join(" / ");
 }

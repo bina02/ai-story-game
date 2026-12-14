@@ -1,6 +1,5 @@
 // タイトル・設定・クレジットなど、ゲーム本編以外の画面
 import { LANG_NAMES, LANGS, type Lang } from "../shared/i18n";
-import { DEFAULT_SCENE_MODEL, SCENE_MODELS, yenPerPlay } from "../shared/models";
 import { CREDITS } from "./credits";
 import type { UIText } from "./i18n";
 import { sound, type SoundSettings } from "./sound";
@@ -52,9 +51,6 @@ export function SettingsScreen(props: {
   t: UIText;
   lang: Lang;
   setLang: (l: Lang) => void;
-  model: string;
-  setModel: (m: string) => void;
-  demo: boolean;
   fontSize: number;
   setFontSize: (n: number) => void;
   textSpeed: number;
@@ -77,19 +73,6 @@ export function SettingsScreen(props: {
         <LangToggle lang={props.lang} setLang={props.setLang} />
         <span className="note">{t.languageNote}</span>
       </div>
-      <label className="setting">
-        {t.model}
-        <select value={props.model} onChange={(e) => props.setModel(e.target.value)}>
-          {SCENE_MODELS.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.label}
-              {m.id === DEFAULT_SCENE_MODEL ? ` (${t.modelDefault})` : ""} — {t.modelCost(formatYen(yenPerPlay(m)))}
-            </option>
-          ))}
-        </select>
-        <span className="note">{t.modelNote}</span>
-        {props.demo && <span className="note demo-note">{t.modelDemoNote}</span>}
-      </label>
       <label className="setting">
         {t.fontSize(props.fontSize)}
         <input type="range" min={14} max={24} value={props.fontSize} onChange={(e) => props.setFontSize(Number(e.target.value))} />
@@ -126,10 +109,6 @@ export function SettingsScreen(props: {
   );
 }
 
-
-export function formatYen(v: number): string {
-  return v < 10 ? v.toFixed(1) : String(Math.round(v));
-}
 
 export function VolumeRow(props: {
   label: string;

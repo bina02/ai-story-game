@@ -23,7 +23,7 @@ describe("AI の id の書き間違いを直す", () => {
   it("companion・npc_・名前は正しい id に、名前のない端役は none に", async () => {
     const { resolveId } = await import("../shared/memory");
     const { startGame } = await import("../shared/game");
-    const { demoEnding, demoTurn } = await import("../shared/demo");
+    const { demoEnding, demoTurn } = await import("../shared/story").then((m) => ({ demoEnding: m.scriptEnding, demoTurn: m.scriptTurn }));
     const { state } = await startGame("rian", "ko", 1, { demo: true, model: null, turn: async (s, b) => demoTurn(s, b), ending: async (s, b) => demoEnding(s, b) });
     const known = new Set(["player", "mira", "ada"]);
     expect(resolveId(state, "companion", known)).toBe("mira");

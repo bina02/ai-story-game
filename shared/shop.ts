@@ -57,6 +57,23 @@ export function makeShop(s: GameState, rng: Rng, then: ShopState["then"]): ShopS
     const it = pickOf([...gear, ...cons].filter((x) => x.rarity === r));
     if (it) stock.push(it.id);
   }
+  // 돈 쓸 곳: 3단계부터는 좋은 장비가 적어도 하나, 즉위식 전날에는 전설 장비 하나와 증거가 더 놓인다
+  const owned = (x: ItemDef) => s.gear.includes(x.id) || stock.includes(x.id);
+  const mine = gear.filter((x) => usable(s, x) && !owned(x));
+  if (s.tier >= 3 && !stock.some((id) => item(id).slot !== "consumable" && ["epic", "legendary"].includes(item(id).rarity))) {
+    const it = mine.filter((x) => x.rarity === "epic");
+    if (it.length) stock.push(pick(rng, it).id);
+  }
+  if (then === "finale") {
+    const it = mine.filter((x) => x.rarity === "legendary" && !stock.includes(x.id));
+    if (it.length) stock.push(pick(rng, it).id);
+    const f = s.flags;
+    // 이미 확실한 증거 (재의 계약서) 가 있으면 팔지 않는다
+    if (!f.treaty_proof) {
+      if (!f.regent_order) stock.push("info_order");
+      if (!f.spy_confession && !f.black_roster) stock.push("info_roster");
+    }
+  }
   return { stock: stock.map((id) => ({ item: id, price: price(s, item(id), false) })), dark: false, bought: [], then, arrival: merchantArrival(s, then, false) };
 }
 
@@ -125,8 +142,16 @@ export function buy(s: GameState, id: string): BuyResult {
   const shop = s.shop;
   const entry = shop?.stock.find((x) => x.item === id);
   if (!shop || !entry) return "not_in_stock";
-  if (shop.bought.includes(id) && item(id).slot !== "consumable") return "sold";
+  if (shop.bought.includes(id) && (item(id).slot !== "consumable" || item(id).flag)) return "sold";
   if (s.gold < entry.price) return "no_gold";
+  const flag = item(id).flag;
+  if (flag) {
+    // 증거는 가방에 넣지 않고 단서로 남긴다
+    s.gold -= entry.price;
+    shop.bought.push(id);
+    s.flags[flag] = true;
+    return "ok";
+  }
   if (item(id).slot === "consumable" && s.bag.length >= BAG_MAX) return "bag_full";
   s.gold -= entry.price;
   shop.bought.push(id);

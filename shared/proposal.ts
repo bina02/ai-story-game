@@ -1,7 +1,7 @@
 // AI が返す「提案」の形と、コードが AI に渡す「この場面の条件」。
 // AI は状態を直接変えず、この JSON を返すだけ。
 
-import type { ChoiceAction, ChoiceTag, FixedChoice, Moral } from "./types";
+import type { ChoiceAction, ChoiceTag, EndReason, FixedChoice, Moral } from "./types";
 
 export const OPS = ["stat", "affinity", "flag", "register_npc", "reveal_fact"] as const;
 export type Op = (typeof OPS)[number];
@@ -59,6 +59,7 @@ export type SceneBrief = {
   combatNext: string | null; // この場面のあと戦闘が始まる (敵の名前)
   fixedChoices: string[] | null; // コードが選択肢を出す (AI は choices を空にする)
   fixedIds?: FixedChoice[] | null; // (AI には渡さない) 固定の選択肢の種類
+  fixedMoral?: Moral[] | null; // 決断の善悪 (性向が動く)
   npcs: { id: string; name: string; role: string; speech: string; personality: string; affinity: number; betrayHint: boolean; memory?: { id: string; text: string }[]; examples?: string[]; firstMeet?: boolean }[];
   enemy: string | null;
   lastCombat: { enemy: string; result: string; rounds: number; revived: string | null } | null;
@@ -70,6 +71,12 @@ export type SceneBrief = {
   cast?: { id: string; name: string; story: string; memory?: { id: string; text: string }[]; firstMeet?: boolean }[];
   /** 同じ段階の別の場所の人物。一度だけ短く顔を出してもよい (必須ではない) */
   cameo?: { id: string; name: string; story: string; firstMeet?: boolean } | null;
+  /** 미리 쓴 글이 골라 쓰는 표시 (도착함·상인이 온다·야영·증거의 세기 등) */
+  tags: string[];
+  /** 동료가 선택지 직전에 권하는 선택지 (null = 맡긴다, undefined = 동료의 한마디 없음) */
+  prefer?: string | null;
+  /** 지난밤 야영을 어떻게 보냈는지 (다음 장면 첫머리에 한 번) */
+  campNote?: string;
 };
 
 /** エンディングの入力 */
@@ -81,4 +88,11 @@ export type EndingBrief = {
   reason: string;
   /** 結末に必ず入れること (再会した人物の後日談など) */
   notes?: string[];
+  /** 숨은 엔딩일 때, 그 밑에 있는 원래 계열 */
+  base?: string;
+  reasonId?: EndReason;
+  /** 사건의 뒤끝으로 붙는 후일담 문장 */
+  afterLines?: string[];
+  /** 한스의 곡괭이를 엘나에게 건네는 장면을 넣는다 */
+  pickaxe?: boolean;
 };

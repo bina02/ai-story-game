@@ -1,7 +1,7 @@
 // 最終章の再会: 出会った人物が、したことに応じて助けたり邪魔したりする
 import { describe, expect, it } from "vitest";
 import { eventDef } from "../shared/data/events";
-import { demoEnding, demoTurn } from "../shared/demo";
+import { scriptEnding as demoEnding, scriptTurn as demoTurn } from "../shared/story";
 import { buildBrief, createInitialState, finaleCombatOpts, finishGame, type AiPort } from "../shared/game";
 import { pickReunion, recordBonds } from "../shared/reunion";
 import { decideFamily } from "../shared/rules";

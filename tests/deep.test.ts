@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoEnding, demoTurn } from "../shared/demo";
+import { scriptEnding as demoEnding, scriptTurn as demoTurn } from "../shared/story";
 import { act, buildBrief, createInitialState, finaleCombatOpts, startGame, type AiPort } from "../shared/game";
 import { canPlead, combatRound, startCombat } from "../shared/combat";
 import { eventDef } from "../shared/data/events";
