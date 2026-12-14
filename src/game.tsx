@@ -4,7 +4,6 @@ import { enemy as enemyDef } from "../shared/data/enemies";
 import { item, itemEffect, type ItemDef } from "../shared/data/items";
 import { character, MAPS } from "../shared/data/world";
 import { STAT_NAMES, type Lang } from "../shared/i18n";
-import { SCENE_MODELS } from "../shared/models";
 import { derived } from "../shared/rules";
 import type { Action, ChangeView, GameState, ServerResponse } from "../shared/types";
 import type { UIText } from "./i18n";
@@ -74,7 +73,6 @@ export function GameScreen(props: GameProps) {
       <TravelCard place={place} day={s.day} lang={s.lang} />
       <div ref={topRef} />
       <StatusBar t={t} s={s} onTitle={props.onTitle} onBag={() => setBagOpen(true)} onLog={() => setShowLog((v) => !v)} showLog={showLog} />
-      {save.view.demo && <p className="demo">{t.demo}</p>}
       {showLog ? (
         <section className="log">
           {props.log.map((l, i) => (
@@ -247,9 +245,6 @@ function StoryView(props: GameProps) {
         <p className="dialog-text">{tw.shown}</p>
         <p className="dialog-text dialog-measure" ref={measureRef} aria-hidden="true" />
         <span className="dialog-foot">
-          {finished && save.view.model && save.view.scene && (
-            <span className="written-by">{t.writtenBy(SCENE_MODELS.find((m) => m.id === save.view.model)?.label ?? save.view.model)}</span>
-          )}
           {pages.length > 1 && <span className="dialog-page">{cur + 1}/{pages.length}</span>}
           {tw.done && !last && <span className="dialog-next">▼</span>}
         </span>

@@ -1,0 +1,68 @@
+// 미리 쓴 글 (AI 없이 진행되는 이야기)의 형태.
+// 글 안의 [조건:문장] 은 조건이 맞을 때만 나온다 (shared/story/render.ts).
+//   R = 주인공이 리안, M = 주인공이 미라, A = 동료가 곁에 있다, S = 혼자다, +flag / -flag = 단서의 유무
+
+import type { EndingFamilyId } from "../data/endings";
+import type { OutcomeId } from "../data/events";
+import type { EndReason } from "../types";
+
+/** 지도 사건 하나 (5장면: 도입 → 선택 A → 반전 → 선택 B → 결말) */
+export type EventStory = {
+  /** ① 도착해서 보는 상황. 싸움으로 시작하는 사건은 싸움 직전에서 끝난다 */
+  intro: string;
+  /** ② 선택 A 직전 (싸움으로 시작하는 사건은 싸움에서 이긴 뒤) */
+  ask?: string;
+  /** ③ 선택 A (정면 / 살핀다 / 꾀) 를 그대로 실행한 결과와 드러나는 사실 */
+  a: [string, string, string];
+  /** ④ 선택 B 직전 */
+  decide: string;
+  /** ⑤ 선택 B 를 그대로 실행한 결말 (기본 선택지 순서대로, 마지막은 숨은 선택지) */
+  b: string[];
+  /** 선택 B 가 결과를 정하지 않을 때 덧붙이는 결과, 또는 고른 것과 다른 결과가 났을 때의 결말 */
+  out?: Partial<Record<OutcomeId, string>>;
+  /** 이 사건의 싸움에서 이기지 못했을 때 (도망·패배) 의 결말 */
+  fled?: string;
+  /** 좋은 결말 뒤에 덧붙이는 여운 */
+  after?: string;
+  /** 싸움이 시작되기 직전에 대화창으로 보여 주는 글 (선택 A 의 순서대로 따로 쓸 수 있다) */
+  fight?: string | [string, string, string];
+};
+
+export type OpeningStory = { intro: string; choices: [string, string, string]; result: [string, string, string]; escaped: string };
+
+export type MidbossStory = { intro: string; win: string; fled: string };
+
+export type BondStory = { helped?: string; wronged?: string; none?: string };
+
+export type StoryPack = {
+  events: Record<string, EventStory>;
+  /** 선악 사건·조용한 하루: 한 장면으로 끝난다 */
+  simple: Record<string, string>;
+  /** 조용한 하루에 덧붙이는 단계별 징조 (1~5) */
+  quietSigns: string[];
+  /** 지도에 도착했을 때의 첫 문장 */
+  arrive: Record<string, string>;
+  opening: { rian: OpeningStory; mira: OpeningStory };
+  meeting: { intro: string; after: string; memo: string };
+  midboss: Record<string, MidbossStory>;
+  /** 흑수 간부를 쓰러뜨렸을 때 */
+  blackhandDown: string;
+  camp: { night: string; leave: string; confess: string };
+  /** 동료가 선택지 직전에 건네는 한마디 ({x} = 선택지). trust / normal / cold */
+  prefer: { rian: Record<"trust" | "normal" | "cold", string[]>; mira: Record<"trust" | "normal" | "cold", string[]> };
+  noPrefer: { rian: string[]; mira: string[] };
+  hiddenHint: string[];
+  combat: { win: string[]; flee: string[]; lose: string[]; revived: string };
+  betrayEnd: { win: string; flee: string };
+  merchant: string[];
+  interlude: string;
+  finale: Record<string, string>;
+  /** 최종장에서 다시 만나는 인물 (id.helped / id.wronged) */
+  reunion: Record<string, string>;
+  endings: Record<EndingFamilyId, string | ({ default: string } & Partial<Record<EndReason, string>>)>;
+  /** 숨은 엔딩 뒤에 붙는, 원래 결말의 한 문단 */
+  coda: Partial<Record<EndingFamilyId, string>>;
+  /** 엔딩의 후일담: 만난 인물마다 한 문장 */
+  bonds: Record<string, BondStory>;
+  pickaxe: string;
+};

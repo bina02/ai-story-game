@@ -1,7 +1,7 @@
 // ボス構成: 灰の騎士 (北の塔の中ボス)、魔に堕ちたヴォルグ (最終ボス)、封印が解けたアズレム (隠しボス)
 import { describe, expect, it } from "vitest";
 import { BLOOD_COST, BREATH_HP, BREATH_MIND, canBlood, combatRound, startCombat } from "../shared/combat";
-import { demoEnding, demoTurn } from "../shared/demo";
+import { scriptEnding as demoEnding, scriptTurn as demoTurn } from "../shared/story";
 import { act, azremEligible, createInitialState, finishGame, type AiPort } from "../shared/game";
 import type { GameState } from "../shared/types";
 

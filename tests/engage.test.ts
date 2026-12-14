@@ -45,7 +45,7 @@ describe("リアンの始まり", () => {
   });
 });
 
-import { demoEnding, demoTurn } from "../shared/demo";
+import { scriptEnding as demoEnding, scriptTurn as demoTurn } from "../shared/story";
 import { act, startGame, type AiPort } from "../shared/game";
 const demo: AiPort = { demo: true, model: null, turn: async (s, b) => demoTurn(s, b), ending: async (s, b) => demoEnding(s, b) };
 

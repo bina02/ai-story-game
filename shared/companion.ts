@@ -307,6 +307,13 @@ export function preferExtra(s: GameState, labels: string[], which: "a" | "b"): s
   return like.length ? T.prefer(who, labels[like[0]], m) : T.noPrefer(who);
 }
 
+/** 동료가 권하는 선택지의 글 (null = 맡긴다, undefined = 동료가 없다) */
+export function preferLabel(s: GameState, labels: string[], which: "a" | "b"): string | null | undefined {
+  if (!allyActive(s)) return undefined;
+  const like = preference(s, which).like.filter((i) => i < labels.length);
+  return like.length ? labels[like[0]] : null;
+}
+
 export function moodExtra(s: GameState): string | null {
   if (!allyActive(s)) return null;
   return SAY[s.lang].mood[mood(s.companion!.trust)] || null;

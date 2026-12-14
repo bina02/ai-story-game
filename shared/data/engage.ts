@@ -6,6 +6,7 @@ import type { L } from "../i18n";
 import { enemy } from "./enemies";
 import { eventDef } from "./events";
 import { midBoss } from "./midbosses";
+import { fightLine } from "../story";
 
 const n = (ja: string, ko: string): L => ({ ja, ko });
 
@@ -51,7 +52,7 @@ export function combatIntro(s: GameState, enemyId: string, choice?: string | nul
   }
   const mb = midBoss(enemyId);
   const opening = g.kind === "opening" && enemyId === "pursuer" ? OPENING_RIAN[lang] : null;
-  const line = opening ?? (mb ? MIDBOSS_LINE[lang].replace("{name}", mb.enemy.name[lang]) : ENGAGE[enemyId]?.[lang] ?? MIDBOSS_LINE[lang].replace("{name}", enemy(enemyId).name[lang]));
+  const line = fightLine(s) ?? opening ?? (mb ? MIDBOSS_LINE[lang].replace("{name}", mb.enemy.name[lang]) : ENGAGE[enemyId]?.[lang] ?? MIDBOSS_LINE[lang].replace("{name}", enemy(enemyId).name[lang]));
   if (!title) title = mb ? mb.enemy.name[lang] : enemy(enemyId).name[lang];
   return { title, choice: choice ?? null, text: line };
 }

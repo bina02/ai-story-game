@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { combatRound, startCombat } from "../shared/combat";
 import { item } from "../shared/data/items";
-import { demoEnding, demoTurn } from "../shared/demo";
+import { scriptEnding as demoEnding, scriptTurn as demoTurn } from "../shared/story";
 import { act, buildBrief, createInitialState, drawEvent, type AiPort } from "../shared/game";
 import type { StateChange, TurnProposal } from "../shared/proposal";
 import { betrayChance, decideFamily, derived, tryRevive } from "../shared/rules";

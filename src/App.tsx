@@ -3,7 +3,6 @@ import { ENDING_FAMILIES, ETERNAL_DAWN_TITLE } from "../shared/data/endings";
 import { BASE } from "../shared/rules";
 import { character, PLAYABLE, PREMISE } from "../shared/data/world";
 import type { Lang } from "../shared/i18n";
-import { DEFAULT_SCENE_MODEL, isSceneModel } from "../shared/models";
 import type { Action, ServerResponse } from "../shared/types";
 import { ApiError, sendAction, startGame } from "./api";
 import { GameScreen } from "./game";
@@ -26,11 +25,6 @@ export default function App() {
   const [textSpeed, setTextSpeed] = useState<number>(() => Number(localStorage.getItem("asg.speed") ?? "25"));
   const [fontSize, setFontSize] = useState<number>(() => Number(localStorage.getItem("asg.font") ?? "17"));
   const [lang, setLang] = useState<Lang>(() => initialLang());
-  const [model, setModel] = useState<string>(() => {
-    const m = localStorage.getItem("asg.model");
-    return isSceneModel(m) ? m : DEFAULT_SCENE_MODEL;
-  });
-  useEffect(() => localStorage.setItem("asg.model", model), [model]);
   const t = UI[lang];
   const [soundSettings, setSoundSettingsState] = useState<SoundSettings>(() => loadSoundSettings());
   const setSoundSettings = (s: SoundSettings) => {
@@ -113,7 +107,7 @@ export default function App() {
     setSave(null);
     setScreen("game");
     try {
-      const res = await startGame(characterId, lang, model);
+      const res = await startGame(characterId, lang);
       persist(res, null, null);
     } catch (e) {
       setErr(errorText(e, t));
@@ -130,7 +124,7 @@ export default function App() {
     setErr(null);
     const choiceText = action.type === "choose" ? save.state.choices.find((c) => c.id === action.choiceId)?.text ?? null : null;
     try {
-      const res = await sendAction(save, action, model);
+      const res = await sendAction(save, action);
       persist(res, choiceText, save);
     } catch (e) {
       setErr(errorText(e, UI[saveLang(save)]));
@@ -186,9 +180,6 @@ export default function App() {
           t={t}
           lang={lang}
           setLang={setLang}
-          model={model}
-          setModel={setModel}
-          demo={!!save?.view.demo}
           fontSize={fontSize}
           setFontSize={setFontSize}
           textSpeed={textSpeed}

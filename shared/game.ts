@@ -32,6 +32,7 @@ import {
   moodExtra,
   newCompanion,
   preferExtra,
+  preferLabel,
   rollPath,
   TRUST_EVIL,
   TRUST_HIGH,
@@ -69,7 +70,7 @@ import { aftermathNotes, bChoice, bChoices, canShake, CRYSTAL_HP, drainGuided, g
 import { bondList, pickReunion, recordBonds, reunionAt, reunionExtra } from "./reunion";
 import { buy, equip, giveItem, makeDarkShop, makeShop, rollMerchant, sell, useItem } from "./shop";
 import type { Action, ChangeView, Choice, EndReason, FixedChoice, GameState, Segment, TurnView } from "./types";
-import { applyChanges, validateProposal, wantsChoices } from "./validate";
+import { wantsChoices } from "./validate";
 
 export const RECENT_SCENES = 4;
 export const PRE_CAPITAL_MERCHANT = true;
@@ -1245,6 +1246,7 @@ function blankBrief(s: GameState, title: L | string, premise: L | string, goal: 
     choiceText: null,
     extra: [],
     beats: [],
+    tags: [],
   };
 }
 
@@ -1269,15 +1271,18 @@ function campBrief(s: GameState, b: SceneBrief, changes: ChangeView[]) {
   const c = s.companion!;
   if (c.trust <= 0) {
     b.extra.push(leaveExtra(s));
+    b.tags.push("leave");
     changes.push({ label: TXT[s.lang].allyLeft(allyName(s)), reason: "", tone: "down" });
     c.left = true;
     s.seg.camped = true;
     return;
   }
   b.extra.push(campExtra(s));
+  b.tags.push("camp");
   const confess = campConfession(s);
   if (confess) {
     b.beats.push(confess);
+    b.tags.push("confess");
     changes.push({ label: CHANGE_TEXT[s.lang].flag(FLAG_NAMES.mira_tells_truth[s.lang]), reason: allyName(s), tone: "up" });
   }
   b.fixedChoices = CAMP_CHOICES(s.lang);
@@ -1351,6 +1356,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
           if (isBlackHandBoss(mb.enemy.id)) {
             s.flags[`down_${mb.enemy.id}`] = true;
             b.extra.push(T.midbossBlackHand);
+            b.tags.push("blackhand");
           }
           const reward = s.tier <= 2 ? "potion" : "hi_potion";
           if (s.bag.length < BAG_MAX) {
@@ -1423,6 +1429,8 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       if (cmb) b.enemy = enemyName(cmb.enemy);
       const status = sg.combat?.status ?? "none";
       const v = V2[ev.id];
+      // 이 사건의 싸움에서 이기지 못했으면 (도망·패배) 남은 장면을 건너뛰고 바로 결말로 간다
+      if (v && (status === "fled" || status === "lost") && sg.step < sg.total) sg.step = sg.total;
       if (ev.kind === "quiet" && sg.step === 1) b.beats.push(QUIET_SIGNS[Math.min(s.tier, 5)][s.lang]);
       // 合流前 (1段階): 相棒はまだいない。相棒の名が出る描写は外し、その人の視点の描写に替える
       const alone = beforeMeeting(s);
@@ -1481,6 +1489,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         b.fixedIds = ["a0", "a1", "a2"];
         const px = preferExtra(s, b.fixedChoices, "a");
         if (px) b.extra.push(px);
+        b.prefer = preferLabel(s, b.fixedChoices, "a");
         break;
       }
       // 正面から行かなかったなら、反転の場面の終わりに戦いになる
@@ -1492,9 +1501,13 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         const bs = bChoices(s, ev.id);
         b.fixedChoices = bs.map((x, i) => soloLabel(s, ev.id, "b", i) ?? x.label[s.lang]);
         b.fixedIds = bs.map((_, i) => `b${i}` as FixedChoice);
-        if (bs.some((x) => x.hidden)) b.extra.push(HIDDEN_NOTE(s.lang));
+        if (bs.some((x) => x.hidden)) {
+          b.extra.push(HIDDEN_NOTE(s.lang));
+          b.tags.push("hidden");
+        }
         const px = preferExtra(s, b.fixedChoices, "b");
         if (px) b.extra.push(px);
+        b.prefer = preferLabel(s, b.fixedChoices, "b");
         break;
       }
       if (sg.step >= sg.total) {
@@ -1504,7 +1517,10 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
           s.merchantNext = rollMerchant(s, rng);
           s.rng = rng.seed;
         }
-        if (s.merchantNext) b.extra.push(T.merchantHint);
+        if (s.merchantNext) {
+          b.extra.push(T.merchantHint);
+          b.tags.push("merchant");
+        }
         const outcome = sg.applied && sg.outcome ? sg.outcome : decideOutcome(s, ev);
         const betrayFight = outcome === "betray" && cmb?.start === "betrayal" && status === "none";
         if (!sg.applied) {
@@ -1536,7 +1552,10 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       b.outcome = "done";
       b.outcomeLabel = T.backNear;
       // 王都の前にはロッコが必ず来る。この夜の場面で匂わせておく
-      if (PRE_CAPITAL_MERCHANT) b.extra.push(T.merchantHint);
+      if (PRE_CAPITAL_MERCHANT) {
+        b.extra.push(T.merchantHint);
+        b.tags.push("merchant");
+      }
       break;
     }
     case "entry": {
@@ -1577,7 +1596,10 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
       sg.combat = { enemy: "ash_knight", status: "none" };
       b.combatNext = enemyName("ash_knight");
       b.extra.push(T.towerKnight);
-      if (f.tower_key || f.baren_ally || f.tower_layout) b.extra.push(T.towerKey);
+      if (f.tower_key || f.baren_ally || f.tower_layout) {
+        b.extra.push(T.towerKey);
+        b.tags.push("tower_key");
+      }
       const met = pickReunion(s, "tower");
       const rx = reunionExtra(s, "tower");
       if (rx) b.extra.push(rx);
@@ -1611,21 +1633,34 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         // 侍女名簿のアダが証人として立つ。地下礼拝堂のリネが黒手の名簿を自分の口で読み上げる
         if (f.ada_witness && !f.heir_witness) {
           f.heir_witness = true;
+          b.tags.push("ada");
           b.extra.push(ja ? "侍女名簿のアダが人々の前に進み出て、レナとリアンのことを証言する。" : "궁녀 명부의 아다가 사람들 앞에 나서서 레나와 리안에 대해 증언한다.");
         }
         if (f.rine_witness && !f.public_doubt) {
           f.public_doubt = true;
+          b.tags.push("rine");
           b.extra.push(ja ? "救貧院育ちのリネが、礼拝堂の祭壇の下にあった黒手の名簿を読み上げる。人々がざわめく。" : "구빈원에서 자란 리네가 예배당 제단 밑에 있던 흑수 명부를 읽어 내려간다. 사람들이 술렁인다.");
         }
         // 写しだけ受け取った出生記録は、セラの証言があってはじめて認められる
         if (f.heir_copy && !f.heir_witness && s.bonds?.sera?.kind === "helped") {
           f.heir_witness = true;
+          if (met?.id !== "sera") b.tags.push("sera_letter");
           if (met?.id !== "sera") b.extra.push(ja ? "セラの書いた証言の手紙が届き、洗礼の記録の写しが本物だと裏付けられる。" : "세라가 쓴 증언 편지가 도착해, 세례 기록 사본이 진짜임이 뒷받침된다.");
         }
         b.npcs = npcBrief(s, [...(f.king_rescued ? ["volg", "edric"] : ["volg"]), ...(met ? [met.id] : [])], null);
         const rx = reunionExtra(s, "throne");
         if (rx) b.extra.push(rx);
-        if (s.lastCombat?.enemy === "ash_knight" && s.lastCombat.result === "win" && f.king_rescued) b.beats.push(T.towerWin);
+        if (s.lastCombat?.enemy === "ash_knight" && s.lastCombat.result === "win" && f.king_rescued) {
+          b.beats.push(T.towerWin);
+          b.tags.push("tower_win");
+        }
+        b.tags.push(strongEvidence(f) ? "evidence_strong" : f.regent_order || f.spy_confession || f.black_roster || f.treaty_proof ? "evidence_weak" : "evidence_none");
+        if (f.king_rescued) b.tags.push("king");
+        if ((f.heir_proof || f.heir_witness) && (f.mira_tells_truth || s.characterId === "mira")) b.tags.push("heir");
+        if (f.rebels_join) b.tags.push("rebels");
+        if (f.knights_join) b.tags.push("knights");
+        if (f.volg_note) b.tags.push("volg_note");
+        else if (f.volg_letter) b.tags.push("volg_letter");
         b.beats.push(T.eclipse);
         b.extra.push(
           strongEvidence(f)
@@ -1669,6 +1704,7 @@ export function buildBrief(s: GameState, choiceText: string | null, changes: Cha
         const who = f.king_rescued ? character("edric").name[s.lang] : miraHere ? character("mira").name[s.lang] : null;
         const why = who ? T.abyssHeal(who) : T.abyssBreath;
         b.beats.push(why);
+        b.tags.push(f.king_rescued ? "heal_king" : miraHere ? "heal_mira" : "heal_none");
         const N = STAT_NAMES[s.lang];
         changes.push({ label: `${N.hp} +${s.hp - before.hp}・${N.mind} +${s.mind - before.mind}`, reason: why, tone: "up" });
       }
@@ -1756,7 +1792,23 @@ function campLine(s: GameState, talk: boolean): string {
   return talk ? `모닥불 곁에서 ${josa(ally, "과")} 늦게까지 이야기를 나눴다. 서로를 조금은 알게 된 것 같다.` : `${josa(ally, "을")} 재우고 혼자 밤새 망을 봤다. 별일 없이 날이 밝았다.`;
 }
 
+/**
+ * 이야기 장면을 한 번 보여 준다. 선택지도 싸움도 결말도 없는 장면 (도입, 반전) 은
+ * 그다음 장면과 이어서 한 화면에 낸다 (읽는 사람이 고를 것이 있을 때만 멈춘다).
+ */
 async function storyStep(s: GameState, choiceText: string | null, ai: AiPort, changes: ChangeView[]): Promise<string> {
+  const scenes: string[] = [];
+  let choice = choiceText;
+  for (let i = 0; i < 4; i++) {
+    const more = await oneScene(s, choice, ai, changes, scenes);
+    if (!more) break;
+    choice = null;
+  }
+  return scenes.filter(Boolean).join("\n");
+}
+
+/** 한 장면. 돌려주는 값이 true 면 이어서 다음 장면을 쓴다 */
+async function oneScene(s: GameState, choiceText: string | null, ai: AiPort, changes: ChangeView[], scenes: string[]): Promise<boolean> {
   s.phase = "story";
   s.seg.step += 1;
   s.turn += 1;
@@ -1764,33 +1816,23 @@ async function storyStep(s: GameState, choiceText: string | null, ai: AiPort, ch
   markFirstMeet(s, b);
   if (s.campNote) {
     // 野営の夜のことを、次の場面の頭で一言ふれる
-    b.beats.unshift(s.campNote);
+    b.campNote = s.campNote;
     s.campNote = undefined;
   }
   if (s.arrived) {
-    b.extra.unshift(TXT[s.lang].fated(b.place));
+    b.tags.push("arrived");
     s.arrived = false;
   }
   const p = await ai.turn(s, b);
-  // 場面に名前が出なかった初対面の人物は、次の場面まで「まだ名前を知らない」ままにする (一度だけ。相棒は除く)
-  const ally = s.characterId === "rian" ? "mira" : "rian";
-  const pending = new Set(s.introPending ?? []);
-  const carry = [...b.npcs, ...(b.cast ?? []), ...(b.cameo ? [b.cameo] : [])]
-    .filter((x) => x.firstMeet && x.id !== ally && !p.scene.includes(x.name) && !pending.has(x.id))
-    .map((x) => x.id);
-  if (carry.length) {
-    s.introduced = (s.introduced ?? []).filter((id) => !carry.includes(id));
-    s.introPending = [...pending, ...carry];
-  }
-  const v = validateProposal(s, b, p);
-  changes.push(...applyChanges(s, v.fatal.length ? [] : v.accepted));
-  if (p.summary_update && p.summary_update.trim()) s.summary = [...p.summary_update.trim()].slice(0, SUMMARY_MAX).join("");
+  scenes.push(p.scene);
   s.recent = [...s.recent, { turn: s.turn, choice: choiceText, scene: p.scene }].slice(-RECENT_SCENES);
   s.lastCombat = null;
   s.choices = toChoices(s, b, p);
-  s.pending = s.choices.length ? null : b.combatNext ? "combat" : "advance";
+  const narration = !s.choices.length && !b.combatNext && !b.isConclusion;
+  s.pending = s.choices.length ? null : b.combatNext ? "combat" : narration ? "story" : "advance";
 
   // 物語の場面でも体力・精神力が尽きれば倒れる
+  let over = false;
   if (s.hp <= 0 || s.mind <= 0) {
     const r = tryRevive(s);
     if (r) changes.push({ label: CHANGE_TEXT[s.lang].revive, reason: "", tone: "up" });
@@ -1798,15 +1840,17 @@ async function storyStep(s: GameState, choiceText: string | null, ai: AiPort, ch
       s.choices = [];
       s.endReason = "down";
       s.pending = "ending";
+      over = true;
     }
   }
   if (s.turn >= MAX_TURNS && s.pending !== "ending" && s.seg.kind !== "throne") {
     s.choices = [];
     s.endReason = "turn_limit";
     s.pending = "ending";
+    over = true;
   }
   s.progress = computeProgress(s);
-  return p.scene;
+  return narration && !over;
 }
 
 export function needsSummaryUpdate(s: GameState): boolean {
@@ -1833,6 +1877,10 @@ export async function finishGame(s: GameState, reason: EndReason, ai: AiPort) {
     skeleton: fam === base ? base.skeleton[s.lang] : `${fam.skeleton[s.lang]}\n${base.title[s.lang]}: ${base.skeleton[s.lang]}`,
     reason: END_REASON[s.lang][reason],
     notes: endingNotes(s),
+    base: base.id,
+    reasonId: reason,
+    afterLines: aftermathNotes(s).filter((x) => (x.includes("ヴォルグ") || x.includes("볼그") ? !!s.flags.boss_win : true)),
+    pickaxe: !!(s.flags.boss_win && s.bonds?.elna?.kind === "helped" && s.flags.hans_pickaxe),
   };
   const e = await ai.ending(s, brief);
   s.ending = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoEnding, demoTurn } from "../shared/demo";
+import { scriptEnding as demoEnding, scriptTurn as demoTurn } from "../shared/story";
 import { MAPS } from "../shared/data/world";
 import { act, startGame, type AiPort } from "../shared/game";
 import { MAX_TURNS } from "../shared/rules";

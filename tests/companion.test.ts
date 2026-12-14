@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoEnding, demoTurn } from "../shared/demo";
+import { scriptEnding as demoEnding, scriptTurn as demoTurn } from "../shared/story";
 import { act, startGame, type AiPort } from "../shared/game";
 import { combatRound, startCombat } from "../shared/combat";
 import { allyActive, allyStats, canGive, giveToAlly, TRUST_START } from "../shared/companion";

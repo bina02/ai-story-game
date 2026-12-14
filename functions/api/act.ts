@@ -1,16 +1,16 @@
-// POST /api/act  { state, sig, action, model } → 次の状態 (場面・戦闘・地図・商店・エンディング)
+// POST /api/act  { state, sig, action } → 次の状態 (場面・戦闘・地図・商店・エンディング)
 import { act, ActionError } from "../../shared/game";
 import { asLang } from "../../shared/i18n";
 import type { Action, GameState, ServerResponse } from "../../shared/types";
-import { sceneModel, stateSecret, type Env } from "../_lib/env";
-import { makeAi } from "../_lib/game";
+import { stateSecret, type Env } from "../_lib/env";
+import { storyWriter } from "../_lib/game";
 import { error, json } from "../_lib/http";
 import { signState, verifyState } from "../_lib/sign";
 
 const TYPES = new Set(["choose", "continue", "combat", "map", "buy", "sell", "leave_shop", "equip", "use", "give"]);
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
-  let body: { state?: GameState; sig?: string; action?: Action; model?: string };
+  let body: { state?: GameState; sig?: string; action?: Action };
   try {
     body = await request.json();
   } catch {
@@ -26,7 +26,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (state.ended) return error("ended", lang);
 
   try {
-    const next = await act(state, action, makeAi(env, sceneModel(env, body.model)));
+    const next = await act(state, action, storyWriter);
     const res: ServerResponse = { ...next, sig: await signState(next.state, secret) };
     return json(res);
   } catch (e) {
