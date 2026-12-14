@@ -22,7 +22,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   // サーバーが署名した状態だけを受け付ける (クライアントでの改ざん防止)
   const secret = stateSecret(env);
-  if (state.v !== 2 || !(await verifyState(state, sig, secret))) return error("bad_state", lang, 409);
+  if (state.v !== 3 || !(await verifyState(state, sig, secret))) return error("bad_state", lang, 409);
   if (state.ended) return error("ended", lang);
 
   try {

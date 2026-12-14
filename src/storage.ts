@@ -1,9 +1,9 @@
 // 端末内の保存 (試作版はログインなし)。
 import type { EndingView, ServerResponse } from "../shared/types";
 
-const SAVE_KEY = "asg.save.v2";
-const DEX_KEY = "asg.endings.v2";
-const LOG_KEY = "asg.log.v2";
+const SAVE_KEY = "asg.save.v3";
+const DEX_KEY = "asg.endings.v3";
+const LOG_KEY = "asg.log.v3";
 
 export type LogEntry = { turn: number; choice: string | null; scene: string };
 
@@ -16,7 +16,7 @@ export type DexEntry = {
 export function loadSave(): ServerResponse | null {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null") as ServerResponse | null;
-    return s?.state?.v === 2 ? s : null;
+    return s?.state?.v === 3 ? s : null;
   } catch {
     return null;
   }

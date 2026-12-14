@@ -11,7 +11,6 @@ import { sound } from "./sound";
 import type { LogEntry } from "./storage";
 import { usePages } from "./dialog";
 import { canBlood, canPlead } from "../shared/combat";
-import { allyActive, allyGear, allyStats, canGive, mood, MOOD_FACE, MOOD_NAME } from "../shared/companion";
 import { sellPrice } from "../shared/shop";
 import { castOf } from "../shared/cast";
 import { eventDef } from "../shared/data/events";
@@ -135,11 +134,6 @@ function StatusBar(props: { t: UIText; s: GameState; onTitle: () => void; onBag:
       <div className="status-row2">
         <span className="chip">{t.atk} {d.atk[0]}–{d.atk[1]}</span>
         <span className="chip">{t.def} {d.def}</span>
-        {allyActive(s) && (
-          <span className="chip ally" title={`${character(s.companion!.id).name[s.lang]}: ${MOOD_NAME[mood(s.companion!.trust)][s.lang]}`}>
-            {MOOD_FACE[mood(s.companion!.trust)]}
-          </span>
-        )}
         <button className="link small" onClick={props.onLog}>{props.showLog ? t.close : t.log}</button>
       </div>
       <p className="status-day">
@@ -173,7 +167,6 @@ function sceneCharacter(s: GameState): string | null {
       return null;
     }
   }
-  if (g.kind === "meeting") return s.companion?.id ?? null;
   return null;
 }
 
@@ -255,10 +248,10 @@ function StoryView(props: GameProps) {
 
 /** ボス戦だけの専用背景 (public/img/battle/) */
 const BATTLE_BG: Record<string, string> = {
-  ash_knight: "tower_depths",
-  volg_demon: "throne_eclipse",
-  azrem_bound: "sealstone",
-  azrem: "sealstone_broken",
+  walter: "tower_depths",
+  devil: "throne_eclipse",
+  devil_bound: "sealstone",
+  devil_true: "sealstone_broken",
 };
 
 const ENEMY_ICON: Record<string, string> = {
@@ -284,13 +277,12 @@ const ENEMY_ICON: Record<string, string> = {
   pursuer: "🏹",
   mercenary: "⚔️",
   spy: "🗡️",
-  rou_duel: "🤺",
   gate_guard: "🛡️",
   tower_guard: "⛓️",
-  ash_knight: "👹",
-  volg_demon: "😈",
-  azrem: "🌑",
-  azrem_bound: "🌘",
+  walter: "👹",
+  devil: "😈",
+  devil_true: "🌑",
+  devil_bound: "🌘",
   shade_hound: "🐕‍🦺",
   ash_possessed: "🧟",
   bear: "🐻",
@@ -306,7 +298,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** 戦闘ラウンドの出来事 (state.combat.fx) を順に演出する */
 function useCombatPlayback(s: GameState, t: UIText) {
   const c = s.combat!;
-  const allyHp = s.companion?.hp ?? 0;
+  const allyHp = 0;
   const sig = `${c.enemy}:${c.round}:${c.hp}:${s.hp}:${allyHp}:${c.result ?? ""}:${c.log.length}`;
   const prev = useRef<{ sig: string; meHp: number; foeHp: number; allyHp: number } | null>(null);
   const [anim, setAnim] = useState<Anim>(IDLE);
@@ -340,51 +332,7 @@ function useCombatPlayback(s: GameState, t: UIText) {
         if (!alive) return;
         set(IDLE);
         await wait(30);
-        if (e.t === "atk" && e.who === "ally") {
-          set({ ally: "lunge", shot: e.magic ? "orb" : "slash" });
-          sound.playFx(e.magic ? "magic" : "slash");
-          await wait(e.magic ? 360 : 220);
-          if (e.hit) {
-            foe = Math.max(0, foe - e.dmg);
-            setDisp({ me, foe, ally });
-            set({ foe: e.crit ? "hurt crit" : "hurt", flash: e.crit ? "white" : "" });
-            float("foe", e.crit ? `${e.dmg} ${t.fx.crit}` : String(e.dmg), e.crit ? "crit" : "dmg");
-            sound.playFx(e.crit ? "crit" : "hit");
-          } else {
-            set({ foe: "dodge" });
-            float("foe", t.fx.miss, "miss");
-            sound.playFx("miss");
-          }
-          await wait(480);
-        } else if (e.t === "atk" && e.who === "foe" && e.at === "ally") {
-          set({ foe: "lunge", shot: e.magic ? "orb-foe" : "" });
-          await wait(e.magic ? 360 : 220);
-          if (e.hit) {
-            ally = Math.max(0, ally - e.dmg);
-            setDisp({ me, foe, ally });
-            set({ ally: "hurt", flash: e.crit ? "red" : "", stage: e.crit ? "shake" : "" });
-            float("ally", e.crit ? `${e.dmg} ${t.fx.crit}` : String(e.dmg), e.crit ? "crit" : "dmg");
-            sound.playFx(e.crit ? "crit" : "hit");
-          } else {
-            set({ ally: "dodge" });
-            float("ally", t.fx.miss, "miss");
-            sound.playFx("miss");
-          }
-          await wait(480);
-        } else if (e.t === "ally_heal") {
-          ally += e.hp;
-          setDisp({ me, foe, ally });
-          set({ ally: "revive" });
-          float("ally", `+${e.hp}`, "heal");
-          await wait(500);
-        } else if (e.t === "ally_wait") {
-          float("ally", t.fx.wait, "info");
-          await wait(450);
-        } else if (e.t === "ally_down") {
-          set({ ally: "down" });
-          float("ally", t.fx.down, "miss");
-          await wait(550);
-        } else if (e.t === "atk" && e.who === "me") {
+        if (e.t === "atk" && e.who === "me") {
           set({ me: "lunge", shot: e.magic ? "orb" : "slash" });
           sound.playFx(e.magic ? "magic" : "slash");
           await wait(e.magic ? 360 : 220);
@@ -462,9 +410,8 @@ function useCombatPlayback(s: GameState, t: UIText) {
           sound.playFx("magic");
           await wait(360);
           me = Math.max(0, me - e.hp);
-          if (c.ally && ally > 0) ally = Math.max(0, ally - e.hp);
           setDisp({ me, foe, ally });
-          set({ me: "hurt", ally: c.ally ? "hurt" : "", flash: "red-big", stage: "shake-big" });
+          set({ me: "hurt", flash: "red-big", stage: "shake-big" });
           float("me", `${e.hp}`, "crit");
           sound.playFx("crit");
           await wait(600);
@@ -509,11 +456,10 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
   const N = STAT_NAMES[s.lang];
   const { anim, floats, disp, playing } = useCombatPlayback(s, t);
   const foeImg = useImage(
-    c.enemy === "volg_demon" && c.phase === 2 ? IMG.enemy("volg_demon_p2") : null,
-    c.enemy === "rou_duel" ? IMG.char("rou") : IMG.enemy(c.enemy),
+    c.enemy === "devil" && c.phase === 2 ? IMG.enemy("devil_p2") : null,
+    IMG.enemy(c.enemy),
   );
   const meImg = useImage(IMG.char(s.characterId));
-  const allyImg = useImage(s.companion ? IMG.char(s.companion.id) : null);
   const place = placeOf(s);
   // 戦う理由を先に見せる (1ラウンド目の前だけ。「戦う」を押すと戦闘の画面になる)
   const showIntro = !!c.intro && c.round === 1 && !c.fx?.length && !c.result;
@@ -558,26 +504,7 @@ function CombatView({ t, s, busy, lines, onAction }: { t: UIText; s: GameState; 
           <div className="shadow" />
           {fl("me")}
         </div>
-        {c.ally && s.companion && (
-          <div className={`fighter ally ${c.allyDown && !playing ? "down" : anim.ally}`}>
-            <div className={`sprite sprite-me sprite-ally sprite-${s.companion.id}`} aria-hidden>
-              {allyImg ? <img className="sprite-img" src={allyImg} alt="" /> : character(s.companion.id).name[s.lang].slice(0, 1)}
-            </div>
-            <div className="shadow" />
-            {fl("ally")}
-          </div>
-        )}
         <div className="plate plate-me">
-          {c.ally && s.companion && (
-            <div className="ally-line">
-              <small>
-                {MOOD_FACE[mood(s.companion.trust)]} {character(s.companion.id).name[s.lang]} {N.hp} {disp.ally}/{allyStats(s).maxHp}
-              </small>
-              <span className="meter hp">
-                <span style={{ width: pct(disp.ally, allyStats(s).maxHp) }} />
-              </span>
-            </div>
-          )}
           <strong>{meName}</strong>
           <span className="meter hp">
             <span style={{ width: pct(disp.me, 100) }} />
@@ -766,7 +693,6 @@ function BagPanel({ t, s, busy, onAction, onClose }: { t: UIText; s: GameState; 
                 const it = item(id);
                 const on = s.equip[slot] === id;
                 const usable = !it.user || it.user === s.characterId;
-                const give = canGive(s, id);
                 return (
                   <div key={id} className="slot-item">
                     <ItemLine it={it} lang={s.lang} t={t} />
@@ -777,18 +703,12 @@ function BagPanel({ t, s, busy, onAction, onClose }: { t: UIText; s: GameState; 
                         {t.equip}
                       </button>
                     ) : null}
-                    {give && !on && (
-                      <button className="btn small" disabled={busy || inCombat} onClick={() => onAction({ type: "give", itemId: id })}>
-                        {t.giveAlly(character(s.companion!.id).name[s.lang])}
-                      </button>
-                    )}
                   </div>
                 );
               })}
             </div>
           );
         })}
-        {allyActive(s) && <AllyGear t={t} s={s} />}
         <h3>
           {t.consumables} ({s.bag.length}/5)
         </h3>
@@ -804,31 +724,5 @@ function BagPanel({ t, s, busy, onAction, onClose }: { t: UIText; s: GameState; 
         {inCombat && <p className="note">{t.combatNote}</p>}
       </div>
     </div>
-  );
-}
-
-function AllyGear({ t, s }: { t: UIText; s: GameState }) {
-  const c = s.companion!;
-  const g = allyGear(s);
-  const st = allyStats(s);
-  const name = character(c.id).name[s.lang];
-  const N = STAT_NAMES[s.lang];
-  return (
-    <>
-      <h3>
-        {MOOD_FACE[mood(c.trust)]} {t.allyGear(name)}
-      </h3>
-      <p className="stats-line">
-        {N.hp} {c.hp}/{st.maxHp}・{N.atk} {st.atk[0]}–{st.atk[1]}・{N.def} {st.def}
-      </p>
-      {[g.weapon, g.armor].map((it, i) =>
-        it ? (
-          <div key={i} className="slot-item">
-            <ItemLine it={it} lang={s.lang} t={t} />
-            {!(i === 0 ? c.weapon : c.armor) && <small className="note">{t.allyDefault}</small>}
-          </div>
-        ) : null,
-      )}
-    </>
   );
 }

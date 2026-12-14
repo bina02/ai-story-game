@@ -69,7 +69,7 @@ function shopAction(s: GameState, p: Persona): Action {
 
 type Rec = Record<string, unknown>;
 
-async function playOne(hero: "rian" | "mira", p: Persona, seed: number, keepText: boolean): Promise<Rec> {
+async function playOne(hero: "karel", p: Persona, seed: number, keepText: boolean): Promise<Rec> {
   const r = { v: seed * 7919 + PERSONAS.indexOf(p) };
   let { state, view } = await startGame(hero, lang as "ko" | "ja", seed, storyWriter);
   const tr: string[] = [];
@@ -135,7 +135,7 @@ async function playOne(hero: "rian" | "mira", p: Persona, seed: number, keepText
     hero, persona: p, seed, opening: state.openingVariant, ended: state.ended, family: e?.family, base: e?.baseFamily ?? e?.family, reason: state.endReason, diedAt, tierAtEnd: state.tier,
     turns: state.turn, clicks, continues, chars, sceneCount: scenes.length, shops, bought, potionsUsed, hiddenOffered, hiddenTaken, minHp,
     alignment: state.alignment, trust: state.companion?.trust ?? null, trustMax: trust.length ? Math.max(...trust) : null, left: !!state.companion?.left, omens: state.omens ?? 0, gold: state.gold, hp: state.hp, revived: state.revived ?? null,
-    route: state.finale?.route ?? null, tower: state.finale?.tower ?? null, king: !!f.king_rescued, bossWin: !!f.boss_win,
+    route: state.finale?.route ?? null, tower: state.finale?.tower ?? null, king: !!f.irsa_freed, bossWin: !!f.boss_win,
     flags: Object.keys(f).filter((k) => f[k]), events, combats, repeats, endingLen: e?.text.length ?? 0, equip: state.equip,
     longest: scenes.reduce((m, x) => Math.max(m, x.text.length), 0), shortest: scenes.reduce((m, x) => Math.min(m, x.text.length), 9999),
   };
@@ -149,10 +149,10 @@ function enemyName(id: string): string {
 
 async function main() {
   const recs: Rec[] = [];
-  for (const hero of ["rian", "mira"] as const)
+  for (const hero of ["karel"] as const)
     for (let i = 0; i < PER; i++) {
       const p = PERSONAS[i % PERSONAS.length];
-      const seed = 1000 + i * 37 + (hero === "mira" ? 5 : 0);
+      const seed = 1000 + i * 37;
       recs.push(await playOne(hero, p, seed, i < 10));
     }
   writeFileSync(`${outDir}/games.json`, JSON.stringify(recs));
