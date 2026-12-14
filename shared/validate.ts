@@ -38,11 +38,9 @@ export function knownIds(s: GameState): Set<string> {
 }
 
 /** まだ明かしてはいけない秘密の言い回し */
-const SECRETS: Record<"king" | "heir", Record<Lang, string[]>> = {
+const SECRETS: Record<"king", Record<Lang, string[]>> = {
   // 王が生きていること (ミラだけが知っている。リアンには打ち明けるまで言わない)
   king: { ja: ["王は生きて", "王が生きて", "陛下は生きて", "陛下が生きて", "王はご存命", "陛下はご存命"], ko: ["왕은 살아", "왕이 살아", "폐하는 살아", "폐하가 살아", "폐하께서는 살아", "폐하께서 살아"] },
-  // リアンが王の子であること (出生の記録が出るまで誰も知らない)
-  heir: { ja: ["王の子", "王の息子", "王家の血を引", "国王の息子", "王の隠し子"], ko: ["왕의 아들", "국왕의 아들", "왕가의 피를 이은", "왕의 숨겨진 아들", "왕의 핏줄"] },
 };
 
 export function findLeaks(s: GameState, b: SceneBrief, texts: string[]): string[] {
@@ -54,23 +52,9 @@ export function findLeaks(s: GameState, b: SceneBrief, texts: string[]): string[
   // 告解でミラがすべてを話す場面 (明かさない指示がない) では、王が生きていると言ってよい
   const confessing = b.eventId === "mo_confession" && !b.extra.some((x) => x.includes("明かさない") || x.includes("밝히지 않는다"));
   if (s.characterId === "rian" && !f.mira_tells_truth && !confessing) hide.push(...SECRETS.king[s.lang]);
-  // 洗礼の記録・告解・侍女名簿は、リアンの出生が明かされる事件
-  const birthEvent = b.eventId === "mo_records" || b.eventId === "mo_confession" || b.eventId === "ar_ledger";
-  if (!f.heir_proof && !f.heir_copy && !f.heir_witness && !f.ada_witness && !birthEvent) hide.push(...SECRETS.heir[s.lang]);
   const hits = new Set<string>();
   for (const w of hide) if (!given.includes(w) && texts.some((t) => t.includes(w))) hits.add(w);
   return [...hits];
-}
-
-/** リアンの左の手のひらは生まれつきの痣。傷と書いたら直させる (コードが「傷」と渡した場面は除く) */
-const MARK_AS_SCAR: Record<Lang, RegExp> = {
-  ja: /(左手|左の手|手のひら|掌)[^。！？]{0,10}(傷|傷跡)|(傷|傷跡)[^。！？]{0,6}(左手|左の手|手のひら|掌)/,
-  ko: /(왼손|왼 손|손바닥)[^.!?。]{0,10}(흉터|상처)|(흉터|상처)[^.!?。]{0,6}(왼손|왼 손|손바닥)/,
-};
-export function findMarkAsScar(s: GameState, b: SceneBrief, texts: string[]): boolean {
-  const given = [b.premise, b.goal, ...b.beats, ...b.extra].join("\n");
-  if (MARK_AS_SCAR[s.lang].test(given)) return false;
-  return texts.some((t) => MARK_AS_SCAR[s.lang].test(t));
 }
 
 /**
@@ -150,7 +134,6 @@ export function validateProposal(s: GameState, b: SceneBrief, p: TurnProposal): 
   const early = findNamedBeforeIntro(s, b, p.scene);
   if (early.length) soft.push(`初めて会う人物「${early.join("、")}」の名前を、名乗る前の地の文で使った。まず見た目や仕事で書き、名前は本人が名乗るか、ほかの人がその名で呼ぶ台詞で初めて出すこと。`);
 
-  if (findMarkAsScar(s, b, [p.scene])) fatal.push("リアンの左の手のひらにあるのは生まれつきの痣（반점）。傷・흉터・상처と書かないこと。");
 
   // 端役の登録 (1ターン最大2つ、1プレイ最大6人)。名前のある人物は正史の人物しか出せない
   const ids = knownIds(s);

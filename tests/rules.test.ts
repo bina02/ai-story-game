@@ -214,9 +214,9 @@ describe("エンディング系列", () => {
     x.flags.black_pact = true;
     expect(decideFamily(x, "boss_win")).toBe("dark_crown");
   });
-  it("王を救えなくても出生記録と告白があれば「隠された王子」", () => {
+  it("王を救えなくても王の遺言があれば「王の遺言」(ミラの告白は要らない)", () => {
     const x = s();
-    Object.assign(x.flags, { heir_proof: true, mira_tells_truth: true });
+    Object.assign(x.flags, { heir_proof: true });
     expect(decideFamily(x, "boss_win")).toBe("hidden_prince");
   });
   it("ボスから逃げれば「二人の亡命」、倒れれば「宰相の即位」", () => {

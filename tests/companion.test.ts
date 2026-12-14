@@ -78,7 +78,7 @@ describe("国境の村の終わりの出会い", () => {
       const meet = briefs.filter((x) => x.kind === "meeting");
       expect(meet).toHaveLength(2);
       expect(meet[0].b.combatNext).toBeTruthy();
-      expect(meet[1].b.beats.join()).toContain("陛下は……まだ");
+      expect(meet[1].b.beats.join()).toContain("今は言えません");
       // 野営は段階の終わりの中ボスのあと
       const boss = briefs.filter((x) => x.kind === "midboss" && x.tier === 1);
       // 1段階には中ボスが立たない: 戦いなしで野営だけの場面が1つ
