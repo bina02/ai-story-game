@@ -4,7 +4,7 @@ import type { Lang } from "../shared/i18n";
 
 export const UI = {
   ja: {
-    appTagline: "AIが紡ぐ選択式ノベル",
+    appTagline: "選択が物語を変えるダークファンタジー",
     title: "三匹の獣の封印",
     hook: "赤い月が昇る夜までに、三匹の魔獣の心臓を祭壇へ。",
     newGame: "新しく始める",
@@ -112,7 +112,7 @@ export const UI = {
     rarity: { common: "コモン", rare: "レア", epic: "エピック", legendary: "レジェンダリー" } as Record<string, string>,
   },
   ko: {
-    appTagline: "AI가 엮어 가는 선택형 노벨",
+    appTagline: "선택이 이야기를 바꾸는 다크 판타지",
     title: "세 짐승의 봉인",
     hook: "붉은 달이 뜨는 밤까지, 세 마수의 심장을 제단으로.",
     newGame: "새로 시작하기",

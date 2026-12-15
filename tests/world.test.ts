@@ -222,3 +222,12 @@ describe("결말의 규칙", () => {
     expect(decideFamily(s, "boss_win")).toBe("new_beast");
   });
 });
+
+describe("길에서 쓰러졌을 때", () => {
+  it("짐승을 살려 둔 채 4단계에서 쓰러지면, 다른 사냥꾼들이 뒤를 잇는 결말이 나온다 (짐승이 모두 죽었다는 글이 아니다)", async () => {
+    const r = await play("ko", 7, { kill: () => false, a: 1, b: "last", fight: (e) => (e === "orn" ? "lose" : "win") });
+    expect(r.state.ending?.family).toBe("devil_freed");
+    expect(r.state.ending?.text).toContain("길 위에서 쓰러졌다");
+    expect(r.state.ending?.text).not.toContain("눈을 지킬 것이 없었고");
+  });
+});

@@ -11,7 +11,7 @@ export const MERCHANT_CHANCE = 40;
 
 /** 事件の後に商人が現れるか (2マップ続けて会えなければ必ず現れる) */
 export function rollMerchant(s: GameState, rng: Rng): boolean {
-  const hit = s.merchantMiss >= 2 || chance(rng, MERCHANT_CHANCE);
+  const hit = s.merchantMiss >= 1 || chance(rng, MERCHANT_CHANCE);
   s.merchantMiss = hit ? 0 : s.merchantMiss + 1;
   return hit;
 }

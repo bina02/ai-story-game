@@ -208,6 +208,8 @@ export function scriptEnding(s: GameState, b: EndingBrief): EndingProposal {
     const e = P.endings[id as keyof typeof P.endings];
     if (!e) return b.skeleton;
     if (typeof e === "string") return e;
+    // 수도에 닿기 전에 길에서 쓰러졌다면, 짐승들이 아직 살아 있을 수 있다 (다른 사냥꾼들이 뒤를 잇는다)
+    if (b.reasonId === "down" && s.tier < 6 && e.journey) return e.journey;
     return (b.reasonId ? e[b.reasonId] : undefined) ?? e.default;
   };
   const parts: string[] = [pickText(b.family)];

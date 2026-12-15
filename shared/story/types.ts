@@ -62,7 +62,8 @@ export type StoryPack = {
   finale: Record<string, string>;
   /** 최종장에서 다시 만나는 인물 (id.helped / id.wronged) */
   reunion: Record<string, string>;
-  endings: Record<EndingFamilyId, string | ({ default: string } & Partial<Record<EndReason, string>>)>;
+  /** journey = 수도에 닿기 전에 길에서 쓰러졌을 때 */
+  endings: Record<EndingFamilyId, string | ({ default: string; journey?: string } & Partial<Record<EndReason, string>>)>;
   /** 엔딩의 후일담: 만난 인물마다 한 문장 */
   bonds: Record<string, BondStory>;
 };

@@ -180,8 +180,10 @@ function StoryView(props: GameProps) {
   const [pg, setPg] = useState({ scene, page: 0 });
   const page = pg.scene === scene ? pg.page : 0;
   const setPage = (p: number) => setPg({ scene, page: p });
-  const cur = Math.min(page, pages.length - 1);
-  const tw = useTypewriter(pages[cur] ?? "", props.textSpeed);
+  // 싸움에 져서 바로 끝났을 때는 새 장면이 없다. 싸움 전에 읽은 글을 처음부터 다시 보여 주지 않는다
+  const stale = s.ended && !save.view.scene;
+  const cur = stale ? pages.length - 1 : Math.min(page, pages.length - 1);
+  const tw = useTypewriter(pages[cur] ?? "", stale ? 0 : props.textSpeed);
   const last = cur >= pages.length - 1;
   const finished = last && tw.done;
   const tap = () => {

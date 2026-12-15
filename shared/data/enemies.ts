@@ -40,7 +40,7 @@ export const ENEMIES: EnemyDef[] = [
   // 2단계: 한나가 돈으로 부린 일꾼들
   { id: "river_thug", name: n("ハンナの雇われ者", "한나의 일꾼들"), hp: 34, atk: [6, 10], def: 1, hit: 68, flee: 65, gold: 20, crit: 5, attack: n("櫂", "노") },
   // 3·5단계: 지킴이를 잡으러 다니는 성기사
-  { id: "paladin", name: n("聖騎士", "성기사"), hp: 42, atk: [7, 11], def: 3, hit: 70, flee: 55, gold: 25, crit: 5, attack: n("戦棍", "철퇴") },
+  { id: "paladin", name: n("聖騎士", "성기사"), hp: 42, atk: [6, 9], def: 3, hit: 68, flee: 55, gold: 25, crit: 5, attack: n("戦棍", "철퇴") },
   // 4단계: 봉인에서 새어 나온 기운이 덩굴에 씐 것
   { id: "thornling", name: n("茨の獣", "가시 짐승"), hp: 30, atk: [5, 8], def: 2, hit: 68, flee: 55, gold: 15, crit: 8, attack: n("茨の鞭", "가시 채찍"), demonic: true },
   // 최종장

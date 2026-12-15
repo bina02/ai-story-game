@@ -27,7 +27,7 @@ export const MIDBOSSES: MidBoss[] = [
   {
     tier: 4,
     beast: true,
-    enemy: { id: "orn", name: n("火角の鹿オルン", "불뿔 사슴 오른"), hp: 50, atk: [8, 11], def: 3, hit: 62, flee: 40, gold: 0, crit: 10, solo: [0.6, 1.0], attack: n("突進", "돌진"), faints: true, maxRounds: 14 },
+    enemy: { id: "orn", name: n("火角の鹿オルン", "불뿔 사슴 오른"), hp: 50, atk: [6, 9], def: 3, hit: 60, flee: 40, gold: 0, crit: 10, solo: [0.6, 1.0], attack: n("突進", "돌진"), faints: true, maxRounds: 14 },
     story: n("黒い森の根の下に悪魔の手を押さえている大鹿。封印を隠すために森を育てる", "검은 숲의 뿌리 밑에 악마의 손을 눌러 두고 있는 큰 사슴. 봉인을 가리려고 숲을 키운다"),
     intro: n("木々が道を開け、角の先に火を灯した家ほどもある鹿が歩み出る。", "나무들이 길을 열고, 뿔 끝에 불이 타는 집채만 한 사슴이 걸어 나온다."),
     after: n("大鹿は膝を折り、角の火が小さくなる。", "큰 사슴이 무릎을 꿇고, 뿔의 불이 작아진다."),
@@ -35,7 +35,7 @@ export const MIDBOSSES: MidBoss[] = [
   {
     tier: 5,
     beast: true,
-    enemy: { id: "bes", name: n("鐘楼の鴉ベス", "종탑의 까마귀 베스"), hp: 50, atk: [6, 9], def: 2, hit: 85, flee: 35, gold: 0, crit: 18, solo: [0.6, 1.0], attack: n("無数のくちばし", "수많은 부리"), faints: true, maxRounds: 14 },
+    enemy: { id: "bes", name: n("鐘楼の鴉ベス", "종탑의 까마귀 베스"), hp: 50, atk: [5, 8], def: 2, hit: 80, flee: 35, gold: 0, crit: 12, solo: [0.6, 1.0], attack: n("無数のくちばし", "수많은 부리"), faints: true, maxRounds: 14 },
     story: n("崩れた鐘楼の上で悪魔の心臓を守る、数千羽の鴉がひとつになった大きな鳥。疫病の来る村へ先に飛んで知らせる", "무너진 종탑 위에서 악마의 심장을 지키는, 까마귀 수천 마리가 하나로 뭉친 큰 새. 역병이 올 마을에 먼저 날아가 알린다"),
     intro: n("鐘楼の上の黒い渦がほどけ、ひとつの大きな鳥の形になって降りてくる。", "종탑 위의 검은 소용돌이가 풀리더니, 커다란 새 한 마리의 모습이 되어 내려온다."),
     after: n("鴉たちは地面に散らばり、羽を震わせている。", "까마귀들이 땅에 흩어져 날개를 떨고 있다."),
