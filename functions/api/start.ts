@@ -1,24 +1,22 @@
-// POST /api/start  { characterId, lang } → オープニング場面
-import { startGame } from "../../shared/game";
-import { isPlayable } from "../../shared/data/world";
+// POST /api/start  { story, characterId, lang } → オープニング場面
 import { asLang } from "../../shared/i18n";
 import { newSeed } from "../../shared/rng";
-import type { ServerResponse } from "../../shared/types";
 import { stateSecret, type Env } from "../_lib/env";
-import { storyWriter } from "../_lib/game";
+import { storyById } from "../_lib/game";
 import { error, json } from "../_lib/http";
 import { signState } from "../_lib/sign";
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
-  let body: { characterId?: string; lang?: string; };
+  let body: { story?: string; characterId?: string; lang?: string };
   try {
     body = await request.json();
   } catch {
     return error("bad_request", "ja");
   }
   const lang = asLang(body.lang);
-  if (!isPlayable(body.characterId)) return error("bad_character", lang);
-  const { state, view } = await startGame(body.characterId, lang, newSeed(), storyWriter);
-  const res: ServerResponse = { state, sig: await signState(state, stateSecret(env)), view };
-  return json(res);
+  const story = storyById(body.story);
+  if (!story) return error("bad_request", lang);
+  if (typeof body.characterId !== "string" || !story.isPlayable(body.characterId)) return error("bad_character", lang);
+  const { state, view } = await story.start(body.characterId, lang, newSeed());
+  return json({ state, sig: await signState(state, stateSecret(env)), view });
 };

@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
-import { ENDING_FAMILIES, ETERNAL_DAWN_TITLE } from "../shared/data/endings";
-import { BASE } from "../shared/rules";
-import { character, PLAYABLE, PREMISE } from "../shared/data/world";
 import type { Lang } from "../shared/i18n";
 import type { Action, ServerResponse } from "../shared/types";
 import { ApiError, sendAction, startGame } from "./api";
-import { GameScreen } from "./game";
-import { initialLang, UI, type UIText } from "./i18n";
+import { initialLang } from "./i18n";
 import { CreditsScreen, SettingsScreen, TitleScreen } from "./menus";
 import { endingBgm, loadSoundSettings, sound, storyBgm, type SeId, type SoundSettings } from "./sound";
 import { addToDex, loadDex, loadLog, loadSave, writeLog, writeSave, type DexEntry, type LogEntry } from "./storage";
+import { initialStory, rememberStory, STORIES, type ShellText, type StoryDef, type StoryId } from "./stories";
+
+type UIText = ShellText;
 
 type Screen = "title" | "select" | "game" | "ending" | "dex" | "settings" | "credits";
 
@@ -17,8 +16,11 @@ const saveLang = (s: ServerResponse | null | undefined): Lang => s?.state.lang ?
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("title");
-  const [save, setSave] = useState<ServerResponse | null>(() => loadSave());
-  const [log, setLog] = useState<LogEntry[]>(() => loadLog());
+  const [storyId, setStoryId] = useState<StoryId>(() => initialStory());
+  const story = STORIES[storyId];
+  const UI = story.ui;
+  const [save, setSave] = useState<ServerResponse | null>(() => loadSave(storyId));
+  const [log, setLog] = useState<LogEntry[]>(() => loadLog(storyId));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [newDex, setNewDex] = useState(false);
@@ -31,6 +33,17 @@ export default function App() {
     setSoundSettingsState(s);
     sound.setSettings(s);
   };
+
+  // 이야기를 바꾸면 그 이야기의 세이브와 지난 글을 불러온다 (타이틀 화면에서만 바꿀 수 있다)
+  function pickStory(id: StoryId) {
+    if (id === storyId || busy) return;
+    rememberStory(id);
+    setStoryId(id);
+    setSave(loadSave(id));
+    setLog(loadLog(id));
+    setErr(null);
+    setNewDex(false);
+  }
 
   // 最初のタップで音を解禁。ボタンを押したら効果音 (data-se で種類を指定、"none" で鳴らさない)
   useEffect(() => {
@@ -64,8 +77,8 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("asg.lang", lang);
     document.documentElement.lang = lang;
-    document.title = lang === "ko" ? "세 짐승의 봉인" : "三匹の獣の封印";
-  }, [lang]);
+    document.title = t.title;
+  }, [lang, t.title]);
 
   useEffect(() => {
     document.documentElement.style.setProperty("--story-font", `${fontSize}px`);
@@ -90,28 +103,28 @@ export default function App() {
     }
     ses.forEach((x, i) => setTimeout(() => sound.playSe(x), i * 160));
     setSave(next);
-    writeSave(next);
+    writeSave(storyId, next);
     if (next.view.scene) {
       const nl = [...log, { turn: b.turn, choice: choiceText, scene: next.view.scene }];
       setLog(nl);
-      writeLog(nl);
+      writeLog(storyId, nl);
     }
-    if (b.ended && !a?.ended) setNewDex(addToDex(next));
+    if (b.ended && !a?.ended) setNewDex(addToDex(storyId, next));
   }
 
   async function begin(characterId: string) {
     setBusy(true);
     setErr(null);
     setLog([]);
-    writeLog([]);
+    writeLog(storyId, []);
     setSave(null);
     setScreen("game");
     try {
-      const res = await startGame(characterId, lang);
+      const res = await startGame(storyId, characterId, lang);
       persist(res, null, null);
     } catch (e) {
       setErr(errorText(e, t));
-      setSave(loadSave());
+      setSave(loadSave(storyId));
       setScreen("select");
     } finally {
       setBusy(false);
@@ -140,6 +153,8 @@ export default function App() {
           t={t}
           lang={lang}
           setLang={setLang}
+          storyId={storyId}
+          onStory={pickStory}
           canContinue={canContinue}
           onNew={() => setScreen("select")}
           onContinue={() => setScreen(save?.state.ended ? "ending" : "game")}
@@ -149,11 +164,11 @@ export default function App() {
         />
       )}
       {screen === "select" && (
-        <SelectScreen t={t} lang={lang} error={err} onPick={begin} onBack={() => setScreen("title")} hasSave={canContinue} />
+        <SelectScreen t={t} story={story} lang={lang} error={err} onPick={begin} onBack={() => setScreen("title")} hasSave={canContinue} />
       )}
       {screen === "game" &&
         (save ? (
-          <GameScreen
+          <story.Game
             t={UI[saveLang(save)]}
             save={save}
             log={log}
@@ -174,7 +189,7 @@ export default function App() {
       {screen === "ending" && save?.state.ending && (
         <EndingScreen t={UI[saveLang(save)]} save={save} isNew={newDex} onTitle={() => setScreen("title")} onDex={() => setScreen("dex")} />
       )}
-      {screen === "dex" && <DexScreen t={t} lang={lang} onBack={() => setScreen("title")} />}
+      {screen === "dex" && <DexScreen t={t} story={story} lang={lang} onBack={() => setScreen("title")} />}
       {screen === "settings" && (
         <SettingsScreen
           t={t}
@@ -195,8 +210,8 @@ export default function App() {
   );
 }
 
-function SelectScreen(props: { t: UIText; lang: Lang; error: string | null; onPick: (id: string) => void; onBack: () => void; hasSave: boolean }) {
-  const { t, lang } = props;
+function SelectScreen(props: { t: UIText; story: StoryDef; lang: Lang; error: string | null; onPick: (id: string) => void; onBack: () => void; hasSave: boolean }) {
+  const { t, lang, story } = props;
   return (
     <main className="screen">
       <header className="bar">
@@ -204,13 +219,13 @@ function SelectScreen(props: { t: UIText; lang: Lang; error: string | null; onPi
         <span>{t.pickCharacter}</span>
         <span />
       </header>
-      <p className="lead">{PREMISE[lang]}</p>
+      <p className="lead">{story.premise[lang]}</p>
       {props.hasSave && <p className="note">{t.overwriteNote}</p>}
       {props.error && <p className="error">{props.error}</p>}
       <div className="cards">
-        {PLAYABLE.map((id) => {
-          const c = character(id);
-          const b = BASE[id];
+        {story.heroes.map((c) => {
+          const id = c.id;
+          const b = c.base;
           return (
             <button key={id} data-se="choice" className="card" onClick={() => props.onPick(id)}>
               <div className="portrait" aria-hidden>{c.name[lang].slice(0, 1)}</div>
@@ -223,7 +238,7 @@ function SelectScreen(props: { t: UIText; lang: Lang; error: string | null; onPi
                 <p className="meta">
                   {t.atk} {b.atk[0]}–{b.atk[1]}・{t.def} {b.def}・{t.crit} {b.crit}%
                 </p>
-                <p className="meta">▶ {t.startStory}</p>
+                {t.startStory && <p className="meta">▶ {t.startStory}</p>}
               </div>
             </button>
           );
@@ -264,8 +279,9 @@ function EndingScreen(props: { t: UIText; save: ServerResponse; isNew: boolean; 
   );
 }
 
-function DexScreen({ t, lang, onBack }: { t: UIText; lang: Lang; onBack: () => void }) {
-  const [dex] = useState<DexEntry[]>(() => loadDex());
+function DexScreen({ t, story, lang, onBack }: { t: UIText; story: StoryDef; lang: Lang; onBack: () => void }) {
+  const ENDING_FAMILIES = story.families;
+  const [dex] = useState<DexEntry[]>(() => loadDex(story.id));
   const [open, setOpen] = useState<DexEntry | null>(null);
   const seen = ENDING_FAMILIES.filter((f) => dex.some((d) => d.family === f.id)).length;
   return (
@@ -285,7 +301,7 @@ function DexScreen({ t, lang, onBack }: { t: UIText; lang: Lang; onBack: () => v
                 {t.categories[v.category]}・{v.familyTitle}
               </p>
               <h2>{v.title}</h2>
-              <p className="note">{t.reached(character(v.characterId).name[v.lang ?? lang])}</p>
+              <p className="note">{t.reached(story.heroName(v.characterId, v.lang ?? lang))}</p>
               {v.text.split("\n").map((l, j) => (
                 <p key={j}>{l}</p>
               ))}
@@ -300,6 +316,7 @@ function DexScreen({ t, lang, onBack }: { t: UIText; lang: Lang; onBack: () => v
               <button key={f.id} className={`dex-card cat-${f.category}${d ? "" : " locked"}`} disabled={!d} onClick={() => d && setOpen(d)}>
                 <small>{d ? t.categories[f.category] : "？"}</small>
                 <strong>{d ? f.title[lang] : t.unseen}</strong>
+                {f.coopOnly && t.coopOnly && <small className="coop">{t.coopOnly}</small>}
                 {f.hidden && !d && <small className="coop">{t.hiddenEnding}</small>}
                 {d && d.variants.length > 1 && <span>{t.variants(d.variants.length)}</span>}
               </button>
@@ -307,7 +324,7 @@ function DexScreen({ t, lang, onBack }: { t: UIText; lang: Lang; onBack: () => v
           })}
         </div>
       )}
-      {!open && dex.some((d) => d.family === "fourth_guardian" || d.family === "true_slain") && <p className="honor">{t.honor(ETERNAL_DAWN_TITLE[lang])}</p>}
+      {!open && dex.some((d) => story.honorFamilies.includes(d.family)) && <p className="honor">{t.honor(story.honorTitle[lang])}</p>}
       {dex.length === 0 && !open && <p className="lead">{t.noEndings}</p>}
     </main>
   );
