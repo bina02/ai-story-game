@@ -365,3 +365,11 @@ html[lang="ko"] body { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyu
 .combat-intro-text { margin: 0; font-size: var(--story-font, 17px); line-height: 1.9; }
 .combat-intro-go { width: 100%; margin-top: 12px; }
 .status-day { margin: 4px 0 0; text-align: center; font: 12px system-ui, sans-serif; color: var(--muted); }
+
+/* 타이틀의 이야기 고르기 */
+.story-pick { display: flex; flex-direction: column; gap: 10px; }
+.story-pick-row { display: flex; gap: 10px; }
+.story-pick-row button { flex: 1; padding: 12px 8px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 15px; cursor: pointer; }
+.story-pick-row button.on { border-color: var(--gold); color: var(--gold); font-weight: 700; background: var(--panel); }
+.title-screen { gap: 28px; }
+.title-screen .menu { margin-top: 0; }

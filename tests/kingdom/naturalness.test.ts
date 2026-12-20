@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { createInitialState } from "../../kingdom/shared/game";
+import type { SceneBrief } from "../../kingdom/shared/proposal";
+
+const brief = (beats: string[] = []) => ({ premise: "", goal: "", beats, extra: [] }) as unknown as SceneBrief;
+
+describe("AI の id の書き間違いを直す", () => {
+  it("companion・npc_・名前は正しい id に、名前のない端役は none に", async () => {
+    const { resolveId } = await import("../../kingdom/shared/memory");
+    const { startGame } = await import("../../kingdom/shared/game");
+    const { demoEnding, demoTurn } = await import("../../kingdom/shared/story").then((m) => ({ demoEnding: m.scriptEnding, demoTurn: m.scriptTurn }));
+    const { state } = await startGame("rian", "ko", 1, { demo: true, model: null, turn: async (s, b) => demoTurn(s, b), ending: async (s, b) => demoEnding(s, b) });
+    const known = new Set(["player", "mira", "ada"]);
+    expect(resolveId(state, "companion", known)).toBe("mira");
+    expect(resolveId(state, "npc_ada", known)).toBe("ada");
+    expect(resolveId(state, "미라", known)).toBe("mira");
+    expect(resolveId(state, "guard_captain", known)).toBe("none");
+  });
+});
+
+describe("말투 검사가 자연스러운 대사를 막지 않는다", () => {
+  it("「아니다」「~니까」는 반말, 「이만큼이나」 같은 말끝 생략은 존댓말 인물도 괜찮다", async () => {
+    const { speechViolation } = await import("../../kingdom/shared/data/speech");
+    expect(speechViolation("rian", "ko", "지금 그걸 물을 때가 아니다.")).toBe(false);
+    expect(speechViolation("rian", "ko", "곧 해가 지니까")).toBe(false);
+    expect(speechViolation("rian", "ko", "제가 하겠습니다")).toBe(true);
+    expect(speechViolation("mira", "ko", "흑마석이 벌써 이만큼이나.")).toBe(false);
+    expect(speechViolation("lize", "ko", "성문 위에 재가 내리면 문을 닫으라고.")).toBe(false);
+    expect(speechViolation("mira", "ko", "빨리 가자")).toBe(true);
+  });
+});
+
+describe("처음 만나는 인물의 이름", () => {
+  it("이름을 대기 전에 지문에서 이름을 쓰면 다시 쓰게 한다", async () => {
+    const { findNamedBeforeIntro } = await import("../../kingdom/shared/validate");
+    const { createInitialState } = await import("../../kingdom/shared/game");
+    const s = createInitialState("rian", "ko", 1);
+    const b = { npcs: [], cast: [{ id: "ada", name: "아다", story: "", firstMeet: true }], cameo: null } as unknown as SceneBrief;
+    expect(findNamedBeforeIntro(s, b, "노파가 고개를 들었다. 아다는 명부를 덮었다.")).toEqual(["아다"]);
+    expect(findNamedBeforeIntro(s, b, "노파가 고개를 들었다. \"나는 아다라네.\" 아다는 명부를 덮었다.")).toEqual([]);
+    expect(findNamedBeforeIntro(s, b, "당신은 서가를 찾아다녔다.")).toEqual([]);
+  });
+});

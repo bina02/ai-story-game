@@ -1,7 +1,9 @@
 // タイトル・設定・クレジットなど、ゲーム本編以外の画面
 import { LANG_NAMES, LANGS, type Lang } from "../shared/i18n";
 import { CREDITS } from "./credits";
-import type { UIText } from "./i18n";
+import { STORIES, STORY_IDS, type ShellText, type StoryId } from "./stories";
+
+type UIText = ShellText;
 import { sound, type SoundSettings } from "./sound";
 
 export function LangToggle({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
@@ -16,10 +18,14 @@ export function LangToggle({ lang, setLang }: { lang: Lang; setLang: (l: Lang) =
   );
 }
 
+const STORY_PICK: Record<Lang, string> = { ja: "物語を選ぶ", ko: "이야기 고르기" };
+
 export function TitleScreen(props: {
   t: UIText;
   lang: Lang;
   setLang: (l: Lang) => void;
+  storyId: StoryId;
+  onStory: (id: StoryId) => void;
   canContinue: boolean;
   onNew: () => void;
   onContinue: () => void;
@@ -35,6 +41,16 @@ export function TitleScreen(props: {
         <p className="eyebrow">{t.appTagline}</p>
         <h1 className={props.lang === "ko" ? "ko" : ""}>{t.title}</h1>
         <p className="tagline">{t.hook}</p>
+      </div>
+      <div className="story-pick" role="group" aria-label={STORY_PICK[props.lang]}>
+        <p className="eyebrow">{STORY_PICK[props.lang]}</p>
+        <div className="story-pick-row">
+          {STORY_IDS.map((id) => (
+            <button key={id} data-se="choice" className={id === props.storyId ? "on" : ""} aria-pressed={id === props.storyId} onClick={() => props.onStory(id)}>
+              {STORIES[id].ui[props.lang].title}
+            </button>
+          ))}
+        </div>
       </div>
       <nav className="menu">
         <button className="btn primary" onClick={props.onNew}>{t.newGame}</button>
