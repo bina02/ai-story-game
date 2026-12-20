@@ -1,8 +1,7 @@
 // 事件ごとの人物 (cast) と、同じ段階の人物のカメオ出演。
 // 人物は自分の段階 (マップの tier) の中でだけ場面に出る。ほかの段階には出ない (最終章の再会・後日談は別)。
 
-import { EVENTS } from "./data/events";
-import { CAST, type CastMember } from "./data/eventsV4";
+import { CAST, EVENTS, type CastMember } from "./data/events";
 import { CHARACTERS, MAPS } from "./data/world";
 import type { Lang } from "./i18n";
 import { chance, pick, type Rng } from "./rng";

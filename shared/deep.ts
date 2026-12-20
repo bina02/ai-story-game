@@ -1,10 +1,10 @@
-// 事件の深掘り v3 の規則 (データは data/eventsV3.ts)。
-// 決断 B の選択肢を v2 と v3 から組み立て、探ったときだけ3つめ (隠れた選択肢) を開く。
-// 後を引くフラグの効果もここにまとめる (最終章・エンディングの後日談)。
+// 결단 (선택 B) 의 규칙 (자료는 data/eventsV2.ts, data/eventsV3.ts).
+// 선택 B 를 두 자료에서 짜 맞추고, 살폈을 때만 숨은 선택지를 연다.
+// 뒤끝 플래그의 효과도 여기에 모은다 (최종장·결말의 후일담).
 
 import { V2, type BOption } from "./data/eventsV2";
 import { V3, type Cost, type HiddenOption } from "./data/eventsV3";
-import type { L, Lang } from "./i18n";
+import type { L } from "./i18n";
 import type { GameState } from "./types";
 
 export type BChoice = BOption & { cost?: Cost; hidden?: boolean };
@@ -53,108 +53,46 @@ export function bChoice(evId: string, i: number): BChoice | undefined {
 }
 
 // ---------------------------------------------------------------------------
-// 人物の事情 (AI への指示)
+// 뒤끝 플래그
 // ---------------------------------------------------------------------------
 
-const MOTIVE = {
-  ja: {
-    hide: (m: string) => `この事件の人物には隠れた事情がある（「${m}」）。この場面ではまだ明かさない。気配だけ。`,
-    full: (m: string) => `反転で、人物の隠れた事情がすべて明らかになる: 「${m}」`,
-    half: (m: string) => `正面から動いたので、反転は戦いのさなかに来る。人物の事情は半分しかわからない（「${m}」の一部だけを、はっきりしないまま見せる）。`,
-    wile: "策で動いたぶん、その人物が代わりに割を食った。相手は少し傷ついている。",
-    hidden: "プレイヤーは周りを探っていたので、ふつうは見えない3つめの道に気づいている（最後の選択肢）。",
-  },
-  ko: {
-    hide: (m: string) => `이 사건의 인물에게는 숨은 사정이 있다(「${m}」). 이 장면에서는 아직 밝히지 않는다. 기척만.`,
-    full: (m: string) => `반전에서 인물의 숨은 사정이 모두 드러난다: 「${m}」`,
-    half: (m: string) => `정면으로 움직였기 때문에 반전은 싸움 한가운데서 온다. 인물의 사정은 절반만 알게 된다(「${m}」의 일부만 흐릿하게 보여 준다).`,
-    wile: "꾀로 움직인 만큼, 그 인물이 대신 손해를 봤다. 상대는 조금 상처를 받았다.",
-    hidden: "플레이어는 주변을 살폈기 때문에 보통은 보이지 않는 세 번째 길을 알아챘다(마지막 선택지).",
-  },
-} satisfies Record<Lang, unknown>;
-
-export function motiveText(evId: string, lang: Lang): string | null {
-  return V3[evId]?.motive[lang] ?? null;
-}
-
-export function motiveHide(evId: string, lang: Lang): string | null {
-  const m = motiveText(evId, lang);
-  return m ? MOTIVE[lang].hide(m) : null;
-}
-
-/** ③ 反転: 正面は半分、探る・策はすべて明かす */
-export function motiveTwist(s: GameState, evId: string): string | null {
-  const m = motiveText(evId, s.lang);
-  if (!m) return null;
-  return s.seg.approach === "front" ? MOTIVE[s.lang].half(m) : MOTIVE[s.lang].full(m);
-}
-export const MOTIVE_WILE = (lang: Lang) => MOTIVE[lang].wile;
-export const HIDDEN_NOTE = (lang: Lang) => MOTIVE[lang].hidden;
-
-// ---------------------------------------------------------------------------
-// 後を引くフラグ
-// ---------------------------------------------------------------------------
-
-/** 城門の衛兵の体力の増減 */
+/** 성문 성기사의 체력 증감 */
 export function gateAftermath(f: Record<string, boolean>): number {
   let d = 0;
-  if (f.gren_lie) d -= 20;
-  if (f.commander_spared) d -= 10;
-  if (f.fever_child) d -= 10;
-  if (f.rou_false_date) d -= 10;
-  if (f.lize_merc) d -= 10;
-  if (f.letters_both) d += 10;
-  if (f.feast_alarm) d += 10;
-  // v4 の事件
-  if (f.seba_left) d -= 10; // 名前を取り戻した黒手の下っ端が、城門の合図を教える
-  if (f.ferry_swap) d -= 10; // 川石に替えた箱のせいで、城門の衛兵が北の塔へ回された
-  if (f.fin_grudge) d += 10; // 恨んだ少年が手配書を城門に届けた
-  if (f.berta_safe) d -= 10;
-  if (f.ulf_hounds) d -= 5;
-  if (f.furnace_out) d -= 10; // 帝国行きの鉄塊が止まり、衛兵の武具が足りない
-  if (f.fiona_route) d -= 15; // 運河の抜け道で衛兵の背後に回る
-  if (f.fiona_known) d += 10; // 抜け道のことが宰相に漏れている
+  if (f.pv_well) d -= 10; // 우물을 메운 헤른 사람들이 성문 앞에 와 있다
+  if (f.bf_reunited) d -= 10; // 숲에서 돌아온 사람들이 성문 앞에서 길을 막는다
+  if (f.gillen_safe) d -= 10; // 길렌이 일러 준 교대 시간
+  if (f.gillen_sold) d += 10; // 발터가 사냥꾼을 믿고 성문 경계를 늦추지 않았다
   return d;
 }
 
-/** 地下水路に案内人がいる (影の猟犬を避けられる) */
+/** 납골당 길을 이르사에게 직접 배웠다 (죽은 자들을 피해 간다) */
 export function drainGuided(f: Record<string, boolean>): boolean {
-  return !!(f.dolf_son || f.miners_freed || f.wages_returned);
+  return !!f.irsa_trust;
 }
 
-/** 宰相のもとに黒魔石が届いた: ヴォルグとアズレムの体力 +10 */
-export const CRYSTAL_HP = 10;
-
-/** ヴォルグを揺さぶる手がかり (5つ中2つで「イレーネとソルの話をする」が開く。娘の紙片と墓の手紙は2つそろって1つ) */
-export const SHAKE_FLAGS = ["irene_name", "volg_confession", "oscar_story", "irene_whisper", "teo_story"];
+/** 성녀를 흔드는 단서 (셋 중 둘이면 싸움에서 「엘리아의 진짜 이름을 부른다」가 열린다) */
+export const SHAKE_FLAGS = ["elia_past", "elia_prayer", "elia_letter"];
 export const SHAKE_NEED = 2;
-/** 話しかけたあと、ヴォルグが手を止めるラウンド数 */
+/** 이름을 부른 뒤, 손을 멈추는 라운드 수 */
 export const SHAKE_ROUNDS = 2;
 export function shakeCount(f: Record<string, boolean>): number {
-  return SHAKE_FLAGS.filter((x) => f[x]).length + (f.volg_note && f.volg_letter ? 1 : 0);
+  return SHAKE_FLAGS.filter((x) => f[x]).length;
 }
 export function canShake(f: Record<string, boolean>): boolean {
   return shakeCount(f) >= SHAKE_NEED;
 }
 
-/** エンディングの後日談に入れる一文 */
+/** 결말의 후일담에 넣는 한 문장 */
 const EPILOGUE: Record<string, L> = {
-  border_evacuated: { ja: "国境の村は、灰が来る前に避難を終えていた。", ko: "국경 마을은 재가 오기 전에 대피를 마쳤다." },
-  gren_free: { ja: "借金から解かれたグレンは、どこかで真っ当な商売を始めたらしい。", ko: "빚에서 풀려난 그렌은 어딘가에서 제대로 된 장사를 시작했다고 한다." },
-  bandit_rebuild: { ja: "お守りを捨てた盗掘団の頭は、記録院を守る番人になった。", ko: "부적을 버린 도굴꾼 두목은 기록원을 지키는 사람이 되었다." },
-  pilgrim_son: { ja: "巡礼の老婆は、目を覚ました息子と並んで祈りの道を歩いた。", ko: "순례자 할머니는 깨어난 아들과 나란히 순례길을 걸었다." },
-  empire_closed: { ja: "帝国の黒魔石の工房は、静かに門を閉じた。", ko: "제국의 흑마석 공방은 조용히 문을 닫았다." },
-  elna_lastword: { ja: "エルナは、坑道の壁に残されたハンスの最後の言葉を受け取った。", ko: "엘나는 갱도 벽에 남은 한스의 마지막 말을 전해 받았다." },
-  owen_located: { ja: "北の塔の地下から、騎士団長オーウェンも救い出された。", ko: "북탑 지하에서 기사단장 오웬도 구출되었다." },
-  seba_left: { ja: "渡し場の黒手の男は手袋を捨て、毎朝息子の名前を呼んでいる。", ko: "나루터의 흑수 남자는 장갑을 버리고, 아침마다 아들의 이름을 부른다." },
-  ulf_hounds: { ja: "峠の猟犬たちは影を取り戻し、ウルフと山を歩いている。", ko: "고개의 사냥개들은 그림자를 되찾아 울프와 함께 산을 누빈다." },
-  lena_story: { ja: "レナは、名を隠さずに王都へ戻れる日を待っていた。", ko: "레나는 이름을 숨기지 않고 왕도로 돌아올 날을 기다리고 있었다." },
-  knights_freed: { ja: "鎖の馬車から解かれた騎士たちは、修練場で新しい誓いを立てた。", ko: "쇠사슬 마차에서 풀려난 기사들은 수련장에서 새로운 맹세를 세웠다." },
-  volg_thanks: { ja: "ヴォルグは最後に、妻と娘の名ではなく「ありがとう」とだけ言った。", ko: "볼그는 마지막에 아내와 딸의 이름 대신 \"고맙다\"고만 말했다." },
+  pv_well: { ja: "ヘルンの村では、埋めた井戸の上に石が積まれ、新しい病人は出なかった。", ko: "헤른 마을에서는 메운 우물 위에 돌무더기가 쌓였고, 새 환자는 나오지 않았다." },
+  pv_burned: { ja: "ヘルンの焼け跡には、いまも草が生えない。", ko: "헤른의 불탄 자리에는 아직도 풀이 나지 않는다." },
+  bf_reunited: { ja: "黒い森のはずれでは、村人と森の人々が同じ火を囲むようになった。", ko: "검은 숲 가장자리에서는 마을 사람들과 숲의 사람들이 한 불가에 둘러앉게 되었다." },
+  bf_burned: { ja: "黒い森の焼け跡から、黒い霧がまだ立ちのぼっている。", ko: "검은 숲의 불탄 자리에서는 아직 검은 안개가 피어오른다." },
 };
 
 export function aftermathNotes(s: GameState): string[] {
-  const f = s.flags;
-  const keys = Object.keys(EPILOGUE).filter((k) => (k === "elna_lastword" ? f.hans_pickaxe && f.hans_words : f[k]));
-  return keys.map((k) => EPILOGUE[k][s.lang]);
+  return Object.keys(EPILOGUE)
+    .filter((k) => s.flags[k])
+    .map((k) => EPILOGUE[k][s.lang]);
 }

@@ -12,7 +12,7 @@ export type ItemDef = {
   slot: Slot;
   price: number;
   inShop: boolean; // false = 性向イベント専用
-  user?: "rian" | "mira"; // 武器の使い手 (剣・短剣・斧はリアン、杖はミラ)
+  user?: "karel"; // 무기를 쓰는 사람
   atk?: number;
   def?: number;
   hit?: number; // 命中率 (%)
@@ -36,7 +36,7 @@ export type ItemDef = {
   holy?: number; // 悪魔の系統の敵への攻撃 +
   salt?: boolean; // 次の戦闘で、悪魔の系統の敵の最初の攻撃を防ぐ
   holyWater?: number; // 戦闘中に使う: 悪魔の系統の敵に防御無視の被害
-  // 로코가 즉위식 전날에만 파는 증거: 사면 가방에 들어가지 않고 단서 (flag) 가 된다
+  // 상인이 붉은 달 전날에만 파는 단서: 사면 가방에 들어가지 않고 단서 (flag) 가 된다
   flag?: string;
   note?: L;
 };
@@ -45,25 +45,20 @@ const n = (ja: string, ko: string): L => ({ ja, ko });
 
 export const ITEMS: ItemDef[] = [
   // 武器: 剣 (バランス)
-  { id: "iron_sword", name: n("鉄の剣", "철검"), rarity: "common", slot: "weapon", user: "rian", atk: 2, price: 25, inShop: true },
-  { id: "knight_longsword", name: n("騎士の長剣", "기사의 장검"), rarity: "rare", slot: "weapon", user: "rian", atk: 4, price: 70, inShop: true },
-  { id: "eagle_sword", name: n("鷲紋の剣", "독수리 문장의 검"), rarity: "epic", slot: "weapon", user: "rian", atk: 7, price: 165, inShop: true },
-  { id: "royal_blade", name: n("王家の宝剣", "왕가의 보검"), rarity: "legendary", slot: "weapon", user: "rian", atk: 11, price: 360, inShop: true },
+  { id: "iron_sword", name: n("鉄の剣", "철검"), rarity: "common", slot: "weapon", user: "karel", atk: 2, price: 25, inShop: true },
+  { id: "knight_longsword", name: n("騎士の長剣", "기사의 장검"), rarity: "rare", slot: "weapon", user: "karel", atk: 4, price: 70, inShop: true },
+  { id: "eagle_sword", name: n("狩人組合の剣", "사냥꾼 조합의 검"), rarity: "epic", slot: "weapon", user: "karel", atk: 7, price: 165, inShop: true },
+  { id: "royal_blade", name: n("古王の宝剣", "옛 왕의 보검"), rarity: "legendary", slot: "weapon", user: "karel", atk: 11, price: 360, inShop: true },
   // 短剣 (会心)
-  { id: "travel_dagger", name: n("旅の短剣", "여행자의 단검"), rarity: "common", slot: "weapon", user: "rian", atk: 1, crit: 5, price: 25, inShop: true },
-  { id: "shadow_dagger", name: n("影の短剣", "그림자 단검"), rarity: "rare", slot: "weapon", user: "rian", atk: 3, crit: 8, price: 70, inShop: true },
-  { id: "viper_fang", name: n("毒蛇の牙", "독사의 송곳니"), rarity: "epic", slot: "weapon", user: "rian", atk: 5, crit: 12, price: 165, inShop: true },
-  { id: "moon_twinblades", name: n("月影の双剣", "월영의 쌍검"), rarity: "legendary", slot: "weapon", user: "rian", atk: 8, crit: 15, price: 360, inShop: true },
+  { id: "travel_dagger", name: n("旅の短剣", "여행자의 단검"), rarity: "common", slot: "weapon", user: "karel", atk: 1, crit: 5, price: 25, inShop: true },
+  { id: "shadow_dagger", name: n("影の短剣", "그림자 단검"), rarity: "rare", slot: "weapon", user: "karel", atk: 3, crit: 8, price: 70, inShop: true },
+  { id: "viper_fang", name: n("毒蛇の牙", "독사의 송곳니"), rarity: "epic", slot: "weapon", user: "karel", atk: 5, crit: 12, price: 165, inShop: true },
+  { id: "moon_twinblades", name: n("月影の双剣", "월영의 쌍검"), rarity: "legendary", slot: "weapon", user: "karel", atk: 8, crit: 15, price: 360, inShop: true },
   // 斧・槌 (高攻撃・低命中)
-  { id: "woodcutter_axe", name: n("木こりの斧", "나무꾼의 도끼"), rarity: "common", slot: "weapon", user: "rian", atk: 3, hit: -5, price: 25, inShop: true },
-  { id: "iron_hammer", name: n("鉄槌", "쇠망치"), rarity: "rare", slot: "weapon", user: "rian", atk: 6, hit: -5, price: 70, inShop: true },
-  { id: "war_axe_gram", name: n("戦斧グラム", "전투 도끼 그람"), rarity: "epic", slot: "weapon", user: "rian", atk: 9, hit: -8, price: 165, inShop: true },
-  { id: "giant_maul", name: n("巨人の大槌", "거인의 큰 망치"), rarity: "legendary", slot: "weapon", user: "rian", atk: 14, hit: -10, price: 360, inShop: true },
-  // 杖 (ミラ専用。魔力を上げる)
-  { id: "oak_staff", name: n("樫の杖", "떡갈나무 지팡이"), rarity: "common", slot: "weapon", user: "mira", atk: 2, price: 25, inShop: true },
-  { id: "star_staff", name: n("星詠みの杖", "별읽기 지팡이"), rarity: "rare", slot: "weapon", user: "mira", atk: 4, price: 70, inShop: true },
-  { id: "blueflame_staff", name: n("蒼炎の杖", "푸른 불꽃 지팡이"), rarity: "epic", slot: "weapon", user: "mira", atk: 7, price: 165, inShop: true },
-  { id: "sage_staff", name: n("賢者の杖", "현자의 지팡이"), rarity: "legendary", slot: "weapon", user: "mira", atk: 11, spellCost: 2, price: 360, inShop: true },
+  { id: "woodcutter_axe", name: n("木こりの斧", "나무꾼의 도끼"), rarity: "common", slot: "weapon", user: "karel", atk: 3, hit: -5, price: 25, inShop: true },
+  { id: "iron_hammer", name: n("鉄槌", "쇠망치"), rarity: "rare", slot: "weapon", user: "karel", atk: 6, hit: -5, price: 70, inShop: true },
+  { id: "war_axe_gram", name: n("戦斧グラム", "전투 도끼 그람"), rarity: "epic", slot: "weapon", user: "karel", atk: 9, hit: -8, price: 165, inShop: true },
+  { id: "giant_maul", name: n("巨人の大槌", "거인의 큰 망치"), rarity: "legendary", slot: "weapon", user: "karel", atk: 14, hit: -10, price: 360, inShop: true },
   // 防具: 軽装 (逃走↑)
   { id: "leather_vest", name: n("革の胸当て", "가죽 흉갑"), rarity: "common", slot: "armor", def: 1, flee: 5, price: 22, inShop: true },
   { id: "hunter_leather", name: n("狩人の革鎧", "사냥꾼의 가죽 갑옷"), rarity: "rare", slot: "armor", def: 2, flee: 10, price: 65, inShop: true },
@@ -83,7 +78,7 @@ export const ITEMS: ItemDef[] = [
   { id: "guard_necklace", name: n("守りの首飾り", "수호의 목걸이"), rarity: "epic", slot: "accessory", maxHp: 20, price: 160, inShop: true },
   { id: "hawk_brooch", name: n("鷹の目のブローチ", "매의 눈 브로치"), rarity: "epic", slot: "accessory", crit: 10, price: 160, inShop: true },
   { id: "merchant_seal", name: n("商人の印章", "상인의 인장"), rarity: "epic", slot: "accessory", discount: 20, price: 150, inShop: true },
-  { id: "goddess_charm", name: n("女神の護符", "여신의 부적"), rarity: "legendary", slot: "accessory", revive: true, price: 320, inShop: true },
+  { id: "goddess_charm", name: n("守り人の護符", "지킴이의 부적"), rarity: "legendary", slot: "accessory", revive: true, price: 320, inShop: true },
   { id: "kings_ring", name: n("王者の指輪", "왕자의 반지"), rarity: "legendary", slot: "accessory", atk: 3, def: 3, hit: 5, price: 380, inShop: true },
   // 消耗品
   { id: "potion", name: n("回復薬", "회복약"), rarity: "common", slot: "consumable", heal: 30, price: 15, inShop: true },
@@ -99,12 +94,11 @@ export const ITEMS: ItemDef[] = [
   // 性向イベント専用 (売っていない)
   // 国境の砦の老騎士ブラムが託す見張り台の小さな鐘 (v4)
   // 증거 (즉위식 전날의 로코에게서만 살 수 있다. 약한 증거 둘이 모이면 강한 증거가 된다)
-  { id: "info_order", name: n("宰相の命令書の写し", "재상의 명령서 사본"), rarity: "epic", slot: "consumable", price: 240, inShop: false, flag: "regent_order", note: n("玉座の間で突きつける証拠になる (弱い証拠。二つそろえば強い証拠)", "대전에서 내밀 증거가 된다 (약한 증거. 둘이 모이면 강한 증거)") },
-  { id: "info_roster", name: n("黒手の名簿の写し", "흑수 명부 사본"), rarity: "epic", slot: "consumable", price: 240, inShop: false, flag: "black_roster", note: n("玉座の間で突きつける証拠になる (弱い証拠。二つそろえば強い証拠)", "대전에서 내밀 증거가 된다 (약한 증거. 둘이 모이면 강한 증거)") },
-  { id: "post_bell", name: n("砦の鐘", "초소의 종"), rarity: "rare", slot: "accessory", holy: 1, price: 0, inShop: false },
-  { id: "dawn_sword", name: n("夜明けの聖剣", "새벽의 성검"), rarity: "legendary", slot: "weapon", atk: 12, holy: 3, price: 0, inShop: false },
-  { id: "guard_armor", name: n("近衛の鎧", "근위대의 갑옷"), rarity: "epic", slot: "armor", def: 6, bossGuard: 15, price: 0, inShop: false },
-  { id: "black_eagle", name: n("灰喰らいの大剣", "재 먹은 대검"), rarity: "legendary", slot: "weapon", atk: 14, mindOnGet: 20, price: 0, inShop: false },
+  { id: "info_order", name: n("地下墓所の古い地図", "지하 납골당의 옛 지도"), rarity: "epic", slot: "consumable", price: 180, inShop: false, flag: "drain_route", note: n("獣の心臓を持たずに王都へ入る道がわかる", "짐승의 심장 없이 수도로 들어가는 길을 알게 된다") },
+  { id: "info_roster", name: n("見習いエリアの祈祷書", "수련생 엘리아의 기도서"), rarity: "epic", slot: "consumable", price: 180, inShop: false, flag: "elia_prayer", note: n("聖女がまだ自分の声で祈っていた頃の言葉が書かれている", "성녀가 아직 제 목소리로 기도하던 때의 말이 적혀 있다") },
+  { id: "dawn_sword", name: n("最初の王の剣", "첫 왕의 검"), rarity: "legendary", slot: "weapon", atk: 12, holy: 3, price: 0, inShop: false },
+  { id: "guard_armor", name: n("守り人の鎖帷子", "지킴이의 사슬 갑옷"), rarity: "epic", slot: "armor", def: 6, bossGuard: 15, price: 0, inShop: false },
+  { id: "black_eagle", name: n("黒い手の大剣", "검은 손의 대검"), rarity: "legendary", slot: "weapon", atk: 14, mindOnGet: 20, price: 0, inShop: false },
 ];
 
 export const BAG_MAX = 5;
@@ -151,6 +145,5 @@ export function itemEffect(it: ItemDef, lang: "ja" | "ko"): string {
   if (it.salt) p.push(J ? "次の戦闘で闇の者の最初の攻撃を防ぐ" : "다음 전투에서 어둠의 존재의 첫 공격을 막음");
   if (it.holyWater) p.push(J ? `戦闘中に使う: 闇の者に防御無視${it.holyWater}の被害` : `전투 중 사용: 어둠의 존재에게 방어 무시 ${it.holyWater} 피해`);
   if (it.note) p.push(it.note[lang]);
-  if (it.user) p.push(it.user === "mira" ? (J ? "ミラ専用" : "미라 전용") : J ? "リアン専用" : "리안 전용");
   return p.join(" / ");
 }

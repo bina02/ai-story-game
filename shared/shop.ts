@@ -4,7 +4,6 @@ import { TIERS } from "./data/enemies";
 import { BAG_MAX, item, ITEMS, type ItemDef, type Rarity } from "./data/items";
 import { chance, pick, weighted, type Rng } from "./rng";
 import { derived } from "./rules";
-import { giveToAlly } from "./companion";
 import type { GameState, ShopState } from "./types";
 
 const RARITIES: Rarity[] = ["common", "rare", "epic", "legendary"];
@@ -12,7 +11,7 @@ export const MERCHANT_CHANCE = 40;
 
 /** 事件の後に商人が現れるか (2マップ続けて会えなければ必ず現れる) */
 export function rollMerchant(s: GameState, rng: Rng): boolean {
-  const hit = s.merchantMiss >= 2 || chance(rng, MERCHANT_CHANCE);
+  const hit = s.merchantMiss >= 1 || chance(rng, MERCHANT_CHANCE);
   s.merchantMiss = hit ? 0 : s.merchantMiss + 1;
   return hit;
 }
@@ -21,10 +20,9 @@ function usable(s: GameState, it: ItemDef) {
   return !it.user || it.user === s.characterId;
 }
 
-/** 店に並べてよい装備: プレイヤーが使えるもの、または相棒に渡せる武器 */
+/** 상점에 늘어놓아도 되는 장비 */
 function stockable(s: GameState, it: ItemDef) {
-  const c = s.companion;
-  return usable(s, it) || (!!c && c.joined && !c.left && it.user === c.id);
+  return usable(s, it);
 }
 
 function price(s: GameState, it: ItemDef, half: boolean) {
@@ -70,8 +68,8 @@ export function makeShop(s: GameState, rng: Rng, then: ShopState["then"]): ShopS
     const f = s.flags;
     // 이미 확실한 증거 (재의 계약서) 가 있으면 팔지 않는다
     if (!f.treaty_proof) {
-      if (!f.regent_order) stock.push("info_order");
-      if (!f.spy_confession && !f.black_roster) stock.push("info_roster");
+      if (!f.drain_route) stock.push("info_order");
+      if (!f.elia_prayer) stock.push("info_roster");
     }
   }
   return { stock: stock.map((id) => ({ item: id, price: price(s, item(id), false) })), dark: false, bought: [], then, arrival: merchantArrival(s, then, false) };
@@ -156,9 +154,6 @@ export function buy(s: GameState, id: string): BuyResult {
   s.gold -= entry.price;
   shop.bought.push(id);
   giveItem(s, id);
-  // 相棒の武器はプレイヤーには使えないので、そのまま相棒に渡す
-  const c = s.companion;
-  if (c && item(id).user === c.id) giveToAlly(s, id);
   return "ok";
 }
 
